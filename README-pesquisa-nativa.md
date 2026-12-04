@@ -1,8 +1,10 @@
 # Pesquisa nativa
 
+**Repositório:** [pedromagnobr/prisma](https://github.com/pedromagnobr/prisma)
+
 Pesquise e edite nesta nota com a experiência nativa do Obsidian.
 
-**Versão:** 1.0.0 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
+**Versão:** 1.0.4 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
 
 ## Instalação
 
