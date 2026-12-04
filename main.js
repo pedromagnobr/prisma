@@ -940,9 +940,20 @@ class SearchBox extends MarkdownRenderChild {
     this.searchMenu.setAttribute('data-pn-after', String(after));
   }
   scrollSearchOptions(direction) {
-    const maximum = Math.max(0, this.controls.scrollWidth - this.controls.clientWidth);
-    const reduced = this.controls.ownerDocument.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    this.controls.scrollTo({ left: direction < 0 ? 0 : maximum, behavior: reduced ? 'auto' : 'smooth' });
+    const width = this.controls.clientWidth;
+    const maximum = Math.max(0, this.controls.scrollWidth - width);
+    const doc = this.controls.ownerDocument, win = doc.defaultView;
+    const viewport = win.screen?.availWidth || win.screen?.width || win.innerWidth || doc.documentElement?.clientWidth || width * 3;
+    let left = direction < 0 ? 0 : maximum;
+    if (width > 0 && width < viewport / 3) {
+      const buttons = [...this.filters.children].filter(button => !button.hidden && button.offsetWidth > 0);
+      const first = buttons[0], second = buttons[1];
+      const gap = Number.parseFloat(win.getComputedStyle?.(this.filters).columnGap) || 6;
+      const step = first && second ? Math.abs(second.getBoundingClientRect().left - first.getBoundingClientRect().left) : (first?.offsetWidth || 38) + gap;
+      left = Math.max(0, Math.min(maximum, this.controls.scrollLeft + (direction < 0 ? -1 : 1) * step));
+    }
+    const reduced = win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    this.controls.scrollTo({ left, behavior: reduced ? 'auto' : 'smooth' });
   }
   applyOptions(options) {
     if (this.forcedPlaceholder) options = { ...options, placeholder: this.forcedPlaceholder };
