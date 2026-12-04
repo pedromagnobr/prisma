@@ -117,6 +117,8 @@ Os focos automáticos por `foco-escrita` e `foco-leitura` atuam somente ao entra
 
 Os quatro arquivos `Exemplo*.md` desta pasta podem ser copiados para uma pasta visível do cofre. A pasta de plugins não aparece como uma pasta normal de notas.
 
+No desktop, as setas dos filtros avançam um ícone por clique quando o menu ocupa menos de um terço da largura disponível da tela. Nas larguras maiores, mantêm o avanço até a extremidade. No celular, a navegação continua pelo gesto de arrastar.
+
 Todos os estilos necessários estão em `styles.css`. Os blocos renderizam em leitura e na visualização ao vivo, com o cursor fora do código. Relógio e Boas-vindas também renderizam nas prévias da Pesquisa nativa que incluem seus blocos. Os arquivos `SPSCOM.css` e `Pessoal.css` do kit oferecem as duas personalizações do cofre.
 
 ## Licença
