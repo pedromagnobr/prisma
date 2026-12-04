@@ -4,7 +4,7 @@
 
 Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Sem divisórias, botões no elemento ou descrições ao passar o mouse.
 
-Versão 1.1.0 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
+Versão 1.1.1 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
 
 ## Instalação
 
