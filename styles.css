@@ -9,6 +9,7 @@
   font-family: var(--font-text);
   font-size: var(--font-text-size, 16px);
   line-height: 1.5;
+  white-space: normal;
 }
 .pn-box *, .pn-box *::before, .pn-box *::after { box-sizing: border-box; }
 body .pn-box [hidden][hidden][hidden] { display: none; }
@@ -119,7 +120,8 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 .pn-native-editor .cm-editor { min-height: 120px; height: auto; background: transparent; }
 .pn-native-editor .cm-scroller { overflow: auto; }
 .pn-edit-actions { display: flex; gap: 8px; margin-bottom: 12px; }
-.pn-box .pn-result-body { overflow-wrap: anywhere; }
+.pn-box .pn-result-body { overflow-wrap: anywhere; white-space: normal; }
+.pn-box .pn-result-body p { white-space: normal; }
 .pn-box .pn-result-compact .pn-result-body { max-height: 8em; overflow: hidden; }
 .pn-box .pn-result-compact .pn-result-body.pn-has-native-content { max-height: none; overflow: visible; }
 .pn-box .pn-result.pn-result-compact .pn-result-body.pn-has-native-content { max-height: none; overflow: visible; }
