@@ -4,13 +4,13 @@
 
 Elementos nativamente integrados.
 
-**Versão:** 1.0.4 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
+**Versão:** 1.1.0 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
 
 Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral.
 
 ## Installation / Instalação
 
-1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.0.4**. Não use os arquivos automáticos “Source code” para instalar.
+1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.0**. Não use os arquivos automáticos “Source code” para instalar.
 2. Crie a pasta `.obsidian/plugins/prisma/` dentro do cofre e coloque os três arquivos nela.
 3. No Obsidian, abra **Configurações → Plugins não oficiais** e ative **Prisma**.
 4. Para atualizar uma instalação existente, substitua os três arquivos e desative e reative o plugin.
@@ -122,6 +122,8 @@ Para incorporar a primeira Pesquisa nativa de outra nota, use `!((Sumário))`. E
 
 Use `!((Sumário#principal))` para incorporar a primeira caixa com o perfil `principal`, ou `((Sumário#principal))` para abri-la com foco na escrita. Ao digitar a referência, o menu nativo sugere notas; depois de `#`, sugere apenas os perfis das caixas de pesquisa daquela nota, identificados como **Perfil**. Funciona também no editor nativo dos resultados. As incorporações aparecem em leitura, visualização ao vivo e prévias dos resultados.
 
+O espaçamento dos resultados é o mesmo na pesquisa da própria nota e na pesquisa citada, inclusive em prévias e na visualização ao vivo.
+
 Os focos automáticos por `foco-escrita` e `foco-leitura` atuam somente ao entrar na nota ou reabrir o aplicativo, conforme o modo daquela entrada. Alternar leitura e edição, abrir ou fechar menus e usar os painéis laterais não dispara o foco novamente. Acessos direcionados a títulos, blocos, coordenadas ou por `((Nota))` preservam seu destino.
 
 Os quatro arquivos `Exemplo*.md` desta pasta podem ser copiados para uma pasta visível do cofre. A pasta de plugins não aparece como uma pasta normal de notas.
@@ -138,12 +140,12 @@ Consulte `LICENSE` e `NOTICE`. O relógio deriva do Obsidian Widgets de Rafael V
 
 O código-fonte está em `src/main.js`. Com Node.js instalado, execute `npm run build` para gerar o `main.js` da distribuição, sem instalar dependências. O arquivo gerado na raiz é ignorado pelo Git; o código-fonte permanece no repositório.
 
-Para publicar esta versão, confirme `version: 1.0.4` em `manifest.json`, crie a tag **1.0.4** sem `v` e use o título **Prisma 1.0.4**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
+Para publicar esta versão, confirme `version: 1.1.0` em `manifest.json`, crie a tag **1.1.0** sem `v` e use o título **Prisma 1.1.0**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
 
 ### Publicação automática dos anexos
 
 O pacote do repositório inclui `.github/workflows/release.yml`. Envie essa pasta e todos os demais arquivos de `prisma-github` ao repositório **antes** de criar a tag ou a release. A automação precisa estar presente no código apontado pela tag.
 
-Ao publicar a tag ou release **1.0.4**, o fluxo **Publicar Prisma** verifica a versão, gera o plugin, define o título **Prisma 1.0.4** e envia os três anexos com seus nomes exatos. Também verifica se os anexos estão disponíveis. Aguarde o fluxo terminar com sucesso na aba **Actions** antes de solicitar outra revisão no diretório do Obsidian.
+Ao publicar a tag ou release **1.1.0**, o fluxo **Publicar Prisma** verifica a versão, gera o plugin, define o título **Prisma 1.1.0** e envia os três anexos com seus nomes exatos. Também verifica se os anexos estão disponíveis. Aguarde o fluxo terminar com sucesso na aba **Actions** antes de solicitar outra revisão no diretório do Obsidian.
 
-Se a automação ainda não estiver instalada ou não puder executar, faça o envio manual dos três arquivos da pasta `prisma-release-1.0.4` para os anexos da release. Os arquivos automáticos “Source code” e os ZIPs completos não substituem esses anexos.
+Se a automação ainda não estiver instalada ou não puder executar, faça o envio manual dos três arquivos da pasta `prisma-release-1.1.0` para os anexos da release. Os arquivos automáticos “Source code” e os ZIPs completos não substituem esses anexos.
