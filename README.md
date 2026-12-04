@@ -4,13 +4,13 @@
 
 Elementos nativamente integrados.
 
-**Versão:** 1.1.0 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
+**Versão:** 1.1.1 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
 
 Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral.
 
 ## Installation / Instalação
 
-1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.0**. Não use os arquivos automáticos “Source code” para instalar.
+1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.1**. Não use os arquivos automáticos “Source code” para instalar.
 2. Crie a pasta `.obsidian/plugins/prisma/` dentro do cofre e coloque os três arquivos nela.
 3. No Obsidian, abra **Configurações → Plugins não oficiais** e ative **Prisma**.
 4. Para atualizar uma instalação existente, substitua os três arquivos e desative e reative o plugin.
@@ -140,12 +140,12 @@ Consulte `LICENSE` e `NOTICE`. O relógio deriva do Obsidian Widgets de Rafael V
 
 O código-fonte está em `src/main.js`. Com Node.js instalado, execute `npm run build` para gerar o `main.js` da distribuição, sem instalar dependências. O arquivo gerado na raiz é ignorado pelo Git; o código-fonte permanece no repositório.
 
-Para publicar esta versão, confirme `version: 1.1.0` em `manifest.json`, crie a tag **1.1.0** sem `v` e use o título **Prisma 1.1.0**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
+Para publicar esta versão, confirme `version: 1.1.1` em `manifest.json`, crie a tag **1.1.1** sem `v` e use o título **Prisma 1.1.1**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
 
 ### Publicação automática dos anexos
 
 O pacote do repositório inclui `.github/workflows/release.yml`. Envie essa pasta e todos os demais arquivos de `prisma-github` ao repositório **antes** de criar a tag ou a release. A automação precisa estar presente no código apontado pela tag.
 
-Ao publicar a tag ou release **1.1.0**, o fluxo **Publicar Prisma** verifica a versão, gera o plugin, define o título **Prisma 1.1.0** e envia os três anexos com seus nomes exatos. Também verifica se os anexos estão disponíveis. Aguarde o fluxo terminar com sucesso na aba **Actions** antes de solicitar outra revisão no diretório do Obsidian.
+Ao publicar a tag ou release **1.1.1**, o fluxo **Publicar Prisma** verifica a versão, gera o plugin, define o título **Prisma 1.1.1** e envia os três anexos com seus nomes exatos. Também verifica se os anexos estão disponíveis. Aguarde o fluxo terminar com sucesso na aba **Actions** antes de solicitar outra revisão no diretório do Obsidian.
 
-Se a automação ainda não estiver instalada ou não puder executar, faça o envio manual dos três arquivos da pasta `prisma-release-1.1.0` para os anexos da release. Os arquivos automáticos “Source code” e os ZIPs completos não substituem esses anexos.
+Se a automação ainda não estiver instalada ou não puder executar, faça o envio manual dos três arquivos da pasta `prisma-release-1.1.1` para os anexos da release. Os arquivos automáticos “Source code” e os ZIPs completos não substituem esses anexos.
