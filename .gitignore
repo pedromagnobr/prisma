@@ -9,10 +9,9 @@ Thumbs.db
 Desktop.ini
 *.log
 *.tmp
-*.temp
 *.bak
-*.tsbuildinfo
 .env
 .env.*
 !.env.example
 data.json
+/main.js
