@@ -135,8 +135,8 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 .pn-config-error { color: var(--text-error); padding: 12px; border: 1px solid var(--background-modifier-border); border-radius: 10px; }
 .pn-remote-embed { display: block; width: 100%; min-width: 0; font-family: var(--font-text, var(--font-interface)); font-size: var(--font-text-size, 1rem); font-weight: normal; font-style: normal; color: var(--text-normal); }
 .pn-remote-embed .pn-config-error { display: block; }
-.pn-search-link { color: var(--link-color, var(--text-accent)); cursor: pointer; text-decoration-line: var(--link-decoration, underline); }
-.pn-search-link:hover { color: var(--link-color-hover, var(--text-accent-hover)); text-decoration-line: var(--link-decoration-hover, underline); }
+.pn-search-link { color: var(--link-color, var(--text-accent)); cursor: pointer; }
+.pn-search-link:hover { color: var(--link-color-hover, var(--text-accent-hover)); }
 .suggestion-item.pn-reference-suggestion { display: flex; align-items: center; gap: var(--size-4-2, 8px); min-height: 34px; }
 .suggestion-item.pn-reference-suggestion > .suggestion-icon { display: flex; align-items: center; justify-content: center; flex: 0 0 var(--icon-size, 18px); margin: 0; }
 .suggestion-item.pn-reference-suggestion > .suggestion-content { min-width: 0; }
