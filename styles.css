@@ -1,14 +1,3 @@
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within) {
-  border: 0 !important;
-  outline: none !important;
-  box-shadow: none !important;
-  scrollbar-width: none;
-}
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within)::before,
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within)::after { border-color: transparent !important; outline: none !important; box-shadow: none !important; }
-:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *) :is(.edit-block-button, .code-block-flair, [aria-label="Editar este bloco"], [aria-label="Editar esse bloco"], [aria-label="Edit this block"]),
-:is(.block-language-pesquisa-nativa, .pn-box) :is(.edit-block-button, .code-block-flair, [aria-label="Editar este bloco"], [aria-label="Editar esse bloco"], [aria-label="Edit this block"]):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *) { display: none !important; opacity: 0 !important; pointer-events: none !important; }
-:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-pesquisa-nativa, .pn-box)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *)::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .pn-box {
   --pn-accent: var(--text-accent, var(--interactive-accent));
   --pn-side-inset: 16px;
@@ -22,8 +11,8 @@
   line-height: 1.5;
 }
 .pn-box *, .pn-box *::before, .pn-box *::after { box-sizing: border-box; }
-.pn-box [hidden] { display: none !important; }
-.pn-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; }
+body .pn-box [hidden][hidden][hidden] { display: none; }
+.pn-box .pn-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .pn-box .pn-search {
   display: flex;
   align-items: center;
@@ -90,7 +79,7 @@
   body:not(.is-mobile) .pn-box .pn-menu:is(:hover, :focus-within)[data-pn-after=true] .pn-controls { -webkit-mask-image: linear-gradient(to left, transparent, #000 30px); mask-image: linear-gradient(to left, transparent, #000 30px); }
   body:not(.is-mobile) .pn-box .pn-menu:is(:hover, :focus-within)[data-pn-before=true][data-pn-after=true] .pn-controls { -webkit-mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); }
 }
-@media (prefers-reduced-motion: reduce) { .pn-box .pn-scroll-arrow { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pn-box .pn-scroll-arrow { transition: none; } }
 .pn-box .pn-clear { border: 0; color: var(--text-muted); padding: 8px; }
 .pn-box .pn-results { margin-top: 14px; border: 1px solid var(--background-modifier-border); border-radius: 14px; overflow: hidden; background: transparent; }
 .pn-box .pn-result { position: relative; padding: 16px 20px; border-bottom: 1px solid var(--background-modifier-border); }
@@ -125,16 +114,16 @@
 .pn-box .pn-result-edit:hover, .pn-box .pn-edit-cancel:hover { color: var(--text-normal); background: var(--background-modifier-hover); border: 0; }
 .pn-box .pn-result-editing { padding-top: 48px; }
 .pn-box .pn-result-editing > :is(.pn-result-title, .pn-result-body, .pn-result-open) { display: none; }
-.pn-box .pn-results:has(.pn-result-editing) { overflow: visible; }
+.pn-box .pn-results.pn-has-editing { overflow: visible; }
 .pn-native-editor.markdown-source-view.mod-cm6 { position: relative; width: 100%; min-height: 120px; height: auto; max-height: 65vh; overflow: auto; background: transparent; }
 .pn-native-editor .cm-editor { min-height: 120px; height: auto; background: transparent; }
 .pn-native-editor .cm-scroller { overflow: auto; }
 .pn-edit-actions { display: flex; gap: 8px; margin-bottom: 12px; }
 .pn-box .pn-result-body { overflow-wrap: anywhere; }
 .pn-box .pn-result-compact .pn-result-body { max-height: 8em; overflow: hidden; }
-.pn-box .pn-result-compact .pn-result-body:has(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed)) { max-height: none; overflow: visible; }
-.pn-box .pn-result.pn-result-compact .pn-result-body:has(:is(.block-language-relogio-transparente, .relogio-transparente)) { max-height: none; overflow: visible; }
-.pn-box .internal-link:is(.is-unresolved, .pn-link-empty) { color: var(--link-unresolved-color, var(--link-color, var(--text-accent))); opacity: var(--link-unresolved-opacity, .7); text-decoration-color: var(--link-unresolved-decoration-color, currentColor); }
+.pn-box .pn-result-compact .pn-result-body.pn-has-native-content { max-height: none; overflow: visible; }
+.pn-box .pn-result.pn-result-compact .pn-result-body.pn-has-native-content { max-height: none; overflow: visible; }
+.pn-box .internal-link:is(.is-unresolved, .pn-link-empty) { color: var(--link-unresolved-color, var(--link-color, var(--text-accent))); opacity: var(--link-unresolved-opacity, .7);  }
 .pn-box .pn-result-body > :first-child { margin-top: 0; }
 .pn-box .pn-result-body > :last-child { margin-bottom: 0; }
 .pn-box .pn-result-body img, .pn-box .pn-result-body video { max-width: 100%; }
@@ -146,8 +135,8 @@
 .pn-config-error { color: var(--text-error); padding: 12px; border: 1px solid var(--background-modifier-border); border-radius: 10px; }
 .pn-remote-embed { display: block; width: 100%; min-width: 0; font-family: var(--font-text, var(--font-interface)); font-size: var(--font-text-size, 1rem); font-weight: normal; font-style: normal; color: var(--text-normal); }
 .pn-remote-embed .pn-config-error { display: block; }
-.pn-search-link { color: var(--link-color, var(--text-accent)); cursor: pointer; text-decoration: var(--link-decoration, underline); }
-.pn-search-link:hover { color: var(--link-color-hover, var(--text-accent-hover)); text-decoration: var(--link-decoration-hover, underline); }
+.pn-search-link { color: var(--link-color, var(--text-accent)); cursor: pointer; text-decoration-line: var(--link-decoration, underline); }
+.pn-search-link:hover { color: var(--link-color-hover, var(--text-accent-hover)); text-decoration-line: var(--link-decoration-hover, underline); }
 .suggestion-item.pn-reference-suggestion { display: flex; align-items: center; gap: var(--size-4-2, 8px); min-height: 34px; }
 .suggestion-item.pn-reference-suggestion > .suggestion-icon { display: flex; align-items: center; justify-content: center; flex: 0 0 var(--icon-size, 18px); margin: 0; }
 .suggestion-item.pn-reference-suggestion > .suggestion-content { min-width: 0; }
@@ -158,24 +147,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .pn-box .pn-search { transition: none; } }
 
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within) {
-  border: 0 !important;
-  outline: none !important;
-  box-shadow: none !important;
-  scrollbar-width: none;
-}
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within)::before,
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within)::after { border-color: transparent !important; outline: none !important; box-shadow: none !important; }
-:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *) :is(.edit-block-button, .code-block-flair, [aria-label="Editar este bloco"], [aria-label="Editar esse bloco"], [aria-label="Edit this block"]),
-:is(.block-language-relogio-transparente, .relogio-transparente) :is(.edit-block-button, .code-block-flair, [aria-label="Editar este bloco"], [aria-label="Editar esse bloco"], [aria-label="Edit this block"]):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *) { display: none !important; opacity: 0 !important; pointer-events: none !important; }
-:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-relogio-transparente, .relogio-transparente)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *)::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .relogio-transparente {
   font-family: var(--font-text, var(--font-interface));
   container-type: inline-size;
   display: flow-root;
 }
 .relogio-transparente .Clock_Face {
-  font-size: 96px;
   font-size: clamp(24px, 22cqi, 96px);
   line-height: 1;
   text-align: center;
@@ -216,17 +193,6 @@
   padding: var(--size-4-4);
 }
 
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within) {
-  border: 0 !important;
-  outline: none !important;
-  box-shadow: none !important;
-  scrollbar-width: none;
-}
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within)::before,
-:is(:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *), :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):hover, :is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *):focus-within)::after { border-color: transparent !important; outline: none !important; box-shadow: none !important; }
-:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *) :is(.edit-block-button, .code-block-flair, [aria-label="Editar este bloco"], [aria-label="Editar esse bloco"], [aria-label="Edit this block"]),
-:is(.block-language-boas-vindas, .boas-vindas) :is(.edit-block-button, .code-block-flair, [aria-label="Editar este bloco"], [aria-label="Editar esse bloco"], [aria-label="Edit this block"]):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *) { display: none !important; opacity: 0 !important; pointer-events: none !important; }
-:is(.cm-embed-block, .cm-preview-code-block, .el-pre):has(:is(.block-language-boas-vindas, .boas-vindas)):not(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor):not(:is(.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor) *)::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .boas-vindas {
   --bv-inset: .3333333333;
   --bv-side-width: 32px;
@@ -275,7 +241,7 @@
 .boas-vindas .bv-markdown { font: inherit; color: inherit; }
 .boas-vindas .bv-markdown > :first-child { margin-top: 0; }
 .boas-vindas .bv-markdown > :last-child { margin-bottom: 0; }
-.boas-vindas .bv-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.boas-vindas .bv-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .boas-vindas[hidden], .boas-vindas [hidden] { display: none; }
 .bv-error { color: var(--text-error); font: inherit; }
 
@@ -287,9 +253,14 @@
 .side-dock-ribbon-action.prisma-position-ribbon { color: var(--icon-color); }
 .side-dock-ribbon-action.prisma-position-ribbon:hover { color: var(--icon-color-hover); }
 .side-dock-ribbon-action.prisma-position-ribbon.is-active { color: var(--text-accent); }
-.prisma-copier { display: none !important; }
-.prisma-copy-active .prisma-copier { display: inline-flex !important; align-items: center; margin-inline-start: 8px; color: var(--text-muted); opacity: 0; pointer-events: none; transition: opacity 140ms ease; --icon-size: var(--icon-xs, 16px); }
+body .pn-box .prisma-copier { display: none; }
+body.prisma-copy-active .pn-box .prisma-copier { display: inline-flex; align-items: center; margin-inline-start: 8px; color: var(--text-muted); opacity: 0; pointer-events: none; transition: opacity 140ms ease; --icon-size: var(--icon-xs, 16px); }
 .prisma-copy-active :is(h1,h2,h3,h4,h5,h6):hover > .prisma-copier { opacity: var(--icon-opacity, .85); pointer-events: auto; }
 .prisma-copy-active .prisma-copier .plugin-copy-section-button { display: inline-flex; align-items: center; cursor: pointer; padding: 4px; border-radius: var(--radius-s, 4px); }
 .prisma-copy-active .prisma-copier .plugin-copy-section-button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 @media (prefers-reduced-motion: reduce) { .prisma-copy-popover, .prisma-copy-active .prisma-copier { transition: none; } }
+
+body.prisma-elements .markdown-source-view.mod-cm6 .prisma-native-block, body.prisma-elements .markdown-preview-view .prisma-native-block, body.prisma-elements .prisma-native-block.prisma-native-block { border: 0; outline: none; box-shadow: none; scrollbar-width: none; }
+body.prisma-elements .prisma-native-block.prisma-native-block::before, body.prisma-elements .prisma-native-block.prisma-native-block::after { border-color: transparent; outline: none; box-shadow: none; }
+body.prisma-elements .prisma-native-block .prisma-edit-block-control.prisma-edit-block-control { display: none; opacity: 0; pointer-events: none; }
+body.prisma-elements .prisma-native-block::-webkit-scrollbar { display: none; width: 0; height: 0; }

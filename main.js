@@ -875,7 +875,7 @@ class SearchBox extends MarkdownRenderChild {
     }));
     this.register(() => clearTimeout(this.timer));
     this.register(() => clearTimeout(this.citationTimer));
-    const observer = new root.ownerDocument.defaultView.MutationObserver(() => { silenceHoverHints(root); this.prepareCitationEditors(); });
+    const observer = new root.ownerDocument.defaultView.MutationObserver(() => { silenceHoverHints(root); this.prepareCitationEditors(); this.syncResultAppearance(); });
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'aria-label'] });
     this.register(() => observer.disconnect());
     this.refreshProfile();
@@ -1004,6 +1004,11 @@ class SearchBox extends MarkdownRenderChild {
   resultHostView() {
     return this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.containerEl.contains(this.containerEl));
   }
+  syncResultAppearance() {
+    if (!this.results?.querySelectorAll) return;
+    this.results.classList.toggle('pn-has-editing', !!this.results.querySelector('.pn-result-editing'));
+    for (const body of this.results.querySelectorAll('.pn-result-body')) body.classList.toggle('pn-has-native-content', !!body.querySelector('.internal-embed, .markdown-embed, .file-embed, .media-embed, .block-language-relogio-transparente, .relogio-transparente'));
+  }
   decorateCopySections(article, result, source, owner) {
     const copy = nativeCopyProvider(this.app);
     if (!copy?.settings || copy._loaded === false) return;
@@ -1121,6 +1126,7 @@ class SearchBox extends MarkdownRenderChild {
         draft.value = value; this.plugin.resultDrafts.set(draft.path, draft); this.plugin.scheduleDraftSave();
       }, owner, () => this.finishEdit(true));
       article.classList.add('pn-result-editing');
+      this.syncResultAppearance();
       if (target) for (const preview of article.querySelectorAll(':scope > .markdown-embed-content, :scope > .markdown-embed-title')) {
         session.hidden.push([preview, preview.hidden]); preview.hidden = true;
       }
@@ -1137,6 +1143,7 @@ class SearchBox extends MarkdownRenderChild {
   releaseEdit(session) {
     session.input?.destroy(); this.removeChild(session.owner);
     session.cancel?.remove(); session.host.remove(); session.article.classList.remove('pn-result-editing');
+    this.syncResultAppearance();
     for (const [preview, hidden] of session.hidden || []) preview.hidden = hidden;
     setIcon(session.editButton, 'pencil');
     const label = session.editButton.ownerDocument.getElementById(session.editButton.getAttribute('aria-labelledby'));
@@ -1222,6 +1229,7 @@ class SearchBox extends MarkdownRenderChild {
       silenceHoverHints(staging);
       this.clearRender(); this.renderComponent = component; this.results.appendChild(staging);
       this.prepareCitationEditors();
+      this.syncResultAppearance();
       this.status.textContent = `${matches.length} ${matches.length === 1 ? 'resultado' : 'resultados'} nesta nota`;
     } catch (error) {
       this.removeChild(component);
@@ -1274,7 +1282,7 @@ module.exports = class PesquisaNativa extends Plugin {
     this.addCommand({ id: 'recuperar-edicao-de-resultado', name: 'Recuperar edição de resultado', callback: () => recoverResultDraft(this) });
     this.addRibbonIcon('search', 'Inserir a pesquisa nativa', () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-      if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir a caixa de pesquisa.'); return; }
+      if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir a pesquisa nativa.'); return; }
       view.editor.replaceSelection(insertionText(this.app));
     });
   }
@@ -1835,7 +1843,7 @@ class RelogioTransparente extends Plugin {
     this.addRibbonIcon("clock", "Inserir o relógio transparente", () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || view.getMode() !== "source") {
-        new Notice("Abra uma nota em modo de edição para inserir o relógio.");
+        new Notice("Abra uma nota em modo de edição para inserir o relógio transparente.");
         return;
       }
       this.insertClock(view.editor);
@@ -2277,6 +2285,12 @@ class ElementControls extends ElementComponent {
     const button = doc.createElement('button'); button.className = 'prisma-copy-popover clickable-icon'; button.type = 'button';
     button.setAttribute('aria-label', 'Copiar seção'); elementIcon(button, 'copy'); doc.body.appendChild(button);
     const state = { doc, button, generation: 0 }; this.documents.set(doc, state);
+    doc.body.classList.add('prisma-elements'); this.markBlocks(doc.body);
+    const Observer = doc.defaultView?.MutationObserver;
+    if (Observer) {
+      const observer = new Observer(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) this.markBlocks(node); });
+      observer.observe(doc.body, { subtree: true, childList: true }); this.register(() => observer.disconnect());
+    }
     this.registerDomEvent(doc, 'pointerover', event => this.over(state, event));
     this.registerDomEvent(doc, 'pointerout', event => {
       if (state.heading?.contains(event.relatedTarget) || button.contains(event.relatedTarget)) return;
@@ -2295,6 +2309,21 @@ class ElementControls extends ElementComponent {
       } catch (error) { new ElementNotice('Prisma: ' + error.message); }
     });
     this.register(() => { clearTimeout(state.timer); button.remove(); doc.body.classList.remove('prisma-copy-active'); });
+    this.register(() => { doc.body.classList.remove('prisma-elements'); for (const node of doc.querySelectorAll('.prisma-native-block, .prisma-edit-block-control')) node.classList.remove('prisma-native-block', 'prisma-edit-block-control'); });
+  }
+  markBlocks(root) {
+    const content = '.block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas';
+    const excluded = '.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor';
+    const wrappers = new Set();
+    const containing = root.closest?.('.prisma-native-block'); if (containing) wrappers.add(containing);
+    const nodes = root.matches?.(content) ? [root, ...root.querySelectorAll(content)] : [...root.querySelectorAll(content)];
+    for (const node of nodes) {
+      if (node.closest(excluded)) continue;
+      for (let wrapper = node; wrapper && !wrapper.matches('.markdown-source-view, .markdown-preview-view'); wrapper = wrapper.parentElement) {
+        if (wrapper.matches('.cm-embed-block, .cm-preview-code-block, .el-pre')) { wrapper.classList.add('prisma-native-block'); wrappers.add(wrapper); }
+      }
+    }
+    for (const wrapper of wrappers) for (const control of wrapper.querySelectorAll('.edit-block-button, .code-block-flair')) if (!control.closest(excluded) && control.closest('.cm-embed-block, .cm-preview-code-block, .el-pre') === wrapper) control.classList.add('prisma-edit-block-control');
   }
   trackHeadings(element, context) {
     const doc = element.ownerDocument; if (doc) this.watchDocument(doc);

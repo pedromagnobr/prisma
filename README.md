@@ -6,7 +6,12 @@ Elementos nativamente integrados.
 
 Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral.
 
-## Instalar
+## Installation / Instalação
+
+1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.0.0**. Não use os arquivos automáticos “Source code” para instalar.
+2. Crie a pasta `.obsidian/plugins/prisma/` dentro do cofre e coloque os três arquivos nela.
+3. No Obsidian, abra **Configurações → Plugins não oficiais** e ative **Prisma**.
+4. Para atualizar uma instalação existente, substitua os três arquivos e desative e reative o plugin.
 
 Copie a pasta `prisma` para `.obsidian/plugins/` do cofre. Desative os plugins independentes **Pesquisa nativa**, **Relógio Transparente** e **Boas-vindas** e ative **Prisma**. Os blocos das notas continuam com os mesmos nomes. Não mantenha as versões independentes ativas junto com Prisma, pois elas registram os mesmos blocos.
 
@@ -14,7 +19,9 @@ O copiador integrado funciona sem **Copiar Seção** ou **Copy Section**. Se um 
 
 Se o cofre usa outra pasta de configuração, instale em sua pasta `plugins`. O comando de inserir a pesquisa ajusta automaticamente o caminho do README para essa instalação. Para atualizar, substitua os arquivos e desative e reative Prisma.
 
-## Inserir
+## Usage / Como usar
+
+Abra uma nota em edição, use um dos comandos abaixo pela paleta de comandos ou pelos botões da barra lateral e deixe o cursor fora do bloco para vê-lo renderizado. A pesquisa funciona na própria nota; o relógio e as boas-vindas usam a configuração escrita em seus respectivos blocos. Os exemplos completos estão logo abaixo e nos arquivos `Exemplo*.md`.
 
 Os três comandos e botões de inserção mantêm os nomes:
 
@@ -124,3 +131,9 @@ Todos os estilos necessários estão em `styles.css`. Os blocos renderizam em le
 ## Licença
 
 Consulte `LICENSE` e `NOTICE`. O relógio deriva do Obsidian Widgets de Rafael Veiga; o motor do copiador deriva do Copy Section de skztr, com as adaptações do Copiar Seção. As atribuições foram preservadas. Pesquisa nativa e Boas-vindas mantêm a atribuição a pedromagnobr.
+
+## Build / Gerar os arquivos da release
+
+O código-fonte está em `src/main.js`. Com Node.js instalado, execute `npm run build` para gerar o `main.js` da distribuição, sem instalar dependências. O arquivo gerado na raiz é ignorado pelo Git; o código-fonte permanece no repositório.
+
+Para publicar a primeira versão, confirme `version: 1.0.0` em `manifest.json`, crie a tag **1.0.0** sem `v` e use o título **Prisma 1.0.0**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
