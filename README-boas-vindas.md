@@ -1,0 +1,121 @@
+# Boas-vindas
+
+Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Sem divisórias, botões no elemento ou descrições ao passar o mouse.
+
+Versão 1.0.0 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
+
+## Instalação
+
+Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma para usar os três blocos. Desative a versão independente deste componente. Consulte o [README do Prisma](README.md).
+
+## Inserir
+
+O comando e o botão da barra lateral **Inserir boas-vindas** inserem:
+
+````markdown
+```boas-vindas
+perfil: nenhum
+frase: ***Boas-vindas***
+icone: cafe
+esquerda: nenhum
+direita: nenhum
+recuo: 1
+```
+````
+
+O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e nos resultados que preservam esse bloco na Pesquisa nativa. No modo de código-fonte, você edita as configurações normalmente.
+
+## Campos
+
+| Campo | Função | Vazio ou ausente |
+| --- | --- | --- |
+| `perfil` | Nome do modelo, referência a outro bloco ou `nenhum` | Configuração local |
+| `frase` | Texto formatado e links abaixo do ícone; `nenhum` oculta | Sem frase |
+| `esquerda` | Imagem PNG do cofre ou `nenhum` | Sem imagem à esquerda |
+| `icone` | Um dos nomes da lista abaixo ou `nenhum` | `nenhum` |
+| `direita` | Imagem PNG do cofre ou `nenhum` | Sem imagem à direita |
+| `recuo` | `0`, `1`, `2` ou `3`: aproxima as imagens do ícone | `1` |
+
+Os campos não podem se repetir. Para incluir dois-pontos, basta escrever normalmente depois de `frase:`.
+
+## Ícones
+
+Se `icone` estiver vazio ou ausente, não aparece ícone, como em `icone: nenhum`. O comando de inserção preenche explicitamente `icone: cafe`. `edicao` usa o lápis, `leitura` usa o ícone nativo do modo de leitura e `favorito` usa a estrela. O botão **Inserir boas-vindas** usa o ícone de edição. Os nomes antigos `obsidian` e `lapis` não são aceitos.
+
+Use `icone: nenhum` para ocultar o ícone sem reservar sua altura. `esquerda: nenhum` e `direita: nenhum` ocultam as respectivas imagens. Esses valores também são herdados do perfil.
+
+São aceitos todos os nomes dos ícones da Pesquisa nativa, exceto os níveis de títulos:
+
+```text
+pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, menu-recolhivel, configuracao, explorador de arquivo, procurar, marcadores, site
+```
+
+Também estão disponíveis `leitura`, `edicao`, `nota`, `cofre`, `data`, `hora`, `limpar`, `cafe`, `cha`, `sol` e `lua`. `data` usa o calendário e `hora` usa o relógio. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema.
+
+## Frase formatada
+
+`frase: nenhum`, o campo vazio ou ausente não exibem texto nem reservam uma linha para a frase. Os estados somente ícone e somente frase usam a mesma altura de base, com o conteúdo centralizado; uma frase longa pode crescer para continuar legível. Com ícone e frase, a frase aparece abaixo. Sem frase, ícone ou imagens, o elemento fica oculto e não ocupa altura.
+
+A frase usa o Markdown nativo do Obsidian, incluindo **negrito**, *itálico*, links internos e externos e links para anexos:
+
+```text
+frase: **Boas-vindas** ao *meu cofre*
+frase: Voltar ao [[Sumário|início]]
+frase: Acessar o [Índice](https://p.pedromx.com/indice/)
+frase: Consultar [[Anexos/manual.pdf|o manual]]
+```
+
+Cada linha é uma alternativa. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. HTML é exibido como texto. Não há descrições ao passar o mouse sobre o elemento ou os links.
+
+## Imagens
+
+As imagens mantêm suas cores e proporções, incluindo PNGs quadrados, largos ou altos, sem corte. O ícone e as imagens quadradas mantêm 32 pixels, em uma faixa de 42 pixels. Imagens largas têm a altura reduzida para equilibrar sua área visual com a de uma imagem quadrada, preservando a proporção. Imagens altas têm no máximo 32 pixels de altura.
+
+As duas áreas laterais continuam com a mesma largura e nas mesmas posições. O ajuste acontece somente dentro dessas áreas: cada imagem fica centralizada, preservando a simetria entre uma imagem 5:1 e outra 1:1, sem deslocar o ícone, a frase ou os lados.
+
+O ícone mantém seu tamanho original, independentemente da largura da nota. O recuo move as áreas laterais iguais, preservando essa simetria.
+
+`recuo: 0` mantém a posição original das imagens, junto às laterais. `1`, `2` e `3` aproximam progressivamente as imagens do centro, sem deslocar o ícone ou a frase. O maior recuo preserva uma distância do ícone. Campo vazio ou omitido usa `1`. O recuo também é herdado do perfil.
+
+Você pode usar o nome sem extensão, o caminho do arquivo ou um link interno:
+
+```text
+esquerda: imagem1
+esquerda: Anexos/logotipo.png
+esquerda: [[Anexos/logotipo.png]]
+direita: ![[Anexos/outra imagem.png]]
+```
+
+Cada linha acima é uma alternativa. Use um único campo por lado. Nomes sem extensão precisam identificar um PNG do cofre; se houver arquivos com nomes iguais, informe o caminho completo. Links externos não carregam imagens. Arquivos ausentes ou inválidos ficam ocultos, sem texto de aviso nem imagem quebrada.
+
+## Perfis
+
+Um nome identifica o próprio bloco como modelo:
+
+````markdown
+```boas-vindas
+perfil: principal
+frase: Boas-vindas ao meu cofre
+esquerda: [[Anexos/logotipo.png]]
+icone: cafe
+direita: [[Anexos/simbolo.png]]
+```
+````
+
+Para usar esse modelo em outra nota:
+
+```text
+perfil: [[Sumário]].perfil.principal
+```
+
+Também é possível indicar a linha de abertura do bloco, contando a partir de 1 e incluindo propriedades e linhas vazias:
+
+```text
+perfil: [[Sumário]].linha.13
+```
+
+Uma referência válida herda toda a configuração do modelo, incluindo as imagens resolvidas a partir da nota do modelo. Referências incoerentes, inexistentes ou em ciclo usam silenciosamente os valores locais. Os nomes diferenciam maiúsculas de minúsculas e usam `_` em lugar de espaços. `perfil: nenhum`, vazio ou omitido mantém os valores locais. O plugin acompanha alterações nos modelos e anexos.
+
+## Exemplo
+
+Copie `Exemplo.md` desta pasta para uma pasta visível do cofre. A pasta de plugins não aparece como uma pasta normal de notas. Substitua os nomes das imagens pelos seus PNGs.

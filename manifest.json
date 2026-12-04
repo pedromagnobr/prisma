@@ -1,0 +1,10 @@
+{
+  "id": "prisma",
+  "name": "Prisma",
+  "version": "1.0.0",
+  "minAppVersion": "1.7.2",
+  "description": "Elementos nativamente integrados",
+  "author": "pedromagnobr",
+  "authorUrl": "https://pedromx.com",
+  "isDesktopOnly": false
+}

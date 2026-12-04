@@ -1,0 +1,2419 @@
+const { Plugin } = require('obsidian');
+const ProfileSettings = (() => {
+function fields(source, allowed) {
+  const result = Object.create(null);
+  for (const line of source.split(/\r?\n/)) {
+    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    const match = /^[ \t]*([^:]+):[ \t]*(.*)$/.exec(line);
+    const name = match?.[1].trim().toLowerCase();
+    if (!allowed.includes(name)) throw Error('Use somente os campos ' + allowed.join(', ') + '.');
+    if (Object.hasOwn(result, name)) throw Error('Campo repetido: ' + name + '.');
+    let value = match[2].trim();
+    if (/^(".*"|'.*')$/.test(value)) value = value.slice(1, -1).trim();
+    result[name] = value;
+  }
+  return result;
+}
+function value(value) {
+  if (!value || value.toLocaleLowerCase('pt-BR') === 'nenhum') return null;
+  const reference = /^\[\[([^\]\r\n]+)\]\]\.(?:linha\.(\d+)|perfil\.(.+))$/.exec(value);
+  if (reference) {
+    const profile = { target: reference[1].split('|')[0].trim() };
+    if (!profile.target) return null;
+    if (reference[2] !== undefined) {
+      profile.line = Number(reference[2]);
+      return Number.isSafeInteger(profile.line) && profile.line > 0 ? profile : null;
+    }
+    const name = reference[3].trim().normalize('NFC');
+    if (!name || /\s/u.test(name) || name.toLocaleLowerCase('pt-BR') === 'nenhum') return null;
+    return { ...profile, profileName: name };
+  }
+  const name = value.trim().normalize('NFC');
+  return name && !/\s/u.test(name) && !name.startsWith('[[') ? { name } : null;
+}
+function blocks(text, language) {
+  const lines = text.split(/\r?\n/), result = [];
+  let fence = null, start = 0, selected = false;
+  for (let index = 0; index < lines.length; index++) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lines[index].replace(/^\uFEFF/, ''));
+    if (!marker) continue;
+    if (fence) {
+      if (marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) {
+        if (selected) result.push({ line: start + 1, endLine: index, source: lines.slice(start + 1, index).join('\n') });
+        fence = null;
+      }
+    } else { fence = marker[1]; start = index; selected = marker[2].trim() === language; }
+  }
+  return result;
+}
+async function resolve(plugin, local, sourcePath, language, parse, readFields, visited = new Set()) {
+  const profile = local.profile;
+  if (!profile?.target) return local;
+  if (visited.size >= 32) return null;
+  try {
+    const file = plugin.app.metadataCache.getFirstLinkpathDest(profile.target, sourcePath);
+    if (!file || file.extension !== 'md') return null;
+    let read = plugin.profileFiles.get(file.path);
+    if (!read) {
+      read = plugin.app.vault.cachedRead(file).then(text => blocks(text, language).map(block => {
+        try { const options = parse(block.source, file.path); return { ...block, options, profile: options.profile }; }
+        catch (_) { let profile = null; try { profile = value(readFields(block.source).perfil); } catch (_) {} return { ...block, options: null, profile }; }
+      })).catch(error => { if (plugin.profileFiles.get(file.path) === read) plugin.profileFiles.delete(file.path); throw error; });
+      plugin.profileFiles.set(file.path, read);
+    }
+    const block = (await read).find(block => profile.profileName !== undefined ? block.profile?.name === profile.profileName : block.line === profile.line);
+    if (!block?.options?.profile) return null;
+    const key = file.path + '\n' + block.line;
+    if (visited.has(key)) return null;
+    visited.add(key);
+    return resolve(plugin, block.options, file.path, language, parse, readFields, visited);
+  } catch (_) { return null; }
+}
+return { fields, value, blocks, resolve };
+
+})();
+const SearchPlugin = (() => {
+const module = { exports: {} }; const exports = module.exports;
+const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, Modal, Notice, Platform, Scope, setIcon } = require('obsidian');
+
+const LANGUAGE = 'pesquisa-nativa';
+const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
+const INSERT = '\n```pesquisa-nativa\nperfil: nenhum\nfoco-escrita: verdadeiro\nfoco-leitura: falso\ntexto: Pesquisar na nota\nelementos: todos\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [[.obsidian/plugins/prisma/README.md]]\nsite: [pedromx.com](https://pedromx.com)\n```\n';
+const DEFAULT_TEXT = 'Pesquisar na nota';
+const linkContentCache = new WeakMap();
+const nativeEditorClasses = new WeakMap();
+const nativeCopyEditors = new WeakMap();
+let accessibleId = 0;
+function accessibleName(element, text) {
+  const label = element.ownerDocument.createElement('span');
+  label.className = 'pn-sr-only';
+  label.id = 'pn-label-' + (++accessibleId);
+  label.textContent = text;
+  (element.tagName === 'INPUT' ? element.parentElement : element).appendChild(label);
+  element.setAttribute('aria-labelledby', label.id);
+}
+function silenceHoverHints(root) {
+  for (const element of [root, ...root.querySelectorAll('[title], [aria-label]')]) {
+    if (element.closest?.('.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor')) continue;
+    element.removeAttribute('title');
+    const label = element.getAttribute('aria-label');
+    if (label && !element.hasAttribute('aria-labelledby')) accessibleName(element, label);
+    element.removeAttribute('aria-label');
+  }
+}
+function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'elementos', 'pagina-inicial', 'favorito', 'site']); }
+function boxText(source) {
+  return configFields(source).texto || DEFAULT_TEXT;
+}
+const SEARCH_OPTIONS = [
+  { name: 'pagina-inicial', action: 'home', label: 'Página Inicial', icon: 'home' },
+  { name: 'favorito', action: 'favorite', label: 'Favorito', icon: 'star' },
+  { name: 'nota-diaria', action: 'daily', label: 'Nota Diária', icon: 'calendar-days' },
+  { name: 'tags', key: 'tag', label: 'Etiquetas', icon: 'tags', title: 'Etiquetas' },
+  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Título de nível ' + level })),
+  { name: 'link-interno', key: 'internal', label: 'Links internos', icon: 'link', title: 'Links internos' },
+  { name: 'link-externo', key: 'external', label: 'Links externos', icon: 'external-link', title: 'Links externos' },
+  { name: 'anexos', key: 'attachment', label: 'Anexos', icon: 'paperclip', title: 'Anexos' },
+  { name: 'troca-rapida', action: 'switcher', label: 'Troca rápida', icon: 'arrow-left-right' },
+  { name: 'menu-recolhivel', action: 'sidebar', label: 'Menu recolhível', icon: 'panel-left' },
+  { name: 'configuracao', action: 'settings', label: 'Configurações', icon: 'settings' },
+  { name: 'explorador de arquivo', action: 'explorer', label: 'Explorador de arquivos', icon: 'folder' },
+  { name: 'procurar', action: 'search', label: 'Procurar', icon: 'search' },
+  { name: 'marcadores', action: 'bookmarks', label: 'Marcadores', icon: 'bookmark' },
+  { name: 'site', action: 'site', label: 'Site', icon: 'globe' }
+];
+function optionNames(value) {
+  const names = value.split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  const seen = new Set();
+  for (const name of names) {
+    if (seen.has(name)) throw new Error('Elemento repetido em elementos: ' + name + '.');
+    seen.add(name);
+  }
+  return names;
+}
+function boxElements(source) {
+  const value = configFields(source).elementos;
+  const names = optionNames(value || 'todos');
+  if (!names.length || (names.length === 1 && names[0] === 'todos')) return SEARCH_OPTIONS;
+  if (names.length === 1 && names[0] === 'nenhum') return [];
+  if (names.includes('todos')) throw new Error('Use elementos: todos sozinho ou liste cada elemento individualmente.');
+  if (names.includes('nenhum')) throw new Error('Use elementos: nenhum sozinho ou liste cada elemento individualmente.');
+  return names.map(name => {
+    const option = SEARCH_OPTIONS.find(option => option.name === name);
+    if (!option) throw new Error('Elemento desconhecido em elementos: ' + name + '.');
+    return option;
+  });
+}
+const profileValue = ProfileSettings.value;
+function boxOptions(source, configPath = '') {
+  const fields = configFields(source);
+  return { source, configPath, fields, placeholder: fields.texto || DEFAULT_TEXT, elements: boxElements(source), profile: profileValue(fields.perfil), focusWriting: focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focusValue(fields['foco-leitura'], 'foco-leitura') };
+}
+function focusValue(value, field) {
+  const text = (value || '').trim().toLocaleLowerCase('pt-BR');
+  if (!text || text === 'falso') return false;
+  if (text === 'verdadeiro') return true;
+  throw new Error('Use ' + field + ': verdadeiro ou ' + field + ': falso.');
+}
+const profileBlocks = text => ProfileSettings.blocks(text, LANGUAGE);
+async function firstFocusTarget(plugin, source, path, mode) {
+  for (const block of profileBlocks(source)) {
+    try {
+      const local = boxOptions(block.source, path);
+      const options = await plugin.resolveProfile(local, path) || local;
+      if (mode === 'preview' ? options.focusReading : options.focusWriting) return { ...block, line: block.line - 1 };
+    } catch (_) {}
+  }
+  return null;
+}
+class SearchAutofocus {
+  constructor(plugin) { this.plugin = plugin; this.app = plugin.app; this.current = null; }
+  watch() {
+    if (!this.app.workspace?.on) return;
+    for (const event of ['file-open', 'active-leaf-change', 'layout-change']) this.plugin.registerEvent(this.app.workspace.on(event, () => this.refresh()));
+    this.plugin.register(() => this.stop());
+    this.app.workspace.onLayoutReady?.(() => this.refresh());
+  }
+  stop() {
+    const state = this.current;
+    if (!state) return;
+    state.cancelled = true; clearTimeout(state.timer); state.cleanup?.(); this.current = null;
+  }
+  interaction() {
+    if (this.current) { this.current.interrupted = true; clearTimeout(this.current.timer); this.current.cleanup?.(); }
+  }
+  refresh(force = false, requestedLeaf = null, referenceProfile = null) {
+    const leaf = requestedLeaf || this.app.workspace?.activeLeaf;
+    const view = leaf?.view;
+    if (!(view instanceof MarkdownView) || !view.file || !['source', 'preview'].includes(view.getMode())) { this.stop(); return; }
+    const mode = view.getMode(), path = view.file.path;
+    if (!force && this.entry?.leaf === leaf && this.entry.path === path) {
+      if (this.current && (this.current.view !== view || this.current.mode !== mode)) this.stop();
+      return;
+    }
+    this.entry = { leaf, path };
+    this.stop();
+    const state = { leaf, view, path, mode, force, referenceProfile, source: view.getViewData(), cancelled: false, interrupted: false, acted: false, attempts: 0 };
+    this.current = state;
+    const doc = view.containerEl.ownerDocument;
+    const cancel = () => { state.interrupted = true; clearTimeout(state.timer); state.cleanup?.(); };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    events.forEach(event => doc.addEventListener(event, cancel, true));
+    state.cleanup = () => events.forEach(event => doc.removeEventListener(event, cancel, true));
+    this.resolve(state);
+  }
+  async resolve(state) {
+    if (!this.valid(state)) { state.cleanup(); return; }
+    state.source = state.view.getViewData();
+    const source = state.source;
+    let target;
+    let savedSource;
+    try {
+      state.fileSource ??= this.app.vault?.cachedRead?.(state.view.file).catch(() => null);
+      savedSource = await state.fileSource;
+      const first = state.force ? referenceBlock(source, state.referenceProfile) : null;
+      target = state.force ? first ? { ...first, line: first.line - 1 } : null : await firstFocusTarget(this.plugin, source, state.path, state.mode);
+    }
+    catch (_) { state.cleanup(); return; }
+    if (!this.valid(state)) { state.cleanup(); return; }
+    const loaded = savedSource == null || savedSource.replace(/\r\n?/g, '\n') === source.replace(/\r\n?/g, '\n');
+    const rendered = target && !loaded && [...this.plugin.boxes].some(box => !box.disposed && box.sourcePath === state.path && box.input?.getClientRects().length && state.view.containerEl.contains(box.containerEl) && profileBlocks(source).some(block => block.source.replace(/\r\n/g, '\n') === box.localOptions.source.replace(/\r\n/g, '\n')));
+    if (state.view.getViewData() !== source || !target || (!loaded && !rendered)) {
+      if (++state.attempts >= 75) { state.cleanup(); return; }
+      state.timer = setTimeout(() => this.resolve(state), 20);
+      return;
+    }
+    state.target = target; this.attempt(state);
+  }
+  valid(state) {
+    return this.current === state && !state.cancelled && !state.interrupted && (state.force || !this.plugin.navigation?.isDirected(state)) && this.app.workspace.activeLeaf === state.leaf && state.leaf.view === state.view && state.view.file?.path === state.path && state.view.getMode() === state.mode;
+  }
+  suppressCoordinates(state) {
+    const coordinate = this.app.plugins?.getPlugin?.('coordenada-inteligente');
+    const record = coordinate?.records?.get?.(state.leaf);
+    if (record && Object.hasOwn(record, 'sameFile')) {
+      record.sameFile = true;
+      coordinate.cancel?.(record);
+    }
+  }
+  findBox(state) {
+    const matches = [...this.plugin.boxes].filter(box => !box.remoteReference && !box.disposed && box.input?.getClientRects().length && box.sourcePath === state.path && state.view.containerEl.contains(box.containerEl) && box.localOptions.source.replace(/\r\n/g, '\n') === state.target.source.replace(/\r\n/g, '\n'));
+    for (const box of matches) {
+      if (box.sourceLine === state.target.line) return box;
+      const editor = state.view.editor, cm = editor?.cm;
+      if (cm?.posAtDOM) {
+        try {
+          const line = editor.offsetToPos(cm.posAtDOM(box.containerEl)).line;
+          if (line >= state.target.line && line <= state.target.endLine) return box;
+        } catch (_) {}
+      }
+    }
+    const duplicates = profileBlocks(state.source).filter(block => block.source.replace(/\r\n/g, '\n') === state.target.source.replace(/\r\n/g, '\n'));
+    if (duplicates.length === 1 && matches.length === 1) return matches[0];
+    if (state.mode === 'preview' && matches.length === duplicates.length) return matches.sort((a, b) => a.containerEl.compareDocumentPosition(b.containerEl) & 2 ? 1 : -1)[0];
+    return null;
+  }
+  attempt(state) {
+    if (!this.valid(state)) { state.cleanup(); return; }
+    if (state.view.getViewData() !== state.source) {
+      state.positioned = false;
+      this.resolve(state); return;
+    }
+    const box = this.findBox(state);
+    if (box?.input?.getClientRects().length) {
+      this.suppressCoordinates(state);
+      const doc = box.input.ownerDocument;
+      if (!state.acted || doc.activeElement !== box.input) {
+        box.input.scrollIntoView({ block: 'center' }); box.input.focus({ preventScroll: true });
+      }
+      if (!state.acted) { state.acted = true; state.guard = 0; }
+      if (++state.guard >= 18) { state.cleanup(); return; }
+    } else if (!state.positioned) {
+      state.positioned = true;
+      if (state.mode === 'source') {
+        const editor = state.view.editor;
+        const cursor = editor.getCursor();
+        if (cursor.line >= state.target.line && cursor.line <= state.target.endLine) {
+          const outside = state.target.line > 0 ? state.target.line - 1 : state.target.endLine + 1 < editor.lineCount() ? state.target.endLine + 1 : null;
+          if (outside !== null) editor.setCursor({ line: outside, ch: editor.getLine(outside).length });
+        }
+        editor.cm?.contentDOM?.blur();
+        editor.scrollIntoView({ from: { line: state.target.line, ch: 0 }, to: { line: state.target.line, ch: 0 } }, true);
+      } else {
+        this.positioning = true;
+        try { state.view.setEphemeralState({ line: state.target.line }); } finally { this.positioning = false; }
+      }
+    }
+    if (++state.attempts >= 75) { state.cleanup(); return; }
+    state.timer = setTimeout(() => this.attempt(state), 20);
+  }
+}
+function copySourceMetadata(source, existing = {}) {
+  const lines = source.split(/\r\n|\r|\n/);
+  const point = (line, col) => ({ line, col, offset: lineOffset(source, line) + col });
+  const headings = parseNote(source).filter(section => section.level).map(section => {
+    const end = section.line + section.headingMarkdown.split('\n').length - 1;
+    return { heading: section.title, level: section.level, position: { start: point(section.line, 0), end: point(end, lines[end].length) } };
+  });
+  return { ...existing, headings, sections: [{ type: 'paragraph', position: { start: point(0, 0), end: point(lines.length - 1, lines[lines.length - 1].length) } }] };
+}
+function runCopySectionCommand(app, file, source, line) {
+  const provider = nativeCopyProvider(app);
+  if (provider?.copyAt) return provider.copyAt(file, source, line);
+  const command = app.commands?.commands?.[(provider?.manifest?.id || 'copiar-secao') + ':copy-section-copy-current'];
+  if (typeof command?.callback !== 'function') throw new Error('O comando do Copiar Seção não está disponível.');
+  const workspace = app.workspace, metadata = app.metadataCache;
+  const cache = copySourceMetadata(source, metadata.getFileCache(file) || {});
+  const facade = Object.create(MarkdownView.prototype);
+  for (const [key, value] of Object.entries({ app, file, data: source, getViewData: () => source, getMode: () => 'source', editor: { getCursor: () => ({ line, ch: 0 }), getValue: () => source, posToOffset: position => lineOffset(source, position.line) + position.ch } })) Object.defineProperty(facade, key, { configurable: true, writable: true, value });
+  const restore = [];
+  const replace = (object, key, value) => {
+    const descriptor = Object.getOwnPropertyDescriptor(object, key);
+    Object.defineProperty(object, key, { configurable: true, writable: true, value });
+    restore.push(() => descriptor ? Object.defineProperty(object, key, descriptor) : delete object[key]);
+  };
+  try {
+    const active = workspace.getActiveViewOfType, getCache = metadata.getFileCache;
+    replace(workspace, 'getActiveViewOfType', function(type) { return type === MarkdownView ? facade : active.call(this, type); });
+    replace(metadata, 'getFileCache', function(target) { return target?.path === file.path ? cache : getCache.call(this, target); });
+    replace(workspace, 'activeEditor', facade);
+    return command.callback();
+  } finally {
+    let failure;
+    for (const reset of restore.reverse()) { try { reset(); } catch (error) { failure = error; } }
+    if (failure) throw failure;
+  }
+}
+function displayedHeading(markdown) {
+  return normalize(plainText(markdown.replace(/\[\[([^\]]+)\]\]/g, (_, value) => value.includes('|') ? value.slice(value.indexOf('|') + 1) : value))).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+}
+function navigationTarget(source, field) {
+  let target = configFields(source)[field] || (field === 'favorito' ? '[[' + DEFAULT_README + ']]' : '');
+  const missingMessage = field === 'site' ? 'Site não configurado' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
+  if (!target) throw new Error(missingMessage);
+  const wiki = target.match(/^\[\[([^]+)\]\]$/);
+  const markdown = target.match(/^\[[^\]]*\]\(([^]+)\)$/);
+  if (wiki) target = wiki[1].split('|')[0].trim();
+  else if (markdown) target = markdown[1].trim().replace(/^<([^]+)>$/, '$1');
+  if (!target) throw new Error(missingMessage);
+  if (/^\/\//.test(target)) target = 'https:' + target;
+  const scheme = target.match(/^([a-z][a-z\d+.-]*):/i)?.[1].toLowerCase();
+  if (field === 'favorito' && ['javascript', 'data', 'vbscript'].includes(scheme)) throw new Error('Use uma nota, link ou comando do Obsidian no Favorito.');
+  if (field !== 'favorito' && scheme && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('Use um link interno ou um endereço http, https, mailto ou obsidian em ' + field + ':.');
+  if (field === 'site' && !scheme) throw new Error('O campo site: aceita somente link externo com protocolo, como https://.');
+  return { kind: scheme ? 'external' : 'internal', target };
+}
+const homeTarget = source => navigationTarget(source, 'pagina-inicial');
+function pluginReadmePath(app) {
+  return (app.plugins?.getPlugin?.('prisma')?.manifest?.dir || (app.vault?.configDir || '.obsidian') + '/plugins/prisma').replace(/\\/g, '/') + '/README.md';
+}
+function insertionText(app) { return INSERT.replace(DEFAULT_README, pluginReadmePath(app)); }
+async function openPluginReadme(app) {
+  const path = pluginReadmePath(app);
+  const markdown = await app.vault.adapter.read(path);
+  class Readme extends Modal {
+    async onOpen() {
+      this.setTitle('Pesquisa nativa'); this.owner = new Component(); this.owner.load();
+      const content = this.contentEl.createDiv({ cls: 'markdown-rendered pn-readme' });
+      try { await MarkdownRenderer.render(app, markdown, content, path, this.owner); }
+      catch (error) { if (this.owner) content.setText('Não foi possível exibir o README: ' + error.message); }
+    }
+    onClose() { this.owner?.unload(); this.owner = null; this.contentEl.empty(); }
+  }
+  new Readme(app).open();
+}
+function toggleSearchOption(selected, key) {
+  const active = selected.has(key);
+  selected.clear();
+  if (!active) selected.add(key);
+}
+async function openResult(app, sourcePath, line, container, remote = false) {
+  const leaves = app.workspace.getLeavesOfType('markdown').filter(leaf => leaf.view.file?.path === sourcePath);
+  let leaf = leaves.find(leaf => container && leaf.view.containerEl.contains(container)) || leaves.find(leaf => leaf === app.workspace.activeLeaf) || leaves[0];
+  if (!leaf && remote) {
+    const file = app.vault.getAbstractFileByPath(sourcePath);
+    if (file?.extension === 'md') { leaf = app.workspace.getLeaf(false); await leaf.openFile(file, { active: true, eState: { line } }); }
+  }
+  if (leaf) app.plugins?.getPlugin?.('prisma')?.search?.navigation?.mark(leaf, sourcePath);
+  if (!leaf) throw new Error('A nota deste resultado não está disponível.');
+  const source = leaf.view.getViewData();
+  const section = parseNote(source).find(section => section.line === line);
+  if (!section) throw new Error('O trecho mudou. Atualize a busca e selecione o resultado novamente.');
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const from = { line: section.line, ch: 0 };
+  const to = { line: section.endLine, ch: lines[section.endLine].length };
+  if (leaf.view.getMode() !== 'source') {
+    const state = leaf.getViewState();
+    await leaf.setViewState({ ...state, state: { ...state.state, mode: 'source' } });
+  }
+  app.workspace.setActiveLeaf(leaf, { focus: true });
+  leaf.view.editor.setSelection(from, to);
+  leaf.view.editor.scrollIntoView({ from, to }, true);
+  leaf.view.editor.focus();
+}
+async function openAction(app, action, source, sourcePath, external = target => window.open(target, '_blank', 'noopener,noreferrer')) {
+  if (action === 'daily') {
+    external('obsidian://daily?vault=' + encodeURIComponent(app.vault.getName())); return;
+  }
+  if (action === 'switcher') {
+    if (!app.commands.executeCommandById('switcher:open')) throw new Error('Ative o plugin nativo Troca rápida nas configurações do Obsidian.');
+    return;
+  }
+  if (['home', 'favorite', 'site'].includes(action)) {
+    const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : 'site');
+    if (action === 'favorite' && [DEFAULT_README, pluginReadmePath(app)].includes(home.target)) { await openPluginReadme(app); return; }
+    if (action === 'favorite' && /^comando:/i.test(home.target)) {
+      if (!app.commands.executeCommandById(home.target.slice('comando:'.length).trim())) throw new Error('Comando do Favorito não encontrado.');
+      return;
+    }
+    if (home.kind === 'external') {
+      let target = home.target;
+      if (/^obsidian:\/\/daily(?:\?|$)/i.test(target) && !/[?&]vault=/i.test(target) && app.vault?.getName) target += (target.includes('?') ? '&' : '?') + 'vault=' + encodeURIComponent(app.vault.getName());
+      external(target);
+    }
+    else await app.workspace.openLinkText(home.target, sourcePath, false);
+    return;
+  }
+  if (action === 'settings') { app.setting.open(); return; }
+  if (action === 'sidebar') {
+    if (!app.commands.executeCommandById('app:toggle-left-sidebar')) throw new Error('Não foi possível acionar a barra lateral esquerda.');
+    return;
+  }
+  const nativeViews = { bookmarks: ['bookmarks', 'Marcadores'], explorer: ['file-explorer', 'Explorador de arquivos'], search: ['search', 'Procurar'] };
+  if (nativeViews[action]) {
+    const [type, label] = nativeViews[action];
+    try {
+      const leaf = app.workspace.getLeavesOfType(type)[0] || await app.workspace.ensureSideLeaf(type, 'left', { active: true, reveal: true });
+      await app.workspace.revealLeaf(leaf);
+      if (leaf.view.getViewType() !== type) throw new Error(label + ' indisponível');
+      if (action === 'search') leaf.view.containerEl?.querySelector('input[type="search"], .search-input-container input')?.focus();
+    } catch (_) {
+      throw new Error('Ative o plugin nativo ' + label + ' nas configurações do Obsidian para abrir essa guia.');
+    }
+  }
+}
+function lineOffset(source, line) {
+  const endings = /\r\n|\r|\n/g;
+  let offset = 0, match;
+  while (line-- > 0 && (match = endings.exec(source))) offset = match.index + match[0].length;
+  return offset;
+}
+function resultDraft(source, result, path) {
+  const sections = parseNote(source).filter(section => !section.hidden);
+  let section = sections.find(section => section.line === result.line && section.headingMarkdown === result.headingMarkdown);
+  if (!section) {
+    const same = sections.filter(section => section.headingMarkdown === result.headingMarkdown);
+    if (same.length === 1) section = same[0];
+  }
+  if (!section) throw new Error('O trecho mudou. Atualize a busca antes de editar.');
+  const lines = source.split(/\r\n|\r|\n/);
+  const from = lineOffset(source, section.line);
+  const to = lineOffset(source, section.endLine) + lines[section.endLine].length;
+  return { path, source, from, to, original: source.slice(from, to), value: source.slice(from, to), headingMarkdown: section.headingMarkdown, line: section.line };
+}
+function draftRange(source, draft) {
+  if (source === draft.source) return { from: draft.from, to: draft.to };
+  let prefix = 0, suffix = 0;
+  while (prefix < Math.min(source.length, draft.source.length) && source[prefix] === draft.source[prefix]) prefix++;
+  while (suffix < Math.min(source.length, draft.source.length) - prefix && source[source.length - 1 - suffix] === draft.source[draft.source.length - 1 - suffix]) suffix++;
+  let shift = 0;
+  if (draft.source.length - suffix <= draft.from) shift = source.length - draft.source.length;
+  else if (prefix < draft.to) throw new Error('Este trecho foi alterado em outro lugar. Sua edição foi preservada; confira a origem antes de aplicar.');
+  const range = { from: draft.from + shift, to: draft.to + shift };
+  if (source.slice(range.from, range.to) !== draft.original) throw new Error('Não foi possível localizar o trecho original. Sua edição foi preservada.');
+  return range;
+}
+function citationDraft(app, source, target) {
+  let subpath = target.subpath || '';
+  try { subpath = decodeURIComponent(subpath); } catch (_) {}
+  const title = subpath.replace(/^#/, '');
+  if (title && !title.startsWith('^')) {
+    const sections = parseNote(source).filter(section => !section.hidden);
+    const exact = text => plainText(text).normalize('NFC').trim().toLocaleLowerCase();
+    const similar = sections.filter(section => normalize(plainText(section.title)).trim() === normalize(plainText(title)).trim());
+    const section = sections.find(section => exact(section.title) === exact(title)) || (similar.length === 1 ? similar[0] : null);
+    if (!section) throw new Error('O título citado mudou. Atualize a busca antes de editar.');
+    return resultDraft(source, section, target.path);
+  }
+  let from = 0, to = source.length;
+  if (title.startsWith('^')) {
+    const file = app.vault.getAbstractFileByPath(target.path);
+    const block = app.metadataCache.getFileCache(file)?.blocks?.[title.slice(1)];
+    if (!block) throw new Error('O bloco citado não está disponível para edição.');
+    from = block.position.start.offset; to = block.position.end.offset;
+    if (from < 0 || to < from || to > source.length) throw new Error('O bloco citado mudou. Atualize a busca antes de editar.');
+    for (const point of [block.position.start, block.position.end]) {
+      if (Number.isInteger(point.line) && Number.isInteger(point.col) && lineOffset(source, point.line) + point.col !== point.offset) throw new Error('O bloco citado mudou. Aguarde a atualização da nota antes de editar.');
+    }
+    if (!source.slice(from, to + title.length + 4).includes(title)) throw new Error('O identificador do bloco citado mudou. Atualize a busca antes de editar.');
+  }
+  return { path: target.path, source, from, to, original: source.slice(from, to), value: source.slice(from, to), headingMarkdown: target.path + subpath, line: 0 };
+}
+async function editableNoteSource(app, path, container) {
+  const views = app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).filter(view => view instanceof MarkdownView && view.file?.path === path);
+  const view = views.find(view => view.getMode() === 'source') || views.find(view => view.containerEl.contains(container)) || views[0];
+  if (view) return view.getViewData();
+  const file = app.vault.getAbstractFileByPath(path);
+  if (!file || file.extension !== 'md') throw new Error('A nota citada não está disponível.');
+  return app.vault.cachedRead(file);
+}
+async function saveResultDraft(app, draft, value) {
+  if (value === draft.original) return;
+  const file = app.vault.getAbstractFileByPath(draft.path);
+  if (!file || file.extension !== 'md') throw new Error('A nota de origem não está disponível. Sua edição foi preservada.');
+  const replacement = value.replace(/\r\n|\r|\n/g, draft.source.includes('\r\n') ? '\r\n' : '\n');
+  const views = app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).filter(view => view instanceof MarkdownView && view.file?.path === draft.path && view.getMode() === 'source');
+  const view = views.find(view => view === app.workspace.activeLeaf?.view) || views[0];
+  if (view) {
+    const source = view.editor.getValue();
+    const range = draftRange(source, draft);
+    view.editor.replaceRange(replacement, view.editor.offsetToPos(range.from), view.editor.offsetToPos(range.to));
+  } else {
+    await app.vault.process(file, source => {
+      const range = draftRange(source, draft);
+      return source.slice(0, range.from) + replacement + source.slice(range.to);
+    });
+  }
+}
+function createResultEditor(app, container, file, value, changed, component, submit) {
+  let Native = nativeEditorClasses.get(app);
+  if (!Native) {
+    const factory = app.embedRegistry?.embedByExtension?.md;
+    if (typeof factory !== 'function') throw new Error('O editor nativo incorporado não está disponível nesta versão do Obsidian.');
+    let probe;
+    try {
+      probe = factory({ app, containerEl: container.ownerDocument.createElement('div') }, null, '');
+      probe.editable = true; probe.showEditor();
+      Native = Object.getPrototypeOf(Object.getPrototypeOf(probe.editMode)).constructor;
+      if (typeof Native !== 'function' || typeof Native.prototype.set !== 'function') throw new Error('Editor nativo incompatível.');
+      nativeEditorClasses.set(app, Native);
+    } finally { probe?.unload(); }
+  }
+  const controller = { app, file, path: file.path, containerEl: container, contentEl: container, scroll: 0, getMode: () => 'source', getViewType: () => 'markdown', onMarkdownScroll() {}, showSearch() {}, toggleMode() {}, requestSave() {} };
+  class ResultEditor extends Native {
+    updateBottomPadding() {}
+    onUpdate(update, docChanged) {
+      super.onUpdate(update, docChanged);
+      if ((docChanged || update?.docChanged) && this.resultChanged) this.resultChanged(this.editor.getValue());
+    }
+  }
+  const native = new ResultEditor(app, container, controller);
+  try {
+    component.addChild(native);
+    controller.editMode = native; controller.editor = native.editor; nativeCopyEditors.set(container, controller);
+    native.set(value);
+    native.resultChanged = changed;
+  } catch (error) { component.removeChild(native); throw error; }
+  const cm = native.editor?.cm || native.cm;
+  const previous = app.workspace.activeEditor;
+  const scope = submit && Scope ? new Scope(app.scope) : null;
+  let scoped = false;
+  scope?.register(['Mod'], 'Enter', () => { submit(); return false; });
+  const popScope = () => { if (scoped) { app.keymap.popScope(scope); scoped = false; } };
+  component.registerDomEvent(container, 'focusin', () => {
+    app.workspace.activeEditor = controller; app.mobileToolbar?.update();
+    if (scope && !scoped && app.keymap) { app.keymap.pushScope(scope); scoped = true; }
+  });
+  component.registerDomEvent(container, 'focusout', event => { if (!container.contains(event.relatedTarget)) popScope(); });
+  let closed = false;
+  return {
+    native, editor: native.editor,
+    focus() { native.editor.focus(); },
+    value() { return native.editor.getValue(); },
+    destroy() {
+      if (closed) return;
+      closed = true; native.resultChanged = null; nativeCopyEditors.delete(container);
+      popScope();
+      if (app.workspace.activeEditor === controller) { app.workspace.activeEditor = previous; app.mobileToolbar?.update(); }
+      component.removeChild(native);
+      if (cm && !cm.destroyed) cm.destroy();
+    }
+  };
+}
+function recoverResultDraft(plugin) {
+  const draft = [...plugin.resultDrafts.values()].pop();
+  if (!draft) { new Notice('Nenhuma edição pendente.'); return; }
+  const file = plugin.app.vault.getAbstractFileByPath(draft.path);
+  if (!file) { new Notice('A nota de origem não está disponível.'); return; }
+  class Recovery extends Modal {
+    onOpen() {
+      this.setTitle('Edição pendente — ' + draft.path);
+      const owner = new Component(); owner.load(); this.owner = owner;
+      const actions = this.contentEl.createDiv({ cls: 'pn-edit-actions' });
+      const host = this.contentEl.createDiv({ cls: 'pn-native-editor markdown-source-view mod-cm6' });
+      this.input = createResultEditor(plugin.app, host, file, draft.value, value => { draft.value = value; plugin.scheduleDraftSave(); }, owner);
+      const save = actions.createEl('button', { text: 'Aplicar edição' });
+      owner.registerDomEvent(save, 'click', async () => {
+        save.disabled = true;
+        try { await saveResultDraft(plugin.app, draft, this.input.value()); plugin.resultDrafts.delete(draft.path); plugin.persistResultDrafts(); this.close(); }
+        catch (error) { new Notice(error.message); save.disabled = false; }
+      });
+      const copy = actions.createEl('button', { text: 'Copiar rascunho' });
+      owner.registerDomEvent(copy, 'click', () => navigator.clipboard.writeText(this.input.value()));
+      this.input.focus();
+    }
+    onClose() { this.input?.destroy(); this.owner?.unload(); this.contentEl.empty(); }
+  }
+  new Recovery(plugin.app).open();
+}
+const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+
+function parseNote(source) {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const sections = [];
+  let current = { title: '', level: 0, line: 0, blocks: [] };
+  let pending = [], pendingLine = 0, fence = null, skip = false;
+  const flush = () => {
+    if (pending.join('\n').trim()) current.blocks.push({ markdown: pending.join('\n'), line: pendingLine });
+    pending = [];
+  };
+  const push = (line, number) => { if (!pending.length) pendingLine = number; pending.push(line); };
+  let start = 0;
+  if (lines[0] === '---') {
+    const end = lines.findIndex((line, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(line));
+    if (end !== -1) start = end + 1;
+  }
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i];
+    if (fence) {
+      if (!skip) push(line, i);
+      if (new RegExp('^ {0,3}' + fence.char + '{' + fence.length + ',}\\s*$').test(line)) {
+        fence = null; skip = false; flush();
+      }
+      continue;
+    }
+    const opening = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (opening) {
+      flush();
+      fence = { char: opening[1][0], length: opening[1].length };
+      skip = opening[2].trim().split(/\s/)[0] === LANGUAGE;
+      if (!skip) push(line, i);
+      continue;
+    }
+    const atx = line.match(/^ {0,3}(#{1,6})(?:[ \t]+(.*)|\s*)$/);
+    const setext = !atx && line.trim() && !/^ {4}|^\t/.test(line) && i + 1 < lines.length && lines[i + 1].match(/^ {0,3}(=+|-+)\s*$/);
+    if (atx || setext) {
+      flush(); sections.push(current);
+      current = { title: atx ? (atx[2] || '').replace(/(?:^|\s+)#+\s*$/, '').trim() : line.trim(), level: atx ? atx[1].length : (setext[1][0] === '=' ? 1 : 2), line: i, headingMarkdown: setext ? line + '\n' + lines[i + 1] : line, blocks: [] };
+      if (setext) i++;
+    } else if (!line.trim()) flush();
+    else push(line, i);
+  }
+  flush(); sections.push(current);
+  const parsed = sections.filter(section => section.level || section.blocks.length);
+  for (const section of parsed) {
+    section.hidden = !section.level || !plainText(section.title).replace(/<!--[^]*?-->/g, '').trim();
+  }
+  for (let index = 0; index < parsed.length; index++) {
+    const section = parsed[index];
+    const parts = section.blocks.map(block => block.markdown);
+    let child = index + 1;
+    for (; child < parsed.length; child++) {
+      if (parsed[child].hidden) continue;
+      if (!section.level || parsed[child].level <= section.level) break;
+      parts.push(parsed[child].headingMarkdown, ...parsed[child].blocks.map(block => block.markdown));
+    }
+    section.endLine = child < parsed.length ? parsed[child].line - 1 : lines.length - 1;
+    while (section.endLine > section.line && !lines[section.endLine].trim()) section.endLine--;
+    section.fullMarkdown = parts.join('\n\n');
+  }
+  return parsed;
+}
+
+function plainText(markdown) {
+  return markdown.replace(/!?(\[\[)([^\]]+)\]\]/g, (_, __, value) => value.replace('|', ' '))
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_~`]/g, '');
+}
+
+function categories(markdown, references = new Map()) {
+  const found = new Set();
+  let fence = null;
+  const text = markdown.split('\n').filter(line => {
+    if (fence) {
+      if (new RegExp('^ {0,3}' + fence.char + '{' + fence.length + ',}\\s*$').test(line)) fence = null;
+      return false;
+    }
+    const opening = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (opening) { fence = { char: opening[1][0], length: opening[1].length }; return false; }
+    return !/^(?: {4}|\t)/.test(line);
+  }).join('\n').replace(/`+[^`]*`+/g, '').replace(/<!--[^]*?-->/g, '');
+  const attachment = target => /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|pdf|mp3|mp4|wav|ogg|webm|mov|m4a|zip|docx?|xlsx?|pptx?|canvas)(?:[?#]|$)/i.test(target);
+  for (const match of text.matchAll(/(!?)\[\[([^\]]+)\]\]/g)) {
+    const target = match[2].split('|')[0].split('#')[0].split('?')[0].split(/[\\/]/).pop();
+    const extension = /^.+\.([^.]+)$/.exec(target)?.[1].toLowerCase();
+    found.add(extension && extension !== 'md' ? 'attachment' : 'internal');
+  }
+  const classify = (target, embed) => {
+    if (embed || attachment(target)) found.add('attachment');
+    else found.add(/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target) ? 'external' : 'internal');
+  };
+  for (const match of text.matchAll(/(!?)\[[^\]\n]*\]\(\s*<?([^\s)>]+)/g)) classify(match[2], !!match[1]);
+  for (const match of text.matchAll(/(!?)\[([^\]\n]+)\](?:\[([^\]\n]*)\])?(?!\(|\[)/g)) {
+    const target = references.get(normalize(match[3] || match[2]));
+    if (target) classify(target, !!match[1]);
+  }
+  if (/(?:https?:\/\/|mailto:)[^\s<>]+/i.test(text)) found.add('external');
+  if (/(?:^|[\s(])#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*/u.test(text)) found.add('tag');
+  return found;
+}
+
+function searchNote(source, query, mode, selected) {
+  const terms = normalize(query.trim()).split(/\s+/).filter(Boolean);
+  if (!terms.length && !selected.size) return [];
+  const references = new Map();
+  for (const match of source.matchAll(/^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)/gm)) references.set(normalize(match[1]), match[2]);
+  const levels = [...selected].filter(key => /^h[1-6]$/.test(key));
+  const types = [...selected].filter(key => !key.startsWith('h'));
+  const results = [];
+  const seen = new Set();
+  const sections = parseNote(source);
+  const ancestors = [];
+  const phrase = normalize(query.trim()).replace(/\s+/g, ' ');
+  const precise = phrase.length >= 4;
+  const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matchesText = text => {
+    const normalized = normalize(plainText(text)).replace(/\s+/g, ' ');
+    if (/\d/.test(phrase)) {
+      const ending = /^\d{2,}$/.test(phrase) ? '(?!\\d)' : '';
+      return new RegExp('(?:^|[^\\p{L}\\p{N}])' + escapePattern(phrase) + ending, 'u').test(normalized);
+    }
+    return terms.every(term => precise ? new RegExp('(?:^|[^\\p{L}\\p{N}])' + escapePattern(term), 'u').test(normalized) : normalized.includes(term));
+  };
+  let coveredUntil = -1;
+  for (const section of sections) {
+    if (section.hidden) continue;
+    while (ancestors.length && ancestors[ancestors.length - 1].level >= section.level) ancestors.pop();
+    const context = ancestors.map(parent => parent.title).join('\n');
+    ancestors.push(section);
+    if (mode === 'section' && section.line <= coveredUntil) continue;
+    if (levels.length && !levels.includes('h' + section.level)) continue;
+    const compact = mode === 'section' && !levels.length && (types.length || (precise && !matchesText(section.title)));
+    if (compact) {
+      const titleKinds = categories(section.title, references);
+      const titleType = types.some(type => titleKinds.has(type));
+      const titleMatch = terms.length && matchesText(section.title);
+      const contextMatch = terms.length && matchesText(context + '\n' + section.title);
+      const excerpts = [];
+      for (const block of section.blocks) {
+        const rows = block.markdown.split('\n');
+        const fenced = /^ {0,3}(`{3,}|~{3,})/.test(rows[0]);
+        const table = rows.length > 1 && /\|/.test(rows[0]) && /^\s*\|?[\s:|-]+\|/.test(rows[1]);
+        const candidates = fenced ? [block.markdown] : table ? rows.slice(2) : rows;
+        const excerptStart = excerpts.length;
+        for (const candidate of candidates) {
+          if (!candidate.trim() || /^ {0,3}\[[^\]]+\]:\s*/.test(candidate)) continue;
+          const candidateKinds = categories(candidate, references);
+          if (types.length && !titleType && !types.some(type => candidateKinds.has(type))) continue;
+          if (terms.length && !contextMatch && !matchesText(section.title + '\n' + candidate)) continue;
+          if (!excerpts.includes(candidate)) excerpts.push(candidate);
+          if (excerpts.length === 3) break;
+        }
+        if (table && excerpts.length > excerptStart) {
+          const matchingRows = excerpts.splice(excerptStart);
+          excerpts.push(rows.slice(0, 2).join('\n') + '\n' + matchingRows.join('\n'));
+        }
+        if (excerpts.length === 3) break;
+      }
+      if (!excerpts.length && !(titleType && (!terms.length || contextMatch))) continue;
+      let markdown = excerpts.join('\n');
+      if (plainText(markdown).trim() === plainText(section.title).trim()) markdown = '';
+      const fingerprint = normalize(titleType ? section.title + (markdown ? '\n' + markdown : '') : markdown || section.title).replace(/^#{1,6}\s+/gm, '').replace(/\s+/g, ' ').trim();
+      const key = (types.length ? '' : section.line + '|') + fingerprint;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const rank = titleMatch ? normalize(plainText(section.title)).trim() === phrase ? 0 : 1 : matchesText(markdown) ? 2 : 3;
+      results.push({ markdown, title: section.title, headingMarkdown: section.headingMarkdown, level: section.level, line: section.line, endLine: section.endLine, compact: true, rank });
+      continue;
+    }
+    const blocks = mode === 'section' ? [{ markdown: section.fullMarkdown, searchMarkdown: section.blocks.map(block => block.markdown).join('\n\n'), line: section.line }] : section.blocks;
+    for (const block of blocks) {
+      const searchMarkdown = block.searchMarkdown ?? block.markdown;
+      if (!matchesText((mode === 'section' ? section.title + '\n' : '') + searchMarkdown)) continue;
+      const kinds = categories((mode === 'section' ? section.title + '\n' : '') + (mode === 'section' ? block.markdown : searchMarkdown), references);
+      if (types.length && !types.some(type => kinds.has(type))) continue;
+      results.push({ ...block, title: section.title, headingMarkdown: section.headingMarkdown, level: section.level, endLine: section.endLine, rank: matchesText(section.title) ? normalize(plainText(section.title)).trim() === phrase ? 0 : 1 : 2 });
+      if (mode === 'section') coveredUntil = section.endLine;
+    }
+  }
+  return precise ? results.sort((a, b) => a.rank - b.rank || a.line - b.line) : results;
+}
+
+function hasNoteContent(source) {
+  return !!source.replace(/^\uFEFF?---[^\S\r\n]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[^\S\r\n]*(?:\r?\n|$)/, '').replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g, '').replace(/^ {0,3}#{1,6}\s*$/gm, '').trim();
+}
+async function refreshInternalLinks(root, app, sourcePath) {
+  if (!root || !app.metadataCache?.getFirstLinkpathDest) return;
+  let cache = linkContentCache.get(app);
+  if (!cache) { cache = new Map(); linkContentCache.set(app, cache); }
+  await Promise.all([...root.querySelectorAll('a.internal-link')].map(async link => {
+    let target = link.getAttribute('data-href') || link.getAttribute('href') || '';
+    try { target = decodeURIComponent(target); } catch (_) {}
+    const path = target.split('#')[0];
+    const file = app.metadataCache.getFirstLinkpathDest(path || sourcePath, sourcePath);
+    link.classList.toggle('is-unresolved', !file);
+    link.classList.remove('pn-link-empty');
+    if (!file || file.extension !== 'md' || !app.vault?.cachedRead) return;
+    const stamp = `${file.stat?.mtime || 0}:${file.stat?.size ?? ''}`;
+    let entry = cache.get(file.path);
+    if (!entry || entry.stamp !== stamp) {
+      entry = { stamp, content: app.vault.cachedRead(file).then(hasNoteContent).catch(() => true) };
+      cache.set(file.path, entry);
+    }
+    link.classList.toggle('pn-link-empty', !await entry.content);
+  }));
+}
+
+class SearchBox extends MarkdownRenderChild {
+  constructor(element, plugin, sourcePath, options = boxOptions(''), sourceLine = null) {
+    super(element);
+    this.plugin = plugin; this.app = plugin.app; this.sourcePath = sourcePath;
+    this.localOptions = options; this.effectiveOptions = options;
+    this.sourceLine = sourceLine;
+    this.placeholder = options.placeholder;
+    this.elements = options.elements;
+    this.config = options.source; this.configPath = options.configPath || sourcePath;
+    this.selected = new Set(); this.revision = 0; this.disposed = false;
+  }
+  onload() {
+    this.plugin.boxes.add(this);
+    const root = this.containerEl.createDiv({ cls: 'pn-box', attr: { tabindex: '-1', role: 'group' } });
+    const search = root.createDiv({ cls: 'pn-search' });
+    const icon = search.createSpan({ cls: 'pn-search-icon', attr: { 'aria-hidden': 'true' } });
+    setIcon(icon, 'search');
+    this.input = search.createEl('input', { type: 'search', placeholder: this.placeholder, attr: { autocomplete: 'off', spellcheck: 'false' } });
+    accessibleName(this.input, this.placeholder);
+    this.clear = this.button(search, 'Limpar busca', 'x', () => { this.input.value = ''; this.update(); this.input.focus(); });
+    this.clear.classList.add('pn-clear'); this.clear.hidden = true;
+    const win = root.ownerDocument.defaultView;
+    const desktopMenu = !Platform?.isMobile && win.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
+    const menu = desktopMenu ? root.createDiv({ cls: 'pn-menu' }) : root;
+    const controls = menu.createDiv({ cls: 'pn-controls' });
+    controls.hidden = !this.elements.length;
+    const filters = controls.createDiv({ cls: 'pn-filters', attr: { role: 'group' } });
+    this.controls = controls; this.filters = filters;
+    this.renderSearchOptions();
+    if (desktopMenu) this.setupSearchNavigation(menu);
+    this.results = root.createDiv({ cls: 'pn-results' });
+    this.results.hidden = true;
+    this.status = root.createDiv({ cls: 'pn-status', attr: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' } });
+    this.registerDomEvent(this.input, 'input', () => this.schedule());
+    this.registerDomEvent(this.containerEl, 'pointerdown', event => {
+      this.pointerFocusOutsideSearch = !search.contains(event.target);
+      if ([this.containerEl, root, controls, filters].includes(event.target)) event.preventDefault();
+    }, true);
+    const releasePointerFocus = () => {
+      clearTimeout(this.pointerFocusTimer);
+      this.pointerFocusTimer = setTimeout(() => { this.pointerFocusOutsideSearch = false; }, 0);
+    };
+    this.registerDomEvent(root.ownerDocument, 'pointerup', releasePointerFocus);
+    this.registerDomEvent(root.ownerDocument, 'pointercancel', releasePointerFocus);
+    this.register(() => clearTimeout(this.pointerFocusTimer));
+    this.registerDomEvent(search, 'click', event => {
+      if (event.target === search || icon.contains(event.target)) this.input.focus({ preventScroll: true });
+    });
+    this.registerDomEvent(this.containerEl, 'focusin', event => {
+      if (!this.pointerFocusOutsideSearch && [this.containerEl, root, search, controls, filters].includes(event.target)) this.input.focus({ preventScroll: true });
+    });
+    this.registerDomEvent(this.input, 'keydown', event => {
+      if (event.key === 'Escape') { event.stopPropagation(); this.input.value = ''; this.update(); }
+    });
+    this.registerEvent(this.app.vault.on('modify', file => { if (file.path === this.sourcePath) this.schedule(true); }));
+    this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+      if (this.editSession?.draft.path === oldPath) {
+        this.plugin.resultDrafts.delete(oldPath); this.editSession.draft.path = file.path;
+        this.plugin.resultDrafts.set(file.path, this.editSession.draft); this.plugin.scheduleDraftSave();
+      }
+      if (oldPath === this.sourcePath) {
+        this.sourcePath = file.path; this.localOptions.configPath = file.path;
+        if (this.configPath === oldPath) this.configPath = file.path;
+        this.schedule(true); this.refreshProfile();
+      }
+    }));
+    this.registerEvent(this.app.workspace.on('editor-change', (_editor, view) => { if (view.file?.path === this.sourcePath) this.schedule(true); }));
+    if (this.app.metadataCache?.on) this.registerEvent(this.app.metadataCache.on('changed', file => {
+      if (file && this.referencesCitation(file.path)) this.schedule(true);
+    }));
+    this.register(() => clearTimeout(this.timer));
+    this.register(() => clearTimeout(this.citationTimer));
+    const observer = new root.ownerDocument.defaultView.MutationObserver(() => { silenceHoverHints(root); this.prepareCitationEditors(); });
+    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'aria-label'] });
+    this.register(() => observer.disconnect());
+    this.refreshProfile();
+    this.plugin.autofocus?.refresh();
+  }
+  renderSearchOptions() {
+    this.controls.hidden = !this.elements.length;
+    if (this.filterComponent) this.removeChild(this.filterComponent);
+    const owner = new Component(); this.addChild(owner); this.filterComponent = owner;
+    this.filters.empty(); this.optionButtons = [];
+    for (const key of [...this.selected]) if (!this.elements.some(element => element.key === key)) this.selected.delete(key);
+    for (const { key, label, icon, action } of this.elements) {
+      const button = this.button(this.filters, label, icon, () => {
+        if (action) {
+          openAction(this.app, action, this.config, this.configPath).catch(error => new Notice(error.message));
+          return;
+        }
+        toggleSearchOption(this.selected, key);
+        this.optionButtons.forEach(filter => filter.setAttribute('aria-pressed', String(this.selected.has(filter.getAttribute('data-pn-filter')))));
+        this.reset.hidden = !this.selected.size; this.update();
+      }, owner);
+      if (!action) {
+        button.setAttribute('aria-pressed', String(this.selected.has(key)));
+        button.setAttribute('data-pn-filter', key); this.optionButtons.push(button);
+      }
+    }
+    this.reset = this.button(this.filters, 'Limpar seleção', 'x', () => {
+      this.selected.clear(); this.optionButtons.forEach(button => button.setAttribute('aria-pressed', 'false'));
+      this.reset.hidden = true; this.update();
+    }, owner);
+    this.reset.hidden = !this.selected.size;
+    this.updateSearchNavigation();
+  }
+  setupSearchNavigation(menu) {
+    this.searchMenu = menu;
+    this.scrollPrevious = this.button(menu, 'Mostrar opções anteriores', 'chevron-left', () => this.scrollSearchOptions(-1));
+    this.scrollNext = this.button(menu, 'Mostrar próximas opções', 'chevron-right', () => this.scrollSearchOptions(1));
+    this.scrollPrevious.classList.add('pn-scroll-arrow', 'pn-scroll-previous');
+    this.scrollNext.classList.add('pn-scroll-arrow', 'pn-scroll-next');
+    const update = () => this.updateSearchNavigation();
+    const win = menu.ownerDocument.defaultView;
+    this.registerDomEvent(this.controls, 'scroll', update, { passive: true });
+    this.registerDomEvent(menu, 'pointerenter', update);
+    this.registerDomEvent(win, 'resize', update);
+    if (win.ResizeObserver) {
+      const observer = new win.ResizeObserver(update);
+      observer.observe(this.controls); observer.observe(this.filters);
+      this.register(() => observer.disconnect());
+    }
+    this.updateSearchNavigation();
+  }
+  updateSearchNavigation() {
+    if (!this.searchMenu) return;
+    this.searchMenu.hidden = !this.elements.length;
+    const width = this.controls.clientWidth;
+    const maximum = Math.max(0, this.controls.scrollWidth - width);
+    const position = Math.max(0, Math.min(this.controls.scrollLeft, maximum));
+    const before = width > 0 && position > 1;
+    const after = width > 0 && maximum - position > 1;
+    this.scrollPrevious.hidden = !before; this.scrollNext.hidden = !after;
+    this.searchMenu.setAttribute('data-pn-before', String(before));
+    this.searchMenu.setAttribute('data-pn-after', String(after));
+  }
+  scrollSearchOptions(direction) {
+    const maximum = Math.max(0, this.controls.scrollWidth - this.controls.clientWidth);
+    const reduced = this.controls.ownerDocument.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    this.controls.scrollTo({ left: direction < 0 ? 0 : maximum, behavior: reduced ? 'auto' : 'smooth' });
+  }
+  applyOptions(options) {
+    if (this.forcedPlaceholder) options = { ...options, placeholder: this.forcedPlaceholder };
+    if (this.effectiveOptions.source === options.source && this.effectiveOptions.configPath === options.configPath && this.placeholder === options.placeholder) return;
+    const changed = this.elements.map(element => element.name).join(',') !== options.elements.map(element => element.name).join(',');
+    this.effectiveOptions = options; this.config = options.source; this.configPath = options.configPath || this.sourcePath;
+    this.elements = options.elements; this.placeholder = options.placeholder;
+    this.input.placeholder = options.placeholder;
+    const label = this.input.ownerDocument.getElementById(this.input.getAttribute('aria-labelledby'));
+    if (label) label.textContent = options.placeholder;
+    if (changed) this.renderSearchOptions();
+    this.schedule(true);
+  }
+  async refreshProfile() {
+    const request = Symbol(); this.profileRequest = request;
+    const resolved = await this.plugin.resolveProfile(this.localOptions, this.sourcePath);
+    if (this.disposed || this.profileRequest !== request) return;
+    this.applyOptions(resolved || this.localOptions);
+  }
+  button(parent, label, icon, action, owner = this) {
+    const button = parent.createEl('button', { cls: 'pn-button', attr: { type: 'button' } });
+    if (icon) setIcon(button, icon); else button.textContent = label;
+    if (icon === 'panel-left') {
+      const svg = button.querySelector?.('svg');
+      const frame = svg?.querySelector('rect'); const panel = svg?.querySelector('path');
+      frame?.setAttribute('rx', '3'); frame?.setAttribute('ry', '3');
+      if (panel) { panel.setAttribute('d', 'M6 3H9V21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3Z'); panel.setAttribute('fill', 'currentColor'); panel.setAttribute('stroke', 'none'); }
+    }
+    accessibleName(button, label);
+    owner.registerDomEvent(button, 'click', action); return button;
+  }
+  schedule(external = false) {
+    if (this.editSession && external) { this.refreshAfterEdit = true; return; }
+    this.revision++;
+    clearTimeout(this.timer);
+    if (!this.input.value.trim()) { this.update(); return; }
+    this.clear.hidden = false;
+    this.timer = setTimeout(() => this.update(), 140);
+  }
+  async source() {
+    const views = this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).filter(view => view instanceof MarkdownView && view.file?.path === this.sourcePath);
+    const view = views.find(view => view.containerEl.contains(this.containerEl)) || views[0];
+    if (view) return view.getViewData();
+    const file = this.app.vault.getAbstractFileByPath(this.sourcePath);
+    if (!file || file.extension !== 'md') throw new Error('Nota indisponível');
+    return this.app.vault.cachedRead(file);
+  }
+  resultHostView() {
+    return this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.containerEl.contains(this.containerEl));
+  }
+  decorateCopySections(article, result, source, owner) {
+    const copy = nativeCopyProvider(this.app);
+    if (!copy?.settings || copy._loaded === false) return;
+    const view = this.resultHostView();
+    const writing = view?.getMode() === 'source';
+    if (writing ? !copy.settings.displayInLivePreview : !copy.settings.displayInReadingMode) return;
+    const levels = typeof copy.displayLevels === 'function' ? copy.displayLevels() : [1, 2, 3, 4, 5, 6].filter(level => copy.settings['displayH' + level]);
+    const sections = parseNote(source).filter(section => !section.hidden && section.line >= result.line && section.line <= result.endLine);
+    let cursor = 0;
+    for (const heading of article.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+      if (heading.closest('.internal-embed, .pn-native-editor')) continue;
+      const level = Number(heading.tagName.slice(1));
+      if (!levels.includes(level)) continue;
+      const clone = heading.cloneNode(true);
+      clone.querySelectorAll('.plugin-copy-section-buttons').forEach(buttons => buttons.remove());
+      const text = displayedHeading(clone.textContent);
+      const index = sections.findIndex((section, i) => i >= cursor && section.level === level && displayedHeading(section.title) === text);
+      if (index < 0) continue;
+      cursor = index + 1;
+      const section = sections[index];
+      heading.querySelectorAll(':scope > .plugin-copy-section-buttons').forEach(buttons => buttons.remove());
+      const wrap = heading.createSpan({ cls: 'plugin-copy-section-buttons' + (copy.copyAt ? ' prisma-copier' : '') });
+      if (copy.settings.displayAlways) wrap.classList.add('plugin-copy-section-buttons-displayAlways');
+      const button = wrap.createSpan({ cls: 'plugin-copy-section-button', attr: { role: 'button', tabindex: '0' } });
+      const icon = button.createSpan(); setIcon(icon, 'copy'); accessibleName(button, 'Copiar seção');
+      let locked = false;
+      const execute = async event => {
+        if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault(); event.stopPropagation();
+        if (locked) return;
+        locked = true;
+        try {
+          const current = await this.source();
+          const draft = resultDraft(current, section, this.sourcePath);
+          const file = this.app.vault.getAbstractFileByPath(this.sourcePath);
+          if (!file) throw new Error('A nota da seção não está disponível.');
+          runCopySectionCommand(this.app, file, current, draft.line);
+        } catch (error) { new Notice(error.message); }
+        finally { locked = false; }
+      };
+      owner.registerDomEvent(button, 'click', execute); owner.registerDomEvent(button, 'keydown', execute);
+    }
+  }
+  clearRender() {
+    if (this.renderComponent) { this.removeChild(this.renderComponent); this.renderComponent = null; }
+    this.results.empty();
+  }
+  prepareCitationEditors() {
+    if (!this.renderComponent || !this.results || this.disposed) return;
+    for (const embed of this.results.querySelectorAll('.internal-embed[src]')) {
+      if (embed.closest('.pn-native-editor')) continue;
+      const nativeOrigin = embed.querySelector(':scope > .markdown-embed-link:not(.pn-embed-open)');
+      const addedOrigin = embed.querySelector(':scope > .pn-embed-open');
+      if (nativeOrigin && addedOrigin) addedOrigin.remove();
+      if (embed.querySelector(':scope > .pn-embed-edit')) continue;
+      const source = embed.getAttribute('src')?.split('|')[0];
+      if (!source) continue;
+      const hash = source.indexOf('#');
+      const path = hash < 0 ? source : source.slice(0, hash);
+      const file = this.app.metadataCache.getFirstLinkpathDest(path || this.sourcePath, this.sourcePath);
+      if (!file || file.extension !== 'md') continue;
+      const target = { path: file.path, subpath: hash < 0 ? '' : source.slice(hash) };
+      const result = { headingMarkdown: source, line: 0 };
+      const button = this.button(embed, 'Editar citação: ' + source, 'pencil', () => this.editSession?.article === embed ? this.finishEdit(true) : this.beginEdit(result, embed, button, target), this.renderComponent);
+      button.classList.add('pn-result-edit', 'pn-embed-edit');
+      if (!nativeOrigin) {
+        const open = this.button(embed, 'Abrir conteúdo citado na origem', 'maximize-2', async () => {
+          if (this.editSession && !await this.finishEdit(true)) return;
+          this.app.workspace.openLinkText(target.path + target.subpath, this.sourcePath, false);
+        }, this.renderComponent);
+        open.classList.add('markdown-embed-link', 'pn-embed-open');
+      }
+    }
+  }
+  referencesCitation(path) {
+    if (!this.results) return false;
+    for (const embed of this.results.querySelectorAll('.internal-embed[src]')) {
+      if (embed.closest('.pn-native-editor')) continue;
+      const target = (embed.getAttribute('src') || '').split('|')[0].split('#')[0] || this.sourcePath;
+      if (this.app.metadataCache.getFirstLinkpathDest(target, this.sourcePath)?.path === path) return true;
+    }
+    return false;
+  }
+  async beginEdit(result, article, editButton, target) {
+    if (this.editSession) { this.editSession.input.focus(); return; }
+    if (this.startingEdit) return;
+    this.startingEdit = true;
+    let session;
+    try {
+      const active = this.plugin.editingBox;
+      if (active && active !== this && !await active.finishEdit(true)) return;
+      const path = target?.path || this.sourcePath;
+      const saved = this.plugin.resultDrafts.get(path);
+      if (saved && !target && saved.headingMarkdown !== result.headingMarkdown) {
+        new Notice('Há uma edição pendente nesta nota. Use Recuperar edição de resultado para retomá-la.'); return;
+      }
+      const source = target ? await editableNoteSource(this.app, path, this.containerEl) : await this.source();
+      if (this.disposed || !article.isConnected) return;
+      const currentDraft = target ? citationDraft(this.app, source, target) : resultDraft(source, result, path);
+      if (saved && saved.headingMarkdown !== currentDraft.headingMarkdown) {
+        new Notice('Há uma edição pendente nesta nota. Use Recuperar edição de resultado para retomá-la.'); return;
+      }
+      const draft = saved || currentDraft;
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (!file || file.extension !== 'md') throw new Error('Nota indisponível para edição.');
+      clearTimeout(this.timer); this.revision++;
+      this.refreshAfterEdit = false;
+      const owner = new Component(); this.addChild(owner);
+      const host = article.createDiv({ cls: 'pn-native-editor markdown-source-view mod-cm6' });
+      session = { draft, owner, article, host, editButton, saving: false, hidden: [] };
+      this.editSession = session; this.plugin.editingBox = this;
+      session.cancel = this.button(article, 'Descartar edição', 'x', () => this.finishEdit(false), owner);
+      session.cancel.classList.add('pn-edit-cancel');
+      session.input = createResultEditor(this.app, host, file, draft.value, value => {
+        draft.value = value; this.plugin.resultDrafts.set(draft.path, draft); this.plugin.scheduleDraftSave();
+      }, owner, () => this.finishEdit(true));
+      article.classList.add('pn-result-editing');
+      if (target) for (const preview of article.querySelectorAll(':scope > .markdown-embed-content, :scope > .markdown-embed-title')) {
+        session.hidden.push([preview, preview.hidden]); preview.hidden = true;
+      }
+      setIcon(editButton, 'check');
+      const label = editButton.ownerDocument.getElementById(editButton.getAttribute('aria-labelledby'));
+      if (label) label.textContent = 'Aplicar edição';
+      this.plugin.resultDrafts.set(draft.path, draft); this.plugin.scheduleDraftSave();
+      session.input.focus();
+    } catch (error) {
+      if (session) this.releaseEdit(session);
+      new Notice(error.message); console.error('Pesquisa nativa:', error);
+    } finally { this.startingEdit = false; }
+  }
+  releaseEdit(session) {
+    session.input?.destroy(); this.removeChild(session.owner);
+    session.cancel?.remove(); session.host.remove(); session.article.classList.remove('pn-result-editing');
+    for (const [preview, hidden] of session.hidden || []) preview.hidden = hidden;
+    setIcon(session.editButton, 'pencil');
+    const label = session.editButton.ownerDocument.getElementById(session.editButton.getAttribute('aria-labelledby'));
+    if (label) label.textContent = 'Editar resultado';
+    if (this.editSession === session) this.editSession = null;
+    if (this.plugin.editingBox === this) this.plugin.editingBox = null;
+  }
+  async finishEdit(save) {
+    const session = this.editSession;
+    if (!session) return true;
+    if (session.saving) return false;
+    session.saving = true; session.editButton.disabled = true;
+    try {
+      session.draft.value = session.input.value();
+      if (save) await saveResultDraft(this.app, session.draft, session.draft.value);
+      this.plugin.resultDrafts.delete(session.draft.path); this.plugin.persistResultDrafts();
+      this.releaseEdit(session);
+      if (!this.disposed) {
+        session.editButton.disabled = false;
+        const request = JSON.stringify([this.input.value.trim(), [...this.selected].sort()]);
+        if (session.draft.path === this.sourcePath || this.refreshAfterEdit || request !== this.lastRequest) await this.update();
+        else {
+          await refreshInternalLinks(this.results, this.app, this.sourcePath); this.prepareCitationEditors();
+          clearTimeout(this.citationTimer);
+          this.citationTimer = setTimeout(() => { if (!this.disposed) this.schedule(true); }, 200);
+        }
+      }
+      return true;
+    } catch (error) {
+      session.saving = false; session.editButton.disabled = false;
+      this.plugin.resultDrafts.set(session.draft.path, session.draft); this.plugin.persistResultDrafts();
+      new Notice(error.message); return false;
+    }
+  }
+  async update() {
+    if (this.editSession) { await this.finishEdit(true); return; }
+    const revision = ++this.revision;
+    const query = this.input.value.trim();
+    const request = JSON.stringify([query, [...this.selected].sort()]);
+    if (request !== this.lastRequest) { this.visibleLimit = 40; this.lastRequest = request; }
+    this.clear.hidden = !this.input.value;
+    if (!query && !this.selected.size) { this.clearRender(); this.results.hidden = true; this.status.textContent = ''; return; }
+    this.results.hidden = false;
+    this.status.textContent = 'Pesquisando…';
+    const component = new Component(); this.addChild(component);
+    const stale = () => this.disposed || revision !== this.revision;
+    try {
+      const source = await this.source();
+      if (stale()) { this.removeChild(component); return; }
+      const matches = searchNote(source, query, 'section', this.selected);
+      const staging = this.containerEl.ownerDocument.createElement('div');
+      staging.className = 'pn-result-list';
+      const limit = this.visibleLimit || 40;
+      for (const result of matches.slice(0, limit)) {
+        const citation = /^!\[\[([^\]\r\n]+)\]\]$/.exec(result.markdown?.trim() || '');
+        const citedFile = citation && this.app.metadataCache.getFirstLinkpathDest(citation[1].split(/[|#]/)[0] || this.sourcePath, this.sourcePath);
+        const citationOnly = citedFile?.extension === 'md';
+        const article = staging.createEl('article', { cls: 'pn-result markdown-rendered' + (result.compact ? ' pn-result-compact' : '') + (citationOnly ? ' pn-result-citation-only' : '') });
+        const titleElement = article.createDiv({ cls: 'pn-result-title markdown-rendered' });
+        await MarkdownRenderer.render(this.app, result.headingMarkdown, titleElement, this.sourcePath, component);
+        if (stale()) { this.removeChild(component); return; }
+        const expand = article.createEl('button', { cls: 'pn-result-open', attr: { type: 'button' } });
+        setIcon(expand, 'maximize-2');
+        accessibleName(expand, 'Selecionar conteúdo na nota: ' + plainText(result.title));
+        component.registerDomEvent(expand, 'click', () => { this.plugin.autofocus?.interaction(); openResult(this.app, this.sourcePath, result.line, this.containerEl, !!this.remoteReference).catch(error => new Notice(error.message)); });
+        const edit = this.button(article, 'Editar resultado', 'pencil', () => this.editSession?.article === article ? this.finishEdit(true) : this.beginEdit(result, article, edit), component);
+        edit.classList.add('pn-result-edit');
+        if (result.markdown) {
+          const body = article.createDiv({ cls: 'pn-result-body markdown-rendered' });
+          await MarkdownRenderer.render(this.app, result.markdown, body, this.sourcePath, component);
+        }
+        this.decorateCopySections(article, result, source, component);
+        if (stale()) { this.removeChild(component); return; }
+      }
+      if (!matches.length) staging.createDiv({ cls: 'pn-empty', text: 'Nenhum resultado nesta nota.' });
+      if (matches.length > limit) {
+        const more = staging.createEl('button', { cls: 'pn-button pn-more', text: `Mostrar mais (${matches.length - limit})`, attr: { type: 'button' } });
+        component.registerDomEvent(more, 'click', () => { this.visibleLimit = limit + 40; this.update(); });
+      }
+      if (stale()) { this.removeChild(component); return; }
+      await refreshInternalLinks(staging, this.app, this.sourcePath);
+      if (stale()) { this.removeChild(component); return; }
+      silenceHoverHints(staging);
+      this.clearRender(); this.renderComponent = component; this.results.appendChild(staging);
+      this.prepareCitationEditors();
+      this.status.textContent = `${matches.length} ${matches.length === 1 ? 'resultado' : 'resultados'} nesta nota`;
+    } catch (error) {
+      this.removeChild(component);
+      if (stale()) return;
+      this.clearRender(); this.results.createDiv({ cls: 'pn-empty', text: 'Não foi possível ler esta nota.' });
+      this.status.textContent = 'Busca indisponível'; console.error('Pesquisa nativa:', error);
+    }
+  }
+  onunload() {
+    this.disposed = true; this.revision++; clearTimeout(this.timer); clearTimeout(this.citationTimer);
+    if (this.editSession) {
+      const session = this.editSession;
+      if (session.input) session.draft.value = session.input.value();
+      this.plugin.resultDrafts.set(session.draft.path, session.draft); this.plugin.persistResultDrafts();
+      this.releaseEdit(session);
+    }
+    this.plugin.boxes.delete(this); this.containerEl.empty();
+  }
+}
+
+module.exports = class PesquisaNativa extends Plugin {
+  onload() {
+    this.boxes = new Set();
+    let drafts;
+    try { drafts = this.app.loadLocalStorage?.('prisma:pesquisa-nativa:drafts'); } catch (_) {}
+    this.resultDrafts = new Map((Array.isArray(drafts) ? drafts : []).filter(draft => draft && ['path', 'source', 'original', 'value', 'headingMarkdown'].every(key => typeof draft[key] === 'string') && Number.isInteger(draft.from) && Number.isInteger(draft.to) && draft.from >= 0 && draft.to >= draft.from && draft.source.slice(draft.from, draft.to) === draft.original).map(draft => [draft.path, draft]));
+    this.profileFiles = new Map(); this.running = true;
+    this.navigation = new SearchNavigation(this); this.navigation.install();
+    this.autofocus = new SearchAutofocus(this); this.autofocus.watch();
+    this.registerEvent(this.app.vault.on('modify', file => {
+      this.profileFiles.delete(file.path); linkContentCache.get(this.app)?.delete(file.path);
+      this.refreshProfiles();
+      for (const box of this.boxes) refreshInternalLinks(box.results, this.app, box.sourcePath);
+    }));
+    for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => { this.profileFiles.clear(); linkContentCache.get(this.app)?.clear(); this.refreshProfiles(); }));
+    this.registerEvent(this.app.metadataCache.on('resolved', () => {
+      this.refreshProfiles();
+      for (const box of this.boxes) refreshInternalLinks(box.results, this.app, box.sourcePath);
+    }));
+    this.registerMarkdownCodeBlockProcessor(LANGUAGE, (source, element, context) => {
+      if (element.closest('.pn-results, .pn-result-list')) return;
+      try {
+        const line = context.getSectionInfo?.(element)?.lineStart;
+        context.addChild(new SearchBox(element, this, context.sourcePath, boxOptions(source, context.sourcePath), Number.isInteger(line) ? line : null));
+      } catch (error) {
+        element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } });
+      }
+    });
+    this.addCommand({ id: 'inserir-pesquisa-nativa', name: 'Inserir a pesquisa nativa', icon: 'search', editorCallback: editor => editor.replaceSelection(insertionText(this.app)) });
+    this.addCommand({ id: 'recuperar-edicao-de-resultado', name: 'Recuperar edição de resultado', callback: () => recoverResultDraft(this) });
+    this.addRibbonIcon('search', 'Inserir a pesquisa nativa', () => {
+      const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+      if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir a caixa de pesquisa.'); return; }
+      view.editor.replaceSelection(insertionText(this.app));
+    });
+  }
+  async resolveProfile(options, sourcePath, visited = new Set()) { return ProfileSettings.resolve(this, options, sourcePath, LANGUAGE, boxOptions, configFields, visited); }
+  refreshProfiles() {
+    if (!this.running) return;
+    for (const box of this.boxes) if (box.localOptions.profile?.target) box.refreshProfile();
+  }
+  scheduleDraftSave() {
+    clearTimeout(this.draftTimer);
+    this.draftTimer = setTimeout(() => this.persistResultDrafts(), 300);
+  }
+  persistResultDrafts() {
+    clearTimeout(this.draftTimer);
+    try { this.app.saveLocalStorage?.('prisma:pesquisa-nativa:drafts', [...this.resultDrafts.values()]); }
+    catch (error) { console.error('Pesquisa nativa: não foi possível preservar o rascunho.', error); }
+  }
+  onunload() {
+    this.persistResultDrafts();
+    this.autofocus?.stop();
+    this.running = false; this.profileFiles.clear();
+    linkContentCache.delete(this.app);
+    for (const box of [...this.boxes]) box.unload();
+  }
+};
+
+const { WorkspaceLeaf, EditorSuggest, prepareFuzzySearch, editorLivePreviewField, editorInfoField } = require('obsidian');
+function nativeCopyProvider(app) {
+  for (const id of ['copiar-secao', 'copy-section']) {
+    const plugin = app.plugins?.getPlugin?.(id);
+    if (plugin && plugin._loaded !== false) return plugin;
+  }
+  return app.plugins?.getPlugin?.('prisma')?.controls?.copyProvider || null;
+}
+function referenceTarget(target) {
+  const separator = target.indexOf('#');
+  return { note: (separator < 0 ? target : target.slice(0, separator)).trim(), profileName: separator < 0 ? null : target.slice(separator + 1).trim().normalize('NFC') };
+}
+function referenceProfile(source) {
+  try { const profile = profileValue(configFields(source).perfil); return profile?.name || profile?.profileName || null; } catch (_) { return null; }
+}
+function referenceBlock(source, profileName = null) {
+  return profileBlocks(source).find(block => profileName === null || referenceProfile(block.source) === profileName);
+}
+async function referenceSource(plugin, file) {
+  const view = plugin.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.file?.path === file.path);
+  return view ? view.getViewData() : plugin.app.vault.cachedRead(file);
+}
+function referenceTokens(text) {
+  const tokens = [];
+  const lines = text.split('\n'); let fence = null, offset = 0, frontmatter = lines[0]?.replace(/^\uFEFF/, '') === '---';
+  for (let lineNumber = 0; lineNumber < lines.length; lineNumber++) {
+    const line = lines[lineNumber];
+    if (frontmatter) { if (lineNumber && /^(---|\.\.\.)\s*$/.test(line)) frontmatter = false; offset += line.length + 1; continue; }
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) { if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null; offset += line.length + 1; continue; }
+    if (marker) { fence = marker[1]; offset += line.length + 1; continue; }
+    if (/^(?: {4}|\t)/.test(line)) { offset += line.length + 1; continue; }
+    for (let index = 0; index < line.length;) {
+      if (line[index] === '\\') { index += 2; continue; }
+      if (line[index] === '`') {
+        const ticks = /^`+/.exec(line.slice(index))[0]; const end = line.indexOf(ticks, index + ticks.length);
+        index = end < 0 ? line.length : end + ticks.length; continue;
+      }
+      const embed = line.startsWith('!((', index), start = embed ? index + 3 : line.startsWith('((', index) && line[index - 1] !== '!' ? index + 2 : -1;
+      if (start < 0) { index++; continue; }
+      let end = -1, nesting = 0;
+      for (let cursor = start; cursor < line.length; cursor++) {
+        if (line[cursor] === '(') nesting++;
+        else if (line[cursor] === ')' && nesting) nesting--;
+        else if (line[cursor] === ')' && line[cursor + 1] === ')') { end = cursor; break; }
+      }
+      if (end < 0) { index++; continue; }
+      const target = line.slice(start, end).trim();
+      if (target && !target.includes('((')) tokens.push({ from: offset + index, to: offset + end + 2, target, embed });
+      index = end + 2;
+    }
+    offset += line.length + 1;
+  }
+  return tokens;
+}
+function searchReferenceFile(app, target, sourcePath, trackedPath = '') {
+  let file = app.metadataCache.getFirstLinkpathDest(target, sourcePath);
+  if (!file && trackedPath) file = app.vault.getAbstractFileByPath(trackedPath);
+  if (!file) {
+    const wanted = normalize(target.replace(/\.md$/i, ''));
+    const matches = (app.vault.getMarkdownFiles?.() || []).filter(file => normalize(file.path.replace(/\.md$/i, '')) === wanted || normalize(file.basename || file.name?.replace(/\.md$/i, '') || '') === wanted);
+    if (matches.length === 1) file = matches[0];
+  }
+  if (!file || file.extension !== 'md') throw Error('Nota não encontrada: ' + target + '.');
+  return file;
+}
+async function referenceData(plugin, target, sourcePath, trackedPath = '') {
+  const { note, profileName } = referenceTarget(target);
+  const file = searchReferenceFile(plugin.app, note || sourcePath, sourcePath, trackedPath);
+  const source = await referenceSource(plugin, file);
+  const block = referenceBlock(source, profileName);
+  if (!block) throw Error(profileName !== null ? 'Informe um perfil válido da pesquisa nativa presente na nota, após o #.' : 'A nota ' + (file.basename || file.path) + ' não contém pesquisa nativa.');
+  const options = boxOptions(block.source, file.path);
+  return { file, source, options, profileName, block: { ...block, line: block.line - 1 }, title: file.basename || file.name?.replace(/\.md$/i, '') || file.path.replace(/^.*\//, '').replace(/\.md$/i, '') };
+}
+function destinationState(state) {
+  return !!state && typeof state === 'object' && ['line', 'startLoc', 'endLoc', 'cursor', 'selection', 'selections', 'subpath', 'heading', 'block'].some(key => state[key] !== undefined && state[key] !== null && state[key] !== '');
+}
+function anchorDestination(state) { return !!state && ['subpath', 'heading', 'block'].some(key => state[key] !== undefined && state[key] !== null && state[key] !== ''); }
+class SearchNavigation {
+  constructor(plugin) { this.plugin = plugin; this.app = plugin.app; this.records = new WeakMap(); this.links = new Set(); this.forced = new Set(); }
+  wrap(object, key, factory) {
+    if (!object || typeof object[key] !== 'function') return;
+    const original = object[key], descriptor = Object.getOwnPropertyDescriptor(object, key), replacement = factory(original);
+    object[key] = replacement;
+    this.plugin.register(() => { if (object[key] === replacement) { if (descriptor) Object.defineProperty(object, key, descriptor); else delete object[key]; } });
+  }
+  mark(leaf, path) {
+    const current = this.records.get(leaf);
+    if (current?.path === path) current.directed = true;
+    else this.records.set(leaf, { path, directed: true, loading: false });
+    const focus = this.plugin.autofocus?.current;
+    if (focus && focus.leaf === leaf) this.plugin.autofocus.interaction();
+  }
+  isDirected(state) {
+    if (state.force) return false;
+    if (this.forced.has(state.path) || [...this.links].some(link => link.path === state.path)) return true;
+    const record = this.records.get(state.leaf);
+    if (record?.path === state.path && record.directed) return true;
+    const coordinate = this.app.plugins?.getPlugin?.('coordenada-inteligente');
+    if (coordinate?._loaded !== false && coordinate) {
+      const position = coordinate.records?.get?.(state.leaf);
+      if (position?.path === state.path && position.directed) return true;
+      const properties = this.app.metadataCache.getFileCache?.(state.view.file)?.frontmatter;
+      if (properties?.coordenada !== undefined && String(properties.coordenada).trim() && String(properties.caractere ?? '').trim() !== '0') return true;
+    }
+    return false;
+  }
+  install() {
+    const navigation = this;
+    this.wrap(this.app.workspace, 'openLinkText', original => function(target, sourcePath, ...args) {
+      if (!navigation.plugin.running) return original.call(this, target, sourcePath, ...args);
+      let intent;
+      if (typeof target === 'string' && target.includes('#')) {
+        const file = navigation.app.metadataCache.getFirstLinkpathDest(target.split('#')[0] || sourcePath, sourcePath);
+        if (file) { intent = { path: file.path }; navigation.links.add(intent); }
+      }
+      let result;
+      try { result = original.call(this, target, sourcePath, ...args); }
+      catch (error) { navigation.links.delete(intent); throw error; }
+      return Promise.resolve(result).finally(() => navigation.links.delete(intent));
+    });
+    this.wrap(WorkspaceLeaf?.prototype, 'openFile', original => function(file, state, ...args) {
+      if (!navigation.plugin.running) return original.call(this, file, state, ...args);
+      const record = { path: file?.path, loading: true, directed: destinationState(state?.eState) || navigation.forced.has(file?.path) || [...navigation.links].some(link => link.path === file?.path) };
+      navigation.records.set(this, record);
+      if (record.directed && navigation.plugin.autofocus?.current?.leaf === this) navigation.plugin.autofocus.interaction();
+      let result;
+      try { result = original.call(this, file, state, ...args); }
+      catch (error) { record.loading = false; throw error; }
+      return Promise.resolve(result).finally(() => { record.loading = false; });
+    });
+    this.wrap(WorkspaceLeaf?.prototype, 'setViewState', original => function(state, ephemeral, ...args) {
+      if (!navigation.plugin.running) return original.call(this, state, ephemeral, ...args);
+      const path = state?.state?.file || this.view?.file?.path;
+      const current = navigation.records.get(this);
+      if (current?.loading) {
+        if (anchorDestination(ephemeral)) navigation.mark(this, path);
+        return original.call(this, state, ephemeral, ...args);
+      }
+      if (state?.type === 'markdown' && path && this.view?.file?.path !== path) {
+        const record = { path, directed: destinationState(ephemeral) || navigation.forced.has(path) || [...navigation.links].some(link => link.path === path), loading: true };
+        navigation.records.set(this, record);
+        let result;
+        try { result = original.call(this, state, ephemeral, ...args); } catch (error) { record.loading = false; throw error; }
+        return Promise.resolve(result).finally(() => { record.loading = false; });
+      }
+      if (destinationState(ephemeral)) navigation.mark(this, path);
+      return original.call(this, state, ephemeral, ...args);
+    });
+    for (const prototype of [WorkspaceLeaf?.prototype, MarkdownView.prototype]) this.wrap(prototype, 'setEphemeralState', original => function(state, ...args) {
+      if (navigation.plugin.running && !navigation.plugin.autofocus?.positioning && destinationState(state)) {
+        const leaf = this.leaf || this;
+        if (!navigation.records.get(leaf)?.loading || anchorDestination(state)) navigation.mark(leaf, this.file?.path || leaf.view?.file?.path);
+      }
+      return original.call(this, state, ...args);
+    });
+    this.plugin.register(() => { this.links.clear(); this.forced.clear(); });
+  }
+  async open(target, sourcePath, newLeaf = false) {
+    const data = await referenceData(this.plugin, target, sourcePath);
+    this.forced.add(data.file.path);
+    try {
+      const leaf = this.app.workspace.getLeaf(newLeaf);
+      await leaf.openFile(data.file, { active: true });
+      if (!this.plugin.running) return;
+      this.mark(leaf, data.file.path);
+      this.app.workspace.setActiveLeaf(leaf, { focus: true });
+      const source = leaf.view.getMode() === 'source' && leaf.view.containerEl.querySelector?.('.markdown-source-view');
+      if (source && !source.classList.contains('is-live-preview')) {
+        const state = leaf.getViewState();
+        await leaf.setViewState({ ...state, state: { ...state.state, source: false } });
+      }
+      this.plugin.autofocus.suppressCoordinates({ leaf });
+      this.plugin.autofocus.refresh(true, leaf, data.profileName);
+    } finally { this.forced.delete(data.file.path); }
+  }
+}
+class RemoteSearch extends MarkdownRenderChild {
+  constructor(container, plugin, target, sourcePath, measure = null) { super(container); this.plugin = plugin; this.target = target; this.sourcePath = sourcePath; this.measure = measure; this.disposed = false; }
+  onload() {
+    this.plugin.remoteSearches.add(this);
+    this.registerEvent(this.plugin.app.vault.on('modify', file => { if (file.path === this.targetPath) this.schedule(); }));
+    for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.plugin.app.vault.on(event, (file, oldPath) => {
+      if (event === 'rename' && oldPath === this.targetPath) this.targetPath = file.path;
+      if (event === 'rename' && oldPath === this.sourcePath) this.sourcePath = file.path;
+      this.schedule();
+    }));
+    this.registerEvent(this.plugin.app.workspace.on('editor-change', (_editor, view) => { if (view.file?.path === this.targetPath) this.schedule(); }));
+    this.registerEvent(this.plugin.app.metadataCache.on('resolved', () => this.schedule()));
+    const Observer = this.containerEl.ownerDocument.defaultView?.ResizeObserver;
+    if (Observer && this.measure) { const observer = new Observer(() => this.measure()); observer.observe(this.containerEl); this.register(() => observer.disconnect()); }
+    this.register(() => clearTimeout(this.timer));
+    this.refresh();
+  }
+  schedule() { clearTimeout(this.timer); this.timer = setTimeout(() => this.refresh(), 80); }
+  async refresh() {
+    const request = Symbol(); this.request = request;
+    try {
+      const data = await referenceData(this.plugin, this.target, this.sourcePath, this.targetPath);
+      if (this.disposed || request !== this.request || !this.plugin.running) return;
+      this.targetPath = data.file.path;
+      const placeholder = 'Pesquisando em ' + data.title;
+      if (this.box && this.box.sourcePath === data.file.path) {
+        this.box.localOptions = data.options; this.box.forcedPlaceholder = placeholder; this.box.refreshProfile();
+      } else {
+        if (this.box) this.removeChild(this.box);
+        this.containerEl.empty();
+        const content = this.containerEl.createDiv({ cls: 'pn-remote-search' });
+        this.box = new SearchBox(content, this.plugin, data.file.path, data.options);
+        this.box.remoteReference = this; this.box.forcedPlaceholder = placeholder; this.box.placeholder = placeholder;
+        this.addChild(this.box);
+      }
+      this.measure?.();
+    } catch (error) {
+      if (this.disposed || request !== this.request) return;
+      if (this.box) { this.removeChild(this.box); this.box = null; }
+      this.containerEl.empty(); this.containerEl.createSpan({ cls: 'pn-config-error', text: 'Prisma: ' + error.message }); this.measure?.();
+    }
+  }
+  onunload() { this.disposed = true; this.request = null; this.plugin.remoteSearches.delete(this); }
+}
+function referenceLink(plugin, doc, target, sourcePath, owner) {
+  const link = doc.createElement('a'); link.className = 'pn-search-link'; link.textContent = target; link.setAttribute('href', target);
+  const open = event => {
+    if (event.button !== undefined && ![0, 1].includes(event.button)) return;
+    event.preventDefault(); event.stopPropagation();
+    plugin.navigation.open(target, sourcePath, !!(event.ctrlKey || event.metaKey || event.button === 1)).catch(error => new Notice('Prisma: ' + error.message));
+  };
+  owner.registerDomEvent(link, 'click', open); owner.registerDomEvent(link, 'auxclick', event => { if (event.button === 1) open(event); });
+  owner.registerDomEvent(link, 'mouseover', event => {
+    const { note } = referenceTarget(target);
+    plugin.app.workspace.trigger('hover-link', { event, source: 'pesquisa-nativa', hoverParent: owner, targetEl: link, linktext: note || sourcePath, sourcePath });
+  });
+  return link;
+}
+function renderSearchReferences(plugin, element, context) {
+  if (element.closest('pre, code, .pn-search-reference')) return;
+  const doc = element.ownerDocument, walker = doc.createTreeWalker(element, 4), nodes = [];
+  for (let node; (node = walker.nextNode());) if (node.parentElement && !node.parentElement.closest('pre, code, a, script, style, textarea, .pn-search-reference, mjx-container, .math')) nodes.push(node);
+  for (const node of nodes) {
+    const tokens = referenceTokens(node.nodeValue); if (!tokens.length) continue;
+    const fragment = doc.createDocumentFragment(); let offset = 0;
+    for (const token of tokens) {
+      fragment.appendChild(doc.createTextNode(node.nodeValue.slice(offset, token.from)));
+      if (token.embed) {
+        const host = doc.createElement('span'); host.className = 'pn-remote-embed';
+        fragment.appendChild(host); context.addChild(new RemoteSearch(host, plugin, token.target, context.sourcePath));
+      } else {
+        const host = doc.createElement('span'), owner = new MarkdownRenderChild(host); host.className = 'pn-search-reference';
+        host.appendChild(referenceLink(plugin, doc, token.target, context.sourcePath, owner)); fragment.appendChild(host); context.addChild(owner);
+      }
+      offset = token.to;
+    }
+    fragment.appendChild(doc.createTextNode(node.nodeValue.slice(offset))); node.replaceWith(fragment);
+  }
+}
+function referenceTrigger(cursor, editor) {
+  const before = editor.getLine(cursor.line).slice(0, cursor.ch);
+  const opening = [...before.matchAll(/!?\(\(/g)].pop();
+  if (!opening) return null;
+  const match = { index: opening.index, 1: before.slice(opening.index + opening[0].length) };
+  if (match[1].includes('))') || match[1].includes('((')) return null;
+  const start = { line: cursor.line, ch: match.index };
+  const from = editor.posToOffset(start), to = editor.posToOffset(cursor);
+  const token = referenceTokens(editor.getValue().slice(0, to) + '))').find(token => token.from === from && token.to === to + 2);
+  if (!token && match[1].trim()) return null;
+  if (!token && !referenceTokens(editor.getValue().slice(0, to) + 'Nota))').some(token => token.from === from && token.to === to + 6)) return null;
+  const cm = editor.cm;
+  if (cm?.state) {
+    const { syntaxTree } = require('@codemirror/language');
+    for (let node = syntaxTree(cm.state).resolveInner(from, 1); node; node = node.parent) if (/code|math|link|url|comment|frontmatter/i.test(node.name)) return null;
+  }
+  return { start, end: cursor, query: match[1] };
+}
+function installReferenceSuggestions(plugin) {
+  if (!EditorSuggest || !plugin.registerEditorSuggest) return;
+  class ReferenceSuggest extends EditorSuggest {
+    onTrigger(cursor, editor) { return referenceTrigger(cursor, editor); }
+    async getSuggestions(context) {
+      const { note, profileName } = referenceTarget(context.query);
+      let values;
+      if (profileName !== null) {
+        try {
+          const file = searchReferenceFile(this.app, note || context.file?.path || '', context.file?.path || '');
+          const source = await referenceSource(plugin, file);
+          values = [...new Set(profileBlocks(source).map(block => referenceProfile(block.source)).filter(Boolean))].map(name => ({ name, path: file.path, profile: true }));
+        } catch (_) { return []; }
+      } else values = this.app.vault.getMarkdownFiles().map(file => ({ name: file.basename, path: file.path, profile: false }));
+      const query = profileName === null ? note : profileName;
+      const fuzzy = prepareFuzzySearch?.(query);
+      return values.map(value => {
+        const text = value.profile ? value.name : value.path.replace(/\.md$/i, '');
+        const match = query ? fuzzy ? fuzzy(text) : normalize(text).includes(normalize(query)) ? { score: 0 } : null : { score: 0 };
+        return match ? { ...value, score: match.score } : null;
+      }).filter(Boolean).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'pt-BR')).slice(0, this.limit);
+    }
+    renderSuggestion(value, element) {
+      element.addClass('mod-complex', 'pn-reference-suggestion');
+      const folder = value.path.includes('/') ? value.path.slice(0, value.path.lastIndexOf('/') + 1) : '';
+      if (value.profile || folder) {
+        const icon = element.createDiv({ cls: 'suggestion-icon' }); setIcon(icon, value.profile ? 'search' : 'file-text');
+      }
+      const content = element.createDiv({ cls: 'suggestion-content' });
+      content.createDiv({ cls: 'suggestion-title', text: value.name });
+      if (value.profile || folder) content.createDiv({ cls: 'suggestion-note', text: value.profile ? 'Perfil' : folder });
+    }
+    selectSuggestion(value) {
+      const context = this.context; if (!context) return;
+      const { editor, start, end } = context;
+      const marker = editor.getRange(start, end).startsWith('!') ? '!((' : '((';
+      let target;
+      if (value.profile) target = (referenceTarget(context.query).note || '') + '#' + value.name;
+      else target = this.app.metadataCache.fileToLinktext(this.app.vault.getAbstractFileByPath(value.path), context.file?.path || '', true);
+      const tail = editor.getLine(end.line).slice(end.ch);
+      const closing = tail.startsWith('))') ? 2 : tail.startsWith(')') ? 1 : 0;
+      const text = marker + target + '))';
+      editor.replaceRange(text, start, { line: end.line, ch: end.ch + closing });
+      editor.setCursor({ line: start.line, ch: start.ch + text.length - (value.profile ? 0 : 2) });
+      this.close();
+    }
+  }
+  const suggest = new ReferenceSuggest(plugin.app); suggest.limit = 50;
+  plugin.registerEditorSuggest(suggest);
+  plugin.register(() => suggest.close());
+}
+function installReferenceEditor(plugin) {
+  if (!editorLivePreviewField || !editorInfoField) return;
+  const { StateField } = require('@codemirror/state');
+  const { Decoration, EditorView, WidgetType } = require('@codemirror/view');
+  const { syntaxTree } = require('@codemirror/language');
+  class ReferenceWidget extends WidgetType {
+    constructor(token, sourcePath) { super(); this.token = token; this.sourcePath = sourcePath; }
+    eq(other) { return this.token.target === other.token.target && this.token.embed === other.token.embed && this.sourcePath === other.sourcePath; }
+    toDOM(view) {
+      const doc = view.dom.ownerDocument, host = doc.createElement(this.token.embed ? 'div' : 'span'); host.className = this.token.embed ? 'pn-remote-embed' : 'pn-search-reference';
+      host.setAttribute('contenteditable', 'false');
+      const child = this.token.embed ? new RemoteSearch(host, plugin, this.token.target, this.sourcePath, () => view.requestMeasure()) : new MarkdownRenderChild(host);
+      if (!this.token.embed) host.appendChild(referenceLink(plugin, doc, this.token.target, this.sourcePath, child));
+      plugin.addChild(child); children.set(host, child); return host;
+    }
+    ignoreEvent() { return true; }
+    destroy(host) { const child = children.get(host); if (child) { plugin.removeChild(child); children.delete(host); } }
+  }
+  const children = new WeakMap();
+  const cache = new WeakMap();
+  const build = state => {
+    if (!state.field(editorLivePreviewField, false)) return Decoration.none;
+    let tokens = cache.get(state.doc); if (!tokens) { tokens = referenceTokens(state.doc.toString()); cache.set(state.doc, tokens); }
+    const sourcePath = state.field(editorInfoField, false)?.file?.path || '';
+    const ranges = [], tree = syntaxTree(state);
+    for (const token of tokens) {
+      if (state.selection.ranges.some(range => range.empty ? range.head > token.from && range.head < token.to : range.from < token.to && range.to > token.from)) continue;
+      let skipped = false;
+      for (let node = tree.resolveInner(token.from, 1); node; node = node.parent) if (/code|math|link|url|comment|frontmatter/i.test(node.name)) { skipped = true; break; }
+      if (!skipped) ranges.push(Decoration.replace({ widget: new ReferenceWidget(token, sourcePath), block: token.embed }).range(token.from, token.to));
+    }
+    return Decoration.set(ranges, true);
+  };
+  const field = StateField.define({ create: build, update: (value, transaction) => transaction.docChanged || transaction.selection || transaction.reconfigured || syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ? build(transaction.state) : value, provide: field => EditorView.decorations.from(field) });
+  plugin.registerEditorExtension(field);
+}
+const OriginalSearchPlugin = module.exports;
+module.exports = class extends OriginalSearchPlugin {
+  onload() {
+    super.onload();
+    this.remoteSearches = new Set();
+    this.registerMarkdownPostProcessor((element, context) => renderSearchReferences(this, element, context));
+    this.registerHoverLinkSource?.('pesquisa-nativa', { display: 'Pesquisa nativa', defaultMod: true });
+    installReferenceSuggestions(this);
+    installReferenceEditor(this);
+  }
+  onunload() {
+    for (const remote of [...(this.remoteSearches || [])]) remote.unload();
+    super.onunload();
+  }
+};
+
+module.exports.nativeTools = { copySourceMetadata, parseNote, firstFocusTarget, nativeCopyEditors };
+
+return module.exports;
+})();
+const ClockPlugin = (() => {
+const module = { exports: {} }; const exports = module.exports;
+"use strict";
+
+const { Plugin, MarkdownView, MarkdownRenderChild, ItemView, Notice } = require("obsidian");
+const LANGUAGE = "relogio-transparente";
+const VIEW_TYPE = "prisma-relogio-transparente-view";
+const WEEKDAYS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const pad = value => String(value).padStart(2, "0");
+
+const profileValue = ProfileSettings.value;
+function rawOptions(source) { return ProfileSettings.fields(source, ["perfil", "ajuste", "formato", "fuso"]); }
+function parseOptions(source, configPath = "") {
+  const raw = rawOptions(source);
+  const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil"].includes(key));
+  if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas fuso, formato, ajuste e perfil.`);
+  const formato = raw.formato || "24h";
+  if (formato !== "24h" && formato !== "12h") throw new Error("Use formato: 24h ou formato: 12h.");
+  let offsetMinutes;
+  if (raw.fuso !== undefined) {
+    const match = typeof raw.fuso === "string" && /^UTC([+-])(\d{2}):(\d{2})$/.exec(raw.fuso.trim());
+    if (!match) throw new Error("Use um fuso como UTC-03:00 ou UTC+04:00.");
+    const hours = Number(match[2]);
+    const minutes = Number(match[3]);
+    if (hours > 14 || minutes > 59 || (hours === 14 && minutes !== 0)) throw new Error("Fuso fora do intervalo UTC-14:00 a UTC+14:00.");
+    offsetMinutes = (hours * 60 + minutes) * (match[1] === "-" ? -1 : 1);
+  }
+  let adjustmentMs = 0;
+  if (raw.ajuste !== undefined) {
+    const match = typeof raw.ajuste === "string" && /^([+-]?\d+)\s*ms$/i.exec(raw.ajuste.trim());
+    adjustmentMs = /^[+-]?\d+$/.test(raw.ajuste) ? Number(raw.ajuste) : match ? Number(match[1]) : NaN;
+    if (!Number.isSafeInteger(adjustmentMs) || !Number.isFinite(new Date(Date.now() + adjustmentMs).getTime())) {
+      throw new Error("Use milissegundos, como ajuste: +1000ms, ajuste: -1000ms ou ajuste: 0ms.");
+    }
+  }
+  const profile = profileValue(raw.perfil);
+  return { source, configPath, formato, offsetMinutes, adjustmentMs, profile };
+}
+
+
+function clockParts(now, options = {}) {
+  const fixed = options.offsetMinutes !== undefined;
+  const date = fixed ? new Date(now.getTime() + options.offsetMinutes * 60000) : now;
+  const hours = fixed ? date.getUTCHours() : date.getHours();
+  const minutes = fixed ? date.getUTCMinutes() : date.getMinutes();
+  const seconds = fixed ? date.getUTCSeconds() : date.getSeconds();
+  const weekday = fixed ? date.getUTCDay() : date.getDay();
+  const day = fixed ? date.getUTCDate() : date.getDate();
+  const month = fixed ? date.getUTCMonth() : date.getMonth();
+  const use24Hour = options.formato !== "12h";
+  return {
+    time: `${pad(use24Hour ? hours : (hours % 12 || 12))}:${pad(minutes)}:${pad(seconds)}`,
+    date: `${WEEKDAYS[weekday].toLowerCase()}, ${day} de ${MONTHS[month].toLowerCase()}`,
+    period: use24Hour ? "" : (hours < 12 ? "AM" : "PM")
+  };
+}
+
+function append(parent, tag, className, text) {
+  const element = parent.ownerDocument.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  parent.appendChild(element);
+  return element;
+}
+
+class ClockRenderer extends MarkdownRenderChild {
+  constructor(containerEl, plugin, options = {}, sourcePath = "") {
+    super(containerEl);
+    this.plugin = plugin;
+    this.options = options;
+    this.effectiveOptions = options;
+    this.sourcePath = sourcePath;
+  }
+  onload() {
+    this.root = append(this.containerEl, "div", "relogio-transparente");
+    append(this.root, "hr", "Clock_Divider").setAttribute("aria-hidden", "true");
+    const face = append(this.root, "div", "Clock_Face");
+    const row = append(face, "div", "Clock__time-container");
+    this.timeEl = append(row, "time", "Clock__time");
+    this.timeEl.setAttribute("role", "timer");
+    this.timeEl.setAttribute("aria-live", "off");
+    this.periodEl = append(row, "div", "Clock__am-pm");
+    this.dateEl = append(face, "div", "Clock_Date");
+    append(this.root, "hr", "Clock_Divider").setAttribute("aria-hidden", "true");
+    this.plugin.attachClock(this);
+  }
+  update(now) {
+    const parts = clockParts(now, this.effectiveOptions);
+    for (const [element, text] of [[this.timeEl, parts.time], [this.periodEl, parts.period], [this.dateEl, parts.date]]) {
+      if (element.textContent !== text) element.textContent = text;
+    }
+    this.timeEl.dateTime = now.toISOString();
+    this.periodEl.hidden = !parts.period;
+  }
+  onunload() {
+    this.plugin.detachClock(this);
+    if (this.root) this.root.remove();
+  }
+}
+
+class ClockView extends ItemView {
+  constructor(leaf, plugin, viewType = VIEW_TYPE) { super(leaf); this.plugin = plugin; this.viewType = viewType; }
+  getViewType() { return this.viewType; }
+  getDisplayText() { return "Relógio Transparente"; }
+  getIcon() { return "clock"; }
+  async onOpen() {
+    this.contentEl.empty();
+    this.contentEl.addClass("relogio-transparente-view");
+    this.clock = new ClockRenderer(this.contentEl, this.plugin);
+    this.addChild(this.clock);
+  }
+  async onClose() {
+    if (this.clock) { this.removeChild(this.clock); this.clock = null; }
+  }
+}
+
+class RelogioTransparente extends Plugin {
+  async onload() {
+    this.clocks = new Set();
+    this.documents = new Map();
+    this.timer = null;
+    this.running = true;
+    this.profileFiles = new Map();
+    this.registerEvent(this.app.vault.on("modify", file => {
+      this.profileFiles.delete(file.path);
+      this.refreshProfiles();
+    }));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+      for (const clock of this.clocks) if (clock.sourcePath === oldPath) clock.sourcePath = file.path;
+      this.profileFiles.clear();
+      this.refreshProfiles();
+    }));
+    for (const event of ["create", "delete"]) this.registerEvent(this.app.vault.on(event, () => {
+      this.profileFiles.clear();
+      this.refreshProfiles();
+    }));
+    this.registerEvent(this.app.metadataCache.on("resolved", () => this.refreshProfiles()));
+    const renderClock = (source, el, ctx) => {
+      try { ctx.addChild(new ClockRenderer(el, this, parseOptions(source, ctx.sourcePath), ctx.sourcePath)); }
+      catch (error) { el.createEl("p", { text: `${this.manifest.name}: ${error.message}` }); }
+    };
+    this.registerMarkdownCodeBlockProcessor(LANGUAGE, renderClock);
+    this.registerView(VIEW_TYPE, leaf => new ClockView(leaf, this));
+    this.addCommand({
+      id: "inserir-relogio", name: "Inserir o relógio transparente",
+      editorCallback: editor => this.insertClock(editor)
+    });
+    this.addCommand({ id: "abrir-relogio", name: "Abrir relógio na barra lateral", callback: () => this.openClockView() });
+    this.addRibbonIcon("clock", "Inserir o relógio transparente", () => {
+      const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+      if (!view || view.getMode() !== "source") {
+        new Notice("Abra uma nota em modo de edição para inserir o relógio.");
+        return;
+      }
+      this.insertClock(view.editor);
+      view.editor.focus();
+    });
+  }
+
+  insertClock(editor) {
+    const pos = editor.getCursor("from");
+    const prefix = pos.ch > 0 ? "\n" : "";
+    editor.replaceSelection(`${prefix}\`\`\`${LANGUAGE}\nperfil: nenhum\najuste: 0ms\nformato: 24h\nfuso: UTC-03:00\n\`\`\`\n`);
+  }
+
+  async resolveProfile(options, sourcePath, visited = new Set()) { return ProfileSettings.resolve(this, options, sourcePath, LANGUAGE, parseOptions, rawOptions, visited); }
+  async refreshClockProfile(clock) {
+    const request = Symbol();
+    clock.profileRequest = request;
+    const resolved = await this.resolveProfile(clock.options, clock.sourcePath);
+    if (!this.running || !this.clocks.has(clock) || clock.profileRequest !== request) return;
+    clock.effectiveOptions = resolved || clock.options;
+    clock.update(this.clockNow(clock));
+    this.scheduleTick();
+  }
+  refreshProfiles() {
+    for (const clock of this.clocks) if (clock.options.profile?.target) this.refreshClockProfile(clock);
+  }
+
+  attachClock(clock) {
+    this.clocks.add(clock);
+    const doc = clock.containerEl.ownerDocument;
+    let entry = this.documents.get(doc);
+    if (!entry) {
+      const refresh = () => { if (this.running) { this.refreshAll(); this.scheduleTick(); } };
+      doc.addEventListener("visibilitychange", refresh);
+      if (doc.defaultView) {
+        doc.defaultView.addEventListener("focus", refresh);
+        doc.defaultView.addEventListener("pageshow", refresh);
+      }
+      entry = { count: 0, cleanup: () => {
+        doc.removeEventListener("visibilitychange", refresh);
+        if (doc.defaultView) {
+          doc.defaultView.removeEventListener("focus", refresh);
+          doc.defaultView.removeEventListener("pageshow", refresh);
+        }
+      } };
+      this.documents.set(doc, entry);
+    }
+    entry.count++;
+    clock.update(this.clockNow(clock));
+    this.refreshClockProfile(clock);
+    this.scheduleTick();
+  }
+  detachClock(clock) {
+    if (!this.clocks.delete(clock)) return;
+    const doc = clock.containerEl.ownerDocument;
+    const entry = this.documents.get(doc);
+    if (entry && --entry.count === 0) { entry.cleanup(); this.documents.delete(doc); }
+    if (!this.clocks.size) { clearTimeout(this.timer); this.timer = null; }
+  }
+  refreshAll() {
+    for (const clock of this.clocks) clock.update(this.clockNow(clock));
+  }
+  clockNow(clock) {
+    return new Date(Date.now() + ((clock.effectiveOptions || clock.options).adjustmentMs || 0));
+  }
+  scheduleTick() {
+    clearTimeout(this.timer);
+    this.timer = null;
+    if (!this.running || !this.clocks.size) return;
+    const waitMs = Math.min(...Array.from(this.clocks, clock => 1000 - (this.clockNow(clock).getTime() % 1000))) + 5;
+    this.timer = setTimeout(() => { this.refreshAll(); this.scheduleTick(); }, waitMs);
+  }
+  async openClockView() {
+    try {
+      const workspace = this.app.workspace;
+      let leaf = workspace.getLeavesOfType(VIEW_TYPE)[0];
+      if (!leaf) {
+        leaf = workspace.getLeftLeaf(false);
+        if (!leaf) leaf = workspace.getLeaf(true);
+        await leaf.setViewState({ type: VIEW_TYPE, active: true });
+      }
+      await workspace.revealLeaf(leaf);
+    } catch (error) { new Notice(`${this.manifest.name}: não foi possível abrir o relógio. ${error.message}`); }
+  }
+  onunload() {
+    this.running = false;
+    clearTimeout(this.timer);
+    this.timer = null;
+    if (this.profileFiles) this.profileFiles.clear();
+    if (this.clocks) for (const clock of [...this.clocks]) clock.unload();
+    if (this.documents) {
+      for (const entry of this.documents.values()) entry.cleanup();
+      this.documents.clear();
+    }
+  }
+}
+
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = RelogioTransparente;
+
+return module.exports.default;
+})();
+const WelcomePlugin = (() => {
+const module = { exports: {} }; const exports = module.exports;
+const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
+
+const LANGUAGE = 'boas-vindas';
+const INSERT = '```boas-vindas\nperfil: nenhum\nfrase: ***Boas-vindas***\nicone: cafe\nesquerda: nenhum\ndireita: nenhum\nrecuo: 1\n```\n';
+const NATIVE_ICONS = {
+  leitura: ['book-open'], edicao: ['pencil'], favorito: ['star'], nota: ['file-text'], cofre: ['vault'], data: ['calendar-days'], hora: ['clock'],
+  'pagina-inicial': ['home'], 'nota-diaria': ['calendar-days'], tags: ['tags'],
+  'link-interno': ['link'], 'link-externo': ['external-link'], anexos: ['paperclip'],
+  'troca-rapida': ['arrow-left-right'], 'menu-recolhivel': ['panel-left'],
+  'explorador de arquivo': ['folder'], procurar: ['search'], marcadores: ['bookmark'],
+  configuracao: ['settings'], site: ['globe'], limpar: ['x']
+};
+const DRAWINGS = {
+  cafe: [['path', { d: 'M4 9h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z' }], ['path', { d: 'M16 10h1a3 3 0 0 1 0 6h-1M7 3v3M11 2v4M15 3v3M3 22h15' }]],
+  cha: [['path', { d: 'M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4ZM17 10h1a3 3 0 0 1 0 6h-1M3 22h16M10 9v4l-2 1v3h4v-3l-2-1M7 3c-2 2 2 2 0 4M13 2c-2 2 2 2 0 4' }]],
+  sol: [['circle', { cx: 12, cy: 12, r: 4 }], ['path', { d: 'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5' }]],
+  lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
+};
+
+function fields(source) { return ProfileSettings.fields(source, ['perfil', 'frase', 'icone', 'esquerda', 'direita', 'recuo']); }
+const profileValue = ProfileSettings.value;
+function options(source, configPath = '') {
+  const raw = fields(source);
+  const icon = (raw.icone || 'nenhum').toLowerCase();
+  if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, leitura, edicao, favorito, cafe, cha, sol, lua, nota, cofre, data, hora ou um nome de ícone da pesquisa nativa, exceto h1–h6.');
+  const inset = raw.recuo || '1';
+  if (!/^[0-3]$/.test(inset)) throw Error('Use recuo: 0, 1, 2 ou 3.');
+  const phrase = raw.frase && raw.frase.toLocaleLowerCase('pt-BR') !== 'nenhum' ? raw.frase : '';
+  return { source, configPath, profile: profileValue(raw.perfil), phrase, left: raw.esquerda || '', right: raw.direita || '', icon, inset: Number(inset) };
+}
+
+function imageTarget(value) {
+  let target = value.trim();
+  if (target.toLowerCase() === 'nenhum') return '';
+  const wiki = /^!?\[\[([^\]\r\n]+)\]\]$/.exec(target);
+  const markdown = /^!?\[[^\]]*\]\((.+)\)$/.exec(target);
+  if (wiki) target = wiki[1].split('|')[0].trim();
+  else if (markdown) {
+    target = markdown[1].replace(/^<(.+)>$/, '$1');
+    try { target = decodeURIComponent(target); } catch (_) {}
+  }
+  if (/^[a-z][a-z\d+.-]*:|^\/\//i.test(target)) return '';
+  return target.replace(/\\/g, '/').split('#')[0];
+}
+function cleanPath(value) {
+  const parts = [];
+  for (const part of value.split('/')) {
+    if (part === '..') { if (!parts.length) return ''; parts.pop(); }
+    else if (part && part !== '.') parts.push(part);
+  }
+  return parts.join('/');
+}
+function imageFile(app, value, sourcePath) {
+  const target = imageTarget(value);
+  if (!target) return null;
+  const png = file => file?.extension?.toLowerCase() === 'png';
+  const resolved = app.metadataCache.getFirstLinkpathDest(target, sourcePath);
+  if (png(resolved)) return resolved;
+  const folder = sourcePath.slice(0, Math.max(0, sourcePath.lastIndexOf('/') + 1));
+  const candidates = [cleanPath(folder + target), cleanPath(target)].filter(Boolean);
+  for (const path of candidates) {
+    for (const candidate of [path, path + '.png']) {
+      const file = app.vault.getAbstractFileByPath(candidate);
+      if (png(file)) return file;
+    }
+  }
+  const matches = app.vault.getFiles().filter(file => png(file) && (file.name === target || file.basename === target));
+  return matches.length === 1 ? matches[0] : null;
+}
+function iconElement(doc, name) {
+  if (name === 'nenhum') return null;
+  let icon;
+  if (Object.hasOwn(NATIVE_ICONS, name)) {
+    const candidates = [...NATIVE_ICONS[name]];
+    for (const candidate of candidates) { icon = getIcon(candidate); if (icon) break; }
+  } else {
+    const ns = 'http://www.w3.org/2000/svg';
+    icon = doc.createElementNS(ns, 'svg');
+    for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) icon.setAttribute(key, value);
+    for (const [tag, attrs] of DRAWINGS[name]) {
+      const shape = doc.createElementNS(ns, tag);
+      for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, String(value));
+      icon.appendChild(shape);
+    }
+  }
+  if (!icon) return null;
+  if (icon.ownerDocument !== doc) icon = doc.importNode(icon, true);
+  icon.setAttribute('aria-hidden', 'true'); icon.setAttribute('focusable', 'false');
+  icon.removeAttribute('aria-label'); icon.removeAttribute('title');
+  for (const element of icon.querySelectorAll('[title], [aria-label], title')) {
+    if (element.tagName.toLowerCase() === 'title') element.remove();
+    else { element.removeAttribute('title'); element.removeAttribute('aria-label'); }
+  }
+  return icon;
+}
+function phraseMarkdown(phrase) {
+  return phrase.replace(/\\[\s\S]|(`+)[\s\S]*?\1|!(?=\[)/g, token => token === '!' ? '' : token).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function silencePhraseHints(root) {
+  for (const element of [root, ...root.querySelectorAll('[title], [aria-label]')]) {
+    const label = element.getAttribute('aria-label');
+    if (label && !element.getAttribute('aria-labelledby')) {
+      const text = element.ownerDocument.createElement('span');
+      text.className = 'bv-sr-only'; text.textContent = label;
+      text.id = 'bv-link-' + (++phraseLabelId);
+      element.appendChild(text); element.setAttribute('aria-labelledby', text.id);
+    }
+    element.removeAttribute('title'); element.removeAttribute('aria-label');
+  }
+}
+let phraseLabelId = 0;
+function sideMetrics(ratio) { return { height: 32, width: 32 * ratio }; }
+function imageMetrics(ratio) {
+  const height = 32 / Math.sqrt(Math.max(1, ratio));
+  return { height, width: height * ratio };
+}
+class Welcome extends MarkdownRenderChild {
+  constructor(containerEl, plugin, local, sourcePath) { super(containerEl); this.plugin = plugin; this.local = local; this.sourcePath = sourcePath; this.disposed = false; }
+  onload() {
+    this.plugin.elements.add(this);
+    this.root = this.containerEl.createDiv({ cls: LANGUAGE });
+    this.leftSlot = this.root.createDiv({ cls: 'bv-side bv-left' });
+    this.left = this.leftSlot.createEl('img', { cls: 'bv-image', attr: { alt: '', 'aria-hidden': 'true', draggable: 'false' } });
+    const center = this.root.createDiv({ cls: 'bv-center' });
+    this.icon = center.createSpan({ cls: 'bv-icon', attr: { 'aria-hidden': 'true' } });
+    this.phrase = center.createDiv({ cls: 'bv-phrase' });
+    this.rightSlot = this.root.createDiv({ cls: 'bv-side bv-right' });
+    this.right = this.rightSlot.createEl('img', { cls: 'bv-image', attr: { alt: '', 'aria-hidden': 'true', draggable: 'false' } });
+    for (const image of [this.left, this.right]) {
+      this.registerDomEvent(image, 'load', () => this.updateLayout());
+      this.registerDomEvent(image, 'error', () => { image.hidden = true; this.updateVisibility(); this.updateLayout(); });
+    }
+    this.refresh();
+  }
+  async refresh() {
+    const request = Symbol(); this.request = request;
+    const effective = await this.plugin.resolveProfile(this.local, this.sourcePath) || this.local;
+    if (this.disposed || this.request !== request || !this.plugin.running) return;
+    this.hasPhrase = !!effective.phrase;
+    this.root.setAttribute('data-bv-recuo', String(effective.inset));
+    if (this.iconName !== effective.icon) {
+      this.icon.empty(); const svg = iconElement(this.root.ownerDocument, effective.icon);
+      if (svg) this.icon.appendChild(svg);
+      this.icon.hidden = !svg;
+      this.iconName = effective.icon;
+    }
+    for (const [image, value] of [[this.left, effective.left], [this.right, effective.right]]) {
+      const file = imageFile(this.plugin.app, value, effective.configPath || this.sourcePath);
+      if (!file) { image.hidden = true; image.removeAttribute('src'); continue; }
+      const resource = this.plugin.app.vault.getResourcePath(file);
+      const src = resource + (resource.includes('?') ? '&' : '?') + 'bv=' + (file.stat?.mtime || 0);
+      if (image.getAttribute('src') !== src) image.setAttribute('src', src);
+      image.hidden = false;
+    }
+    this.updateVisibility();
+    this.updateLayout();
+    const phraseKey = JSON.stringify([effective.phrase, effective.configPath || this.sourcePath]);
+    if (phraseKey === this.phraseKey) return;
+    if (!effective.phrase) {
+      if (this.phraseComponent) this.removeChild(this.phraseComponent);
+      this.phraseComponent = null; this.phrase.empty(); this.phrase.hidden = true; this.phraseKey = phraseKey;
+      return;
+    }
+    const owner = new Component(); this.addChild(owner);
+    const staged = this.root.ownerDocument.createElement('div'); staged.className = 'bv-markdown markdown-rendered';
+    try { await MarkdownRenderer.render(this.plugin.app, phraseMarkdown(effective.phrase), staged, effective.configPath || this.sourcePath, owner); }
+    catch (_) { staged.empty(); staged.textContent = effective.phrase; }
+    if (this.disposed || this.request !== request || !this.plugin.running) { this.removeChild(owner); return; }
+    for (const embed of staged.querySelectorAll('.internal-embed, img, iframe, object, embed, audio, video')) embed.remove();
+    silencePhraseHints(staged);
+    const Observer = staged.ownerDocument.defaultView?.MutationObserver;
+    if (Observer) {
+      const observer = new Observer(() => silencePhraseHints(staged));
+      observer.observe(staged, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'aria-label'] });
+      owner.register(() => observer.disconnect());
+    }
+    if (this.phraseComponent) this.removeChild(this.phraseComponent);
+    this.phrase.empty(); this.phrase.appendChild(staged); this.phrase.hidden = false; this.phraseComponent = owner; this.phraseKey = phraseKey;
+  }
+  updateVisibility() { this.root.hidden = !this.hasPhrase && this.icon.hidden && this.left.hidden && this.right.hidden; }
+  updateLayout() {
+    if (this.disposed) return;
+    const ratio = Math.max(1, ...[this.left, this.right].filter(image => !image.hidden && image.naturalWidth > 0 && image.naturalHeight > 0).map(image => image.naturalWidth / image.naturalHeight));
+    const metrics = sideMetrics(ratio);
+    this.root.style.setProperty('--bv-side-width', metrics.width + 'px');
+    for (const image of [this.left, this.right]) {
+      const ratio = image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
+      image.style.setProperty('--bv-image-height', imageMetrics(ratio).height + 'px');
+    }
+  }
+  onunload() { this.disposed = true; this.request = null; this.plugin.elements.delete(this); this.root?.remove(); }
+}
+module.exports = class BoasVindas extends Plugin {
+  onload() {
+    this.elements = new Set(); this.profileFiles = new Map(); this.running = true;
+    this.registerMarkdownCodeBlockProcessor(LANGUAGE, (source, element, context) => {
+      try { context.addChild(new Welcome(element, this, options(source, context.sourcePath), context.sourcePath)); }
+      catch (error) { element.createDiv({ cls: 'bv-error', text: 'Prisma: ' + error.message }); }
+    });
+    for (const event of ['modify', 'create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, (file, oldPath) => {
+      if (event === 'rename') for (const element of this.elements) if (element.sourcePath === oldPath) { element.sourcePath = file.path; element.local.configPath = file.path; }
+      this.profileFiles.clear(); this.refreshAll();
+    }));
+    this.registerEvent(this.app.metadataCache.on('resolved', () => { this.profileFiles.clear(); this.refreshAll(); }));
+    const insert = editor => { editor.replaceSelection((editor.getCursor('from').ch ? '\n' : '') + INSERT); };
+    this.addCommand({ id: 'inserir-boas-vindas', name: 'Inserir boas-vindas', icon: 'pencil', editorCallback: insert });
+    this.addRibbonIcon('pencil', 'Inserir boas-vindas', () => {
+      const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+      if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir as boas-vindas.'); return; }
+      insert(view.editor);
+    });
+  }
+  async resolveProfile(local, sourcePath, visited = new Set()) { return ProfileSettings.resolve(this, local, sourcePath, LANGUAGE, options, fields, visited); }
+  refreshAll() { for (const element of this.elements) element.refresh(); }
+  onunload() { this.running = false; this.profileFiles.clear(); for (const element of [...this.elements]) element.unload(); }
+};
+
+return module.exports;
+})();
+const CopySectionEngine = (() => {
+const module = { exports: {} }; const exports = module.exports;
+var Bi=Object.create;var it=Object.defineProperty;var Ri=Object.getOwnPropertyDescriptor;var _i=Object.getOwnPropertyNames;var Oi=Object.getPrototypeOf,Di=Object.prototype.hasOwnProperty;var Hi=(e,n)=>()=>(n||e((n={exports:{}}).exports,n),n.exports),Nn=(e,n)=>{for(var t in n)it(e,t,{get:n[t],enumerable:!0})},Bn=(e,n,t,r)=>{if(n&&typeof n=="object"||typeof n=="function")for(let i of _i(n))!Di.call(e,i)&&i!==t&&it(e,i,{get:()=>n[i],enumerable:!(r=Ri(n,i))||r.enumerable});return e};var Vi=(e,n,t)=>(t=e!=null?Bi(Oi(e)):{},Bn(n||!e||!e.__esModule?it(t,"default",{value:e,enumerable:!0}):t,e)),ji=e=>Bn(it({},"__esModule",{value:!0}),e);var ei=Hi((gd,Jr)=>{"use strict";var Et=Object.prototype.hasOwnProperty,Xr=Object.prototype.toString,Wr=Object.defineProperty,Gr=Object.getOwnPropertyDescriptor,$r=function(n){return typeof Array.isArray=="function"?Array.isArray(n):Xr.call(n)==="[object Array]"},Yr=function(n){if(!n||Xr.call(n)!=="[object Object]")return!1;var t=Et.call(n,"constructor"),r=n.constructor&&n.constructor.prototype&&Et.call(n.constructor.prototype,"isPrototypeOf");if(n.constructor&&!t&&!r)return!1;var i;for(i in n);return typeof i=="undefined"||Et.call(n,i)},Kr=function(n,t){Wr&&t.name==="__proto__"?Wr(n,t.name,{enumerable:!0,configurable:!0,value:t.newValue,writable:!0}):n[t.name]=t.newValue},Zr=function(n,t){if(t==="__proto__")if(Et.call(n,t)){if(Gr)return Gr(n,t).value}else return;return n[t]};Jr.exports=function e(){var n,t,r,i,o,s,a=arguments[0],u=1,l=arguments.length,c=!1;for(typeof a=="boolean"&&(c=a,a=arguments[1]||{},u=2),(a==null||typeof a!="object"&&typeof a!="function")&&(a={});u<l;++u)if(n=arguments[u],n!=null)for(t in n)r=Zr(a,t),i=Zr(n,t),a!==i&&(c&&i&&(Yr(i)||(o=$r(i)))?(o?(o=!1,s=r&&$r(r)?r:[]):s=r&&Yr(r)?r:{},Kr(a,{name:t,newValue:e(c,s,i)})):typeof i!="undefined"&&Kr(a,{name:t,newValue:i}));return a}});var fa={};Nn(fa,{default:()=>ca});module.exports=ji(fa);var Ei=require("obsidian"),Pi={};var di={},hi={},De={};var Rn=require("obsidian");function copySectionDisplay(plugin,element,level){if(!plugin)return;if(plugin.isAlwaysVisible(level))element.addClass("plugin-copy-section-buttons-displayAlways");if(plugin.settings.displayOnHover&&!plugin.settings[`displayH${level}`])element.addClass("plugin-copy-section-hover-only")}function Ae(e,n,t){let r=document.createElement("span"),i=document.createElement("span");return r.addClass("plugin-copy-section-button"),r.addClass(`plugin-copy-section-button-${e}`),(0,Rn.setIcon)(i,n),r.appendChild(i),t&&t.appendChild(r),{container:r,button:i}}var ot=class e{constructor(n,t,r){this.metadata=n;this.start=t;this.end=r}sliceAbsolute(n,t){let r=Math.max(this.start,n||0),i=this.end===void 0||t===void 0?t:Math.min(this.end,t);return new e(this.metadata,r,i)}sliceRelative(n,t){let r=this.end?this.end-this.start:void 0,i=this.start+(n||0),o=r!==void 0&&t!==void 0?this.start+Math.min(t,r):r!==void 0&&t===void 0?this.start+r:r===void 0&&t!==void 0?this.start+t:void 0;return this.sliceAbsolute(i,o)}get from(){return this.start}get to(){return this.end!==void 0?this.end:this.metadata.sections?this.metadata.sections[this.metadata.sections.length-1].position.end.offset:this.from}*getPositionedIndexes(n){if(n)for(let t=0;t<n.length;t++){let r=n[t];if(this.end&&r.position.end.offset>this.end)return;r.position.start.offset>=this.start&&(yield t)}}*getHeadingIndexes(){yield*this.getPositionedIndexes(this.metadata.headings)}*getHeadings(){for(let n of this.getHeadingIndexes())yield this.metadata.headings[n]}getHeadingRelative(n){let t;for(let r of this.getHeadingIndexes()){t=r;break}if(t!==void 0)return this.metadata.headings[t+n]}*getSectionIndexes(){yield*this.getPositionedIndexes(this.metadata.sections)}*getSections(){for(let n of this.getSectionIndexes())yield this.metadata.sections[n]}*getSectionsExpanded(){let n;for(let t of this.getSectionIndexes()){let r=this.metadata.sections[t];(!n&&this.from<r.position.start.offset||n&&n.position.end.offset<r.position.start.offset)&&(yield{type:"gap",position:{start:n?n.position.end:{col:0,line:0,offset:this.from},end:r.position.start}}),yield r,n=r}(!n||n.position.end.offset<this.to)&&(yield{type:"gap",position:{start:n?n.position.end:{col:0,line:0,offset:0},end:{col:0,line:0,offset:this.to}}})}};var qe=class e{constructor(n){this.position=n}static countNewlines(n,t,r){return n.slice(t,r).split(`
+`).length-1}static obsidianCol(n,t){let r=n.lastIndexOf(`
+`,t);if(r===-1)return t;if(t===r){let i=n.lastIndexOf(`
+`,r-1);return i===-1?t:t===i+1?0:t-(i+1)}return t===r+1?0:t-(r+1)}static fromOffsets(n,t,r){t=t===void 0?0:t,r=r===void 0?n.length:r;let i=e.countNewlines(n,0,t);return new e({start:{col:e.obsidianCol(n,t),line:i,offset:t},end:{col:e.obsidianCol(n,r),line:i+e.countNewlines(n,t,r),offset:r}})}static gap(n,t,r){return e.fromOffsets(n,t?t.position.end.offset:void 0,r?r.position.start.offset:void 0)}static fromUnistPosition(n){if(n.start.offset===void 0||n.end.offset===void 0)throw new Error("SyntaxNodePosition requires unist positions to have an offset");return new e({start:{col:n.start.column-1,line:n.start.line-1,offset:n.start.offset},end:{col:n.end.column-1,line:n.end.line-1,offset:n.end.offset}})}static fromObsidianPos(n){return new e(n)}get from(){return this.position.start.offset}get to(){return this.position.end.offset}get unistPosition(){return{start:{column:this.position.start.col+1,line:this.position.start.line+1,offset:this.position.start.offset},end:{column:this.position.end.col+1,line:this.position.end.line+1,offset:this.position.end.offset}}}get obsidianPos(){return this.position}sliceAbsolute(n,t,r,i){return t=t===void 0?this.position.start.offset:i?t:Math.min(Math.max(this.position.start.offset,t),this.position.end.offset),r=r===void 0?this.position.end.offset:i?r:Math.max(Math.min(this.position.end.offset,r),this.position.start.offset),e.fromOffsets(n,t,r)}sliceRelative(n,t,r,i){return t=t===void 0?void 0:this.position.start.offset+t,r=r===void 0?void 0:this.position.start.offset+r,this.sliceAbsolute(n,t,r,i)}};var Le=class e{constructor(n,t,r,i){this.doc=n;this.node=t;this.parent=r;this.index=i;if(!this.node.position)throw new Error("assertion failure: all parsed Nodes are expected to have a position");this.nodePosition=qe.fromUnistPosition(this.node.position)}static createGap(n,t){if(!n&&!t)throw new Error("can't gap between nothing and nothing");let r=(n==null?void 0:n.doc)||t.doc,i=qe.gap(r,n==null?void 0:n.position,t==null?void 0:t.position),o={type:"gap",position:i.unistPosition,value:r.slice(i.from,i.to)};return new e(r,o)}static isParent(n){return"children"in n&&n.children.length>0}extendTo(n){let t=new e(this.doc,this.node,this.parent,this.index);return this.typeOverride!==void 0&&(t.type=this.typeOverride),t.nodePosition=this.nodePosition.sliceAbsolute(this.doc,this.position.from,n,!0),t}slice(n,t){let r=new e(this.doc,this.node,this.parent,this.index);return this.typeOverride!==void 0&&(r.type=this.typeOverride),r.nodePosition=this.nodePosition.sliceRelative(this.doc,n,t),r}get simpleSpan(){return{type:this.type,position:this.position.obsidianPos}}get firstChild(){return e.isParent(this.node)?new e(this.doc,this.node.children[0],this,0):void 0}get children(){return e.isParent(this.node)?this.node.children.map((n,t)=>new e(this.doc,n,this,t)):[]}get siblings(){return!this.parent||this.index===void 0?[]:this.parent.children}get nextSibling(){if(!(!this.parent||this.index===void 0))return this.parent.children[this.index+1]}get type(){if(this.typeOverride!==void 0)return this.typeOverride;if(this.node.type==="html")return this.doc.slice(this.position.from,this.position.from+4)==="<!--"?"comment":"literal";let n={code:"literal",comment:"comment",gap:"text",inlineCode:"literal",tag:"tag",text:"text",thematicBreak:"text"};return this.node.type in n?n[this.node.type]:this.node.type}set type(n){this.typeOverride=n}get position(){return this.nodePosition}toString(){return this.doc.slice(this.position.from,this.position.to)}};var qi={};function we(e,n){let t=n||qi,r=typeof t.includeImageAlt=="boolean"?t.includeImageAlt:!0,i=typeof t.includeHtml=="boolean"?t.includeHtml:!0;return On(e,r,i)}function On(e,n,t){if(Ui(e)){if("value"in e)return e.type==="html"&&!t?"":e.value;if(n&&"alt"in e&&e.alt)return e.alt;if("children"in e)return _n(e.children,n,t)}return Array.isArray(e)?_n(e,n,t):""}function _n(e,n,t){let r=[],i=-1;for(;++i<e.length;)r[i]=On(e[i],n,t);return r.join("")}function Ui(e){return!!(e&&typeof e=="object")}var Dn=document.createElement("i");function ve(e){let n="&"+e+";";Dn.innerHTML=n;let t=Dn.textContent;return t.charCodeAt(t.length-1)===59&&e!=="semi"||t===n?!1:t}function W(e,n,t,r){let i=e.length,o=0,s;if(n<0?n=-n>i?0:i+n:n=n>i?i:n,t=t>0?t:0,r.length<1e4)s=Array.from(r),s.unshift(n,t),e.splice(...s);else for(t&&e.splice(n,t);o<r.length;)s=r.slice(o,o+1e4),s.unshift(n,0),e.splice(...s),o+=1e4,n+=1e4}function Y(e,n){return e.length>0?(W(e,e.length,0,n),e):n}var Hn={}.hasOwnProperty;function Vn(e){let n={},t=-1;for(;++t<e.length;)Qi(n,e[t]);return n}function Qi(e,n){let t;for(t in n){let i=(Hn.call(e,t)?e[t]:void 0)||(e[t]={}),o=n[t],s;if(o)for(s in o){Hn.call(i,s)||(i[s]=[]);let a=o[s];Wi(i[s],Array.isArray(a)?a:a?[a]:[])}}}function Wi(e,n){let t=-1,r=[];for(;++t<n.length;)(n[t].add==="after"?e:r).push(n[t]);W(e,0,0,r)}function st(e,n){let t=Number.parseInt(e,n);return t<9||t===11||t>13&&t<32||t>126&&t<160||t>55295&&t<57344||t>64975&&t<65008||(t&65535)===65535||(t&65535)===65534||t>1114111?"\uFFFD":String.fromCodePoint(t)}function fe(e){return e.replace(/[\t\n\r ]+/g," ").replace(/^ | $/g,"").toLowerCase().toUpperCase()}var J=de(/[A-Za-z]/),K=de(/[\dA-Za-z]/),jn=de(/[#-'*+\--9=?A-Z^-~]/);function Ue(e){return e!==null&&(e<32||e===127)}var Qe=de(/\d/),qn=de(/[\dA-Fa-f]/),Un=de(/[!-/:-@[-`{-~]/);function w(e){return e!==null&&e<-2}function V(e){return e!==null&&(e<0||e===32)}function I(e){return e===-2||e===-1||e===32}var Qn=de(/\p{P}|\p{S}/u),Wn=de(/\s/);function de(e){return n;function n(t){return t!==null&&t>-1&&e.test(String.fromCharCode(t))}}function P(e,n,t,r){let i=r?r-1:Number.POSITIVE_INFINITY,o=0;return s;function s(u){return I(u)?(e.enter(t),a(u)):n(u)}function a(u){return I(u)&&o++<i?(e.consume(u),a):(e.exit(t),n(u))}}var Gn={tokenize:Gi};function Gi(e){let n=e.attempt(this.parser.constructs.contentInitial,r,i),t;return n;function r(a){if(a===null){e.consume(a);return}return e.enter("lineEnding"),e.consume(a),e.exit("lineEnding"),P(e,n,"linePrefix")}function i(a){return e.enter("paragraph"),o(a)}function o(a){let u=e.enter("chunkText",{contentType:"text",previous:t});return t&&(t.next=u),t=u,s(a)}function s(a){if(a===null){e.exit("chunkText"),e.exit("paragraph"),e.consume(a);return}return w(a)?(e.consume(a),e.exit("chunkText"),o):(e.consume(a),s)}}var Yn={tokenize:$i},$n={tokenize:Yi};function $i(e){let n=this,t=[],r=0,i,o,s;return a;function a(C){if(r<t.length){let _=t[r];return n.containerState=_[1],e.attempt(_[0].continuation,u,l)(C)}return l(C)}function u(C){if(r++,n.containerState._closeFlow){n.containerState._closeFlow=void 0,i&&R();let _=n.events.length,D=_,x;for(;D--;)if(n.events[D][0]==="exit"&&n.events[D][1].type==="chunkFlow"){x=n.events[D][1].end;break}k(r);let B=_;for(;B<n.events.length;)n.events[B][1].end={...x},B++;return W(n.events,D+1,0,n.events.slice(_)),n.events.length=B,l(C)}return a(C)}function l(C){if(r===t.length){if(!i)return d(C);if(i.currentConstruct&&i.currentConstruct.concrete)return b(C);n.interrupt=!!(i.currentConstruct&&!i._gfmTableDynamicInterruptHack)}return n.containerState={},e.check($n,c,p)(C)}function c(C){return i&&R(),k(r),d(C)}function p(C){return n.parser.lazy[n.now().line]=r!==t.length,s=n.now().offset,b(C)}function d(C){return n.containerState={},e.attempt($n,f,b)(C)}function f(C){return r++,t.push([n.currentConstruct,n.containerState]),d(C)}function b(C){if(C===null){i&&R(),k(0),e.consume(C);return}return i=i||n.parser.flow(n.now()),e.enter("chunkFlow",{_tokenizer:i,contentType:"flow",previous:o}),S(C)}function S(C){if(C===null){L(e.exit("chunkFlow"),!0),k(0),e.consume(C);return}return w(C)?(e.consume(C),L(e.exit("chunkFlow")),r=0,n.interrupt=void 0,a):(e.consume(C),S)}function L(C,_){let D=n.sliceStream(C);if(_&&D.push(null),C.previous=o,o&&(o.next=C),o=C,i.defineSkip(C.start),i.write(D),n.parser.lazy[C.start.line]){let x=i.events.length;for(;x--;)if(i.events[x][1].start.offset<s&&(!i.events[x][1].end||i.events[x][1].end.offset>s))return;let B=n.events.length,j=B,z,O;for(;j--;)if(n.events[j][0]==="exit"&&n.events[j][1].type==="chunkFlow"){if(z){O=n.events[j][1].end;break}z=!0}for(k(r),x=B;x<n.events.length;)n.events[x][1].end={...O},x++;W(n.events,j+1,0,n.events.slice(B)),n.events.length=x}}function k(C){let _=t.length;for(;_-- >C;){let D=t[_];n.containerState=D[1],D[0].exit.call(n,e)}t.length=C}function R(){i.write([null]),o=void 0,i=void 0,n.containerState._closeFlow=void 0}}function Yi(e,n,t){return P(e,e.attempt(this.parser.constructs.document,n,t),"linePrefix",this.parser.constructs.disable.null.includes("codeIndented")?void 0:4)}function Me(e){if(e===null||V(e)||Wn(e))return 1;if(Qn(e))return 2}function ze(e,n,t){let r=[],i=-1;for(;++i<e.length;){let o=e[i].resolveAll;o&&!r.includes(o)&&(n=o(n,t),r.push(o))}return n}var We={name:"attention",resolveAll:Ki,tokenize:Zi};function Ki(e,n){let t=-1,r,i,o,s,a,u,l,c;for(;++t<e.length;)if(e[t][0]==="enter"&&e[t][1].type==="attentionSequence"&&e[t][1]._close){for(r=t;r--;)if(e[r][0]==="exit"&&e[r][1].type==="attentionSequence"&&e[r][1]._open&&n.sliceSerialize(e[r][1]).charCodeAt(0)===n.sliceSerialize(e[t][1]).charCodeAt(0)){if((e[r][1]._close||e[t][1]._open)&&(e[t][1].end.offset-e[t][1].start.offset)%3&&!((e[r][1].end.offset-e[r][1].start.offset+e[t][1].end.offset-e[t][1].start.offset)%3))continue;u=e[r][1].end.offset-e[r][1].start.offset>1&&e[t][1].end.offset-e[t][1].start.offset>1?2:1;let p={...e[r][1].end},d={...e[t][1].start};Kn(p,-u),Kn(d,u),s={type:u>1?"strongSequence":"emphasisSequence",start:p,end:{...e[r][1].end}},a={type:u>1?"strongSequence":"emphasisSequence",start:{...e[t][1].start},end:d},o={type:u>1?"strongText":"emphasisText",start:{...e[r][1].end},end:{...e[t][1].start}},i={type:u>1?"strong":"emphasis",start:{...s.start},end:{...a.end}},e[r][1].end={...s.start},e[t][1].start={...a.end},l=[],e[r][1].end.offset-e[r][1].start.offset&&(l=Y(l,[["enter",e[r][1],n],["exit",e[r][1],n]])),l=Y(l,[["enter",i,n],["enter",s,n],["exit",s,n],["enter",o,n]]),l=Y(l,ze(n.parser.constructs.insideSpan.null,e.slice(r+1,t),n)),l=Y(l,[["exit",o,n],["enter",a,n],["exit",a,n],["exit",i,n]]),e[t][1].end.offset-e[t][1].start.offset?(c=2,l=Y(l,[["enter",e[t][1],n],["exit",e[t][1],n]])):c=0,W(e,r-1,t-r+3,l),t=r+l.length-c-2;break}}for(t=-1;++t<e.length;)e[t][1].type==="attentionSequence"&&(e[t][1].type="data");return e}function Zi(e,n){let t=this.parser.constructs.attentionMarkers.null,r=this.previous,i=Me(r),o;return s;function s(u){return o=u,e.enter("attentionSequence"),a(u)}function a(u){if(u===o)return e.consume(u),a;let l=e.exit("attentionSequence"),c=Me(u),p=!c||c===2&&i||t.includes(u),d=!i||i===2&&c||t.includes(r);return l._open=!!(o===42?p:p&&(i||!d)),l._close=!!(o===42?d:d&&(c||!p)),n(u)}}function Kn(e,n){e.column+=n,e.offset+=n,e._bufferIndex+=n}var Bt={name:"autolink",tokenize:Xi};function Xi(e,n,t){let r=0;return i;function i(f){return e.enter("autolink"),e.enter("autolinkMarker"),e.consume(f),e.exit("autolinkMarker"),e.enter("autolinkProtocol"),o}function o(f){return J(f)?(e.consume(f),s):f===64?t(f):l(f)}function s(f){return f===43||f===45||f===46||K(f)?(r=1,a(f)):l(f)}function a(f){return f===58?(e.consume(f),r=0,u):(f===43||f===45||f===46||K(f))&&r++<32?(e.consume(f),a):(r=0,l(f))}function u(f){return f===62?(e.exit("autolinkProtocol"),e.enter("autolinkMarker"),e.consume(f),e.exit("autolinkMarker"),e.exit("autolink"),n):f===null||f===32||f===60||Ue(f)?t(f):(e.consume(f),u)}function l(f){return f===64?(e.consume(f),c):jn(f)?(e.consume(f),l):t(f)}function c(f){return K(f)?p(f):t(f)}function p(f){return f===46?(e.consume(f),r=0,c):f===62?(e.exit("autolinkProtocol").type="autolinkEmail",e.enter("autolinkMarker"),e.consume(f),e.exit("autolinkMarker"),e.exit("autolink"),n):d(f)}function d(f){if((f===45||K(f))&&r++<63){let b=f===45?d:p;return e.consume(f),b}return t(f)}}var he={partial:!0,tokenize:Ji};function Ji(e,n,t){return r;function r(o){return I(o)?P(e,i,"linePrefix")(o):i(o)}function i(o){return o===null||w(o)?n(o):t(o)}}var at={continuation:{tokenize:to},exit:no,name:"blockQuote",tokenize:eo};function eo(e,n,t){let r=this;return i;function i(s){if(s===62){let a=r.containerState;return a.open||(e.enter("blockQuote",{_container:!0}),a.open=!0),e.enter("blockQuotePrefix"),e.enter("blockQuoteMarker"),e.consume(s),e.exit("blockQuoteMarker"),o}return t(s)}function o(s){return I(s)?(e.enter("blockQuotePrefixWhitespace"),e.consume(s),e.exit("blockQuotePrefixWhitespace"),e.exit("blockQuotePrefix"),n):(e.exit("blockQuotePrefix"),n(s))}}function to(e,n,t){let r=this;return i;function i(s){return I(s)?P(e,o,"linePrefix",r.parser.constructs.disable.null.includes("codeIndented")?void 0:4)(s):o(s)}function o(s){return e.attempt(at,n,t)(s)}}function no(e){e.exit("blockQuote")}var ut={name:"characterEscape",tokenize:ro};function ro(e,n,t){return r;function r(o){return e.enter("characterEscape"),e.enter("escapeMarker"),e.consume(o),e.exit("escapeMarker"),i}function i(o){return Un(o)?(e.enter("characterEscapeValue"),e.consume(o),e.exit("characterEscapeValue"),e.exit("characterEscape"),n):t(o)}}var lt={name:"characterReference",tokenize:io};function io(e,n,t){let r=this,i=0,o,s;return a;function a(p){return e.enter("characterReference"),e.enter("characterReferenceMarker"),e.consume(p),e.exit("characterReferenceMarker"),u}function u(p){return p===35?(e.enter("characterReferenceMarkerNumeric"),e.consume(p),e.exit("characterReferenceMarkerNumeric"),l):(e.enter("characterReferenceValue"),o=31,s=K,c(p))}function l(p){return p===88||p===120?(e.enter("characterReferenceMarkerHexadecimal"),e.consume(p),e.exit("characterReferenceMarkerHexadecimal"),e.enter("characterReferenceValue"),o=6,s=qn,c):(e.enter("characterReferenceValue"),o=7,s=Qe,c(p))}function c(p){if(p===59&&i){let d=e.exit("characterReferenceValue");return s===K&&!ve(r.sliceSerialize(d))?t(p):(e.enter("characterReferenceMarker"),e.consume(p),e.exit("characterReferenceMarker"),e.exit("characterReference"),n)}return s(p)&&i++<o?(e.consume(p),c):t(p)}}var Zn={partial:!0,tokenize:so},ct={concrete:!0,name:"codeFenced",tokenize:oo};function oo(e,n,t){let r=this,i={partial:!0,tokenize:D},o=0,s=0,a;return u;function u(x){return l(x)}function l(x){let B=r.events[r.events.length-1];return o=B&&B[1].type==="linePrefix"?B[2].sliceSerialize(B[1],!0).length:0,a=x,e.enter("codeFenced"),e.enter("codeFencedFence"),e.enter("codeFencedFenceSequence"),c(x)}function c(x){return x===a?(s++,e.consume(x),c):s<3?t(x):(e.exit("codeFencedFenceSequence"),I(x)?P(e,p,"whitespace")(x):p(x))}function p(x){return x===null||w(x)?(e.exit("codeFencedFence"),r.interrupt?n(x):e.check(Zn,S,_)(x)):(e.enter("codeFencedFenceInfo"),e.enter("chunkString",{contentType:"string"}),d(x))}function d(x){return x===null||w(x)?(e.exit("chunkString"),e.exit("codeFencedFenceInfo"),p(x)):I(x)?(e.exit("chunkString"),e.exit("codeFencedFenceInfo"),P(e,f,"whitespace")(x)):x===96&&x===a?t(x):(e.consume(x),d)}function f(x){return x===null||w(x)?p(x):(e.enter("codeFencedFenceMeta"),e.enter("chunkString",{contentType:"string"}),b(x))}function b(x){return x===null||w(x)?(e.exit("chunkString"),e.exit("codeFencedFenceMeta"),p(x)):x===96&&x===a?t(x):(e.consume(x),b)}function S(x){return e.attempt(i,_,L)(x)}function L(x){return e.enter("lineEnding"),e.consume(x),e.exit("lineEnding"),k}function k(x){return o>0&&I(x)?P(e,R,"linePrefix",o+1)(x):R(x)}function R(x){return x===null||w(x)?e.check(Zn,S,_)(x):(e.enter("codeFlowValue"),C(x))}function C(x){return x===null||w(x)?(e.exit("codeFlowValue"),R(x)):(e.consume(x),C)}function _(x){return e.exit("codeFenced"),n(x)}function D(x,B,j){let z=0;return O;function O(A){return x.enter("lineEnding"),x.consume(A),x.exit("lineEnding"),te}function te(A){return x.enter("codeFencedFence"),I(A)?P(x,F,"linePrefix",r.parser.constructs.disable.null.includes("codeIndented")?void 0:4)(A):F(A)}function F(A){return A===a?(x.enter("codeFencedFenceSequence"),T(A)):j(A)}function T(A){return A===a?(z++,x.consume(A),T):z>=s?(x.exit("codeFencedFenceSequence"),I(A)?P(x,v,"whitespace")(A):v(A)):j(A)}function v(A){return A===null||w(A)?(x.exit("codeFencedFence"),B(A)):j(A)}}}function so(e,n,t){let r=this;return i;function i(s){return s===null?t(s):(e.enter("lineEnding"),e.consume(s),e.exit("lineEnding"),o)}function o(s){return r.parser.lazy[r.now().line]?t(s):n(s)}}var Ge={name:"codeIndented",tokenize:uo},ao={partial:!0,tokenize:lo};function uo(e,n,t){let r=this;return i;function i(l){return e.enter("codeIndented"),P(e,o,"linePrefix",5)(l)}function o(l){let c=r.events[r.events.length-1];return c&&c[1].type==="linePrefix"&&c[2].sliceSerialize(c[1],!0).length>=4?s(l):t(l)}function s(l){return l===null?u(l):w(l)?e.attempt(ao,s,u)(l):(e.enter("codeFlowValue"),a(l))}function a(l){return l===null||w(l)?(e.exit("codeFlowValue"),s(l)):(e.consume(l),a)}function u(l){return e.exit("codeIndented"),n(l)}}function lo(e,n,t){let r=this;return i;function i(s){return r.parser.lazy[r.now().line]?t(s):w(s)?(e.enter("lineEnding"),e.consume(s),e.exit("lineEnding"),i):P(e,o,"linePrefix",5)(s)}function o(s){let a=r.events[r.events.length-1];return a&&a[1].type==="linePrefix"&&a[2].sliceSerialize(a[1],!0).length>=4?n(s):w(s)?i(s):t(s)}}var Rt={name:"codeText",previous:fo,resolve:co,tokenize:po};function co(e){let n=e.length-4,t=3,r,i;if((e[t][1].type==="lineEnding"||e[t][1].type==="space")&&(e[n][1].type==="lineEnding"||e[n][1].type==="space")){for(r=t;++r<n;)if(e[r][1].type==="codeTextData"){e[t][1].type="codeTextPadding",e[n][1].type="codeTextPadding",t+=2,n-=2;break}}for(r=t-1,n++;++r<=n;)i===void 0?r!==n&&e[r][1].type!=="lineEnding"&&(i=r):(r===n||e[r][1].type==="lineEnding")&&(e[i][1].type="codeTextData",r!==i+2&&(e[i][1].end=e[r-1][1].end,e.splice(i+2,r-i-2),n-=r-i-2,r=i+2),i=void 0);return e}function fo(e){return e!==96||this.events[this.events.length-1][1].type==="characterEscape"}function po(e,n,t){let r=this,i=0,o,s;return a;function a(d){return e.enter("codeText"),e.enter("codeTextSequence"),u(d)}function u(d){return d===96?(e.consume(d),i++,u):(e.exit("codeTextSequence"),l(d))}function l(d){return d===null?t(d):d===32?(e.enter("space"),e.consume(d),e.exit("space"),l):d===96?(s=e.enter("codeTextSequence"),o=0,p(d)):w(d)?(e.enter("lineEnding"),e.consume(d),e.exit("lineEnding"),l):(e.enter("codeTextData"),c(d))}function c(d){return d===null||d===32||d===96||w(d)?(e.exit("codeTextData"),l(d)):(e.consume(d),c)}function p(d){return d===96?(e.consume(d),o++,p):o===i?(e.exit("codeTextSequence"),e.exit("codeText"),n(d)):(s.type="codeTextData",c(d))}}var ft=class{constructor(n){this.left=n?[...n]:[],this.right=[]}get(n){if(n<0||n>=this.left.length+this.right.length)throw new RangeError("Cannot access index `"+n+"` in a splice buffer of size `"+(this.left.length+this.right.length)+"`");return n<this.left.length?this.left[n]:this.right[this.right.length-n+this.left.length-1]}get length(){return this.left.length+this.right.length}shift(){return this.setCursor(0),this.right.pop()}slice(n,t){let r=t==null?Number.POSITIVE_INFINITY:t;return r<this.left.length?this.left.slice(n,r):n>this.left.length?this.right.slice(this.right.length-r+this.left.length,this.right.length-n+this.left.length).reverse():this.left.slice(n).concat(this.right.slice(this.right.length-r+this.left.length).reverse())}splice(n,t,r){let i=t||0;this.setCursor(Math.trunc(n));let o=this.right.splice(this.right.length-i,Number.POSITIVE_INFINITY);return r&&$e(this.left,r),o.reverse()}pop(){return this.setCursor(Number.POSITIVE_INFINITY),this.left.pop()}push(n){this.setCursor(Number.POSITIVE_INFINITY),this.left.push(n)}pushMany(n){this.setCursor(Number.POSITIVE_INFINITY),$e(this.left,n)}unshift(n){this.setCursor(0),this.right.push(n)}unshiftMany(n){this.setCursor(0),$e(this.right,n.reverse())}setCursor(n){if(!(n===this.left.length||n>this.left.length&&this.right.length===0||n<0&&this.left.length===0))if(n<this.left.length){let t=this.left.splice(n,Number.POSITIVE_INFINITY);$e(this.right,t.reverse())}else{let t=this.right.splice(this.left.length+this.right.length-n,Number.POSITIVE_INFINITY);$e(this.left,t.reverse())}}};function $e(e,n){let t=0;if(n.length<1e4)e.push(...n);else for(;t<n.length;)e.push(...n.slice(t,t+1e4)),t+=1e4}function pt(e){let n={},t=-1,r,i,o,s,a,u,l,c=new ft(e);for(;++t<c.length;){for(;t in n;)t=n[t];if(r=c.get(t),t&&r[1].type==="chunkFlow"&&c.get(t-1)[1].type==="listItemPrefix"&&(u=r[1]._tokenizer.events,o=0,o<u.length&&u[o][1].type==="lineEndingBlank"&&(o+=2),o<u.length&&u[o][1].type==="content"))for(;++o<u.length&&u[o][1].type!=="content";)u[o][1].type==="chunkText"&&(u[o][1]._isInFirstContentOfListItem=!0,o++);if(r[0]==="enter")r[1].contentType&&(Object.assign(n,ho(c,t)),t=n[t],l=!0);else if(r[1]._container){for(o=t,i=void 0;o--;)if(s=c.get(o),s[1].type==="lineEnding"||s[1].type==="lineEndingBlank")s[0]==="enter"&&(i&&(c.get(i)[1].type="lineEndingBlank"),s[1].type="lineEnding",i=o);else if(!(s[1].type==="linePrefix"||s[1].type==="listItemIndent"))break;i&&(r[1].end={...c.get(i)[1].start},a=c.slice(i,t),a.unshift(r),c.splice(i,t-i+1,a))}}return W(e,0,Number.POSITIVE_INFINITY,c.slice(0)),!l}function ho(e,n){let t=e.get(n)[1],r=e.get(n)[2],i=n-1,o=[],s=t._tokenizer;s||(s=r.parser[t.contentType](t.start),t._contentTypeTextTrailing&&(s._contentTypeTextTrailing=!0));let a=s.events,u=[],l={},c,p,d=-1,f=t,b=0,S=0,L=[S];for(;f;){for(;e.get(++i)[1]!==f;);o.push(i),f._tokenizer||(c=r.sliceStream(f),f.next||c.push(null),p&&s.defineSkip(f.start),f._isInFirstContentOfListItem&&(s._gfmTasklistFirstContentOfListItem=!0),s.write(c),f._isInFirstContentOfListItem&&(s._gfmTasklistFirstContentOfListItem=void 0)),p=f,f=f.next}for(f=t;++d<a.length;)a[d][0]==="exit"&&a[d-1][0]==="enter"&&a[d][1].type===a[d-1][1].type&&a[d][1].start.line!==a[d][1].end.line&&(S=d+1,L.push(S),f._tokenizer=void 0,f.previous=void 0,f=f.next);for(s.events=[],f?(f._tokenizer=void 0,f.previous=void 0):L.pop(),d=L.length;d--;){let k=a.slice(L[d],L[d+1]),R=o.pop();u.push([R,R+k.length-1]),e.splice(R,2,k)}for(u.reverse(),d=-1;++d<u.length;)l[b+u[d][0]]=b+u[d][1],b+=u[d][1]-u[d][0]-1;return l}var _t={resolve:go,tokenize:xo},mo={partial:!0,tokenize:yo};function go(e){return pt(e),e}function xo(e,n){let t;return r;function r(a){return e.enter("content"),t=e.enter("chunkContent",{contentType:"content"}),i(a)}function i(a){return a===null?o(a):w(a)?e.check(mo,s,o)(a):(e.consume(a),i)}function o(a){return e.exit("chunkContent"),e.exit("content"),n(a)}function s(a){return e.consume(a),e.exit("chunkContent"),t.next=e.enter("chunkContent",{contentType:"content",previous:t}),t=t.next,i}}function yo(e,n,t){let r=this;return i;function i(s){return e.exit("chunkContent"),e.enter("lineEnding"),e.consume(s),e.exit("lineEnding"),P(e,o,"linePrefix")}function o(s){if(s===null||w(s))return t(s);let a=r.events[r.events.length-1];return!r.parser.constructs.disable.null.includes("codeIndented")&&a&&a[1].type==="linePrefix"&&a[2].sliceSerialize(a[1],!0).length>=4?n(s):e.interrupt(r.parser.constructs.flow,t,n)(s)}}function dt(e,n,t,r,i,o,s,a,u){let l=u||Number.POSITIVE_INFINITY,c=0;return p;function p(k){return k===60?(e.enter(r),e.enter(i),e.enter(o),e.consume(k),e.exit(o),d):k===null||k===32||k===41||Ue(k)?t(k):(e.enter(r),e.enter(s),e.enter(a),e.enter("chunkString",{contentType:"string"}),S(k))}function d(k){return k===62?(e.enter(o),e.consume(k),e.exit(o),e.exit(i),e.exit(r),n):(e.enter(a),e.enter("chunkString",{contentType:"string"}),f(k))}function f(k){return k===62?(e.exit("chunkString"),e.exit(a),d(k)):k===null||k===60||w(k)?t(k):(e.consume(k),k===92?b:f)}function b(k){return k===60||k===62||k===92?(e.consume(k),f):f(k)}function S(k){return!c&&(k===null||k===41||V(k))?(e.exit("chunkString"),e.exit(a),e.exit(s),e.exit(r),n(k)):c<l&&k===40?(e.consume(k),c++,S):k===41?(e.consume(k),c--,S):k===null||k===32||k===40||Ue(k)?t(k):(e.consume(k),k===92?L:S)}function L(k){return k===40||k===41||k===92?(e.consume(k),S):S(k)}}function ht(e,n,t,r,i,o){let s=this,a=0,u;return l;function l(f){return e.enter(r),e.enter(i),e.consume(f),e.exit(i),e.enter(o),c}function c(f){return a>999||f===null||f===91||f===93&&!u||f===94&&!a&&"_hiddenFootnoteSupport"in s.parser.constructs?t(f):f===93?(e.exit(o),e.enter(i),e.consume(f),e.exit(i),e.exit(r),n):w(f)?(e.enter("lineEnding"),e.consume(f),e.exit("lineEnding"),c):(e.enter("chunkString",{contentType:"string"}),p(f))}function p(f){return f===null||f===91||f===93||w(f)||a++>999?(e.exit("chunkString"),c(f)):(e.consume(f),u||(u=!I(f)),f===92?d:p)}function d(f){return f===91||f===92||f===93?(e.consume(f),a++,p):p(f)}}function mt(e,n,t,r,i,o){let s;return a;function a(d){return d===34||d===39||d===40?(e.enter(r),e.enter(i),e.consume(d),e.exit(i),s=d===40?41:d,u):t(d)}function u(d){return d===s?(e.enter(i),e.consume(d),e.exit(i),e.exit(r),n):(e.enter(o),l(d))}function l(d){return d===s?(e.exit(o),u(s)):d===null?t(d):w(d)?(e.enter("lineEnding"),e.consume(d),e.exit("lineEnding"),P(e,l,"linePrefix")):(e.enter("chunkString",{contentType:"string"}),c(d))}function c(d){return d===s||d===null||w(d)?(e.exit("chunkString"),l(d)):(e.consume(d),d===92?p:c)}function p(d){return d===s||d===92?(e.consume(d),c):c(d)}}function be(e,n){let t;return r;function r(i){return w(i)?(e.enter("lineEnding"),e.consume(i),e.exit("lineEnding"),t=!0,r):I(i)?P(e,r,t?"linePrefix":"lineSuffix")(i):n(i)}}var Ot={name:"definition",tokenize:wo},ko={partial:!0,tokenize:bo};function wo(e,n,t){let r=this,i;return o;function o(f){return e.enter("definition"),s(f)}function s(f){return ht.call(r,e,a,t,"definitionLabel","definitionLabelMarker","definitionLabelString")(f)}function a(f){return i=fe(r.sliceSerialize(r.events[r.events.length-1][1]).slice(1,-1)),f===58?(e.enter("definitionMarker"),e.consume(f),e.exit("definitionMarker"),u):t(f)}function u(f){return V(f)?be(e,l)(f):l(f)}function l(f){return dt(e,c,t,"definitionDestination","definitionDestinationLiteral","definitionDestinationLiteralMarker","definitionDestinationRaw","definitionDestinationString")(f)}function c(f){return e.attempt(ko,p,p)(f)}function p(f){return I(f)?P(e,d,"whitespace")(f):d(f)}function d(f){return f===null||w(f)?(e.exit("definition"),r.parser.defined.push(i),n(f)):t(f)}}function bo(e,n,t){return r;function r(a){return V(a)?be(e,i)(a):t(a)}function i(a){return mt(e,o,t,"definitionTitle","definitionTitleMarker","definitionTitleString")(a)}function o(a){return I(a)?P(e,s,"whitespace")(a):s(a)}function s(a){return a===null||w(a)?n(a):t(a)}}var Dt={name:"hardBreakEscape",tokenize:So};function So(e,n,t){return r;function r(o){return e.enter("hardBreakEscape"),e.consume(o),i}function i(o){return w(o)?(e.exit("hardBreakEscape"),n(o)):t(o)}}var Ht={name:"headingAtx",resolve:Co,tokenize:To};function Co(e,n){let t=e.length-2,r=3,i,o;return e[r][1].type==="whitespace"&&(r+=2),t-2>r&&e[t][1].type==="whitespace"&&(t-=2),e[t][1].type==="atxHeadingSequence"&&(r===t-1||t-4>r&&e[t-2][1].type==="whitespace")&&(t-=r+1===t?2:4),t>r&&(i={type:"atxHeadingText",start:e[r][1].start,end:e[t][1].end},o={type:"chunkText",start:e[r][1].start,end:e[t][1].end,contentType:"text"},W(e,r,t-r+1,[["enter",i,n],["enter",o,n],["exit",o,n],["exit",i,n]])),e}function To(e,n,t){let r=0;return i;function i(c){return e.enter("atxHeading"),o(c)}function o(c){return e.enter("atxHeadingSequence"),s(c)}function s(c){return c===35&&r++<6?(e.consume(c),s):c===null||V(c)?(e.exit("atxHeadingSequence"),a(c)):t(c)}function a(c){return c===35?(e.enter("atxHeadingSequence"),u(c)):c===null||w(c)?(e.exit("atxHeading"),n(c)):I(c)?P(e,a,"whitespace")(c):(e.enter("atxHeadingText"),l(c))}function u(c){return c===35?(e.consume(c),u):(e.exit("atxHeadingSequence"),a(c))}function l(c){return c===null||c===35||V(c)?(e.exit("atxHeadingText"),a(c)):(e.consume(c),l)}}var Xn=["address","article","aside","base","basefont","blockquote","body","caption","center","col","colgroup","dd","details","dialog","dir","div","dl","dt","fieldset","figcaption","figure","footer","form","frame","frameset","h1","h2","h3","h4","h5","h6","head","header","hr","html","iframe","legend","li","link","main","menu","menuitem","nav","noframes","ol","optgroup","option","p","param","search","section","summary","table","tbody","td","tfoot","th","thead","title","tr","track","ul"],Vt=["pre","script","style","textarea"];var jt={concrete:!0,name:"htmlFlow",resolveTo:Po,tokenize:Ao},Io={partial:!0,tokenize:vo},Eo={partial:!0,tokenize:Lo};function Po(e){let n=e.length;for(;n--&&!(e[n][0]==="enter"&&e[n][1].type==="htmlFlow"););return n>1&&e[n-2][1].type==="linePrefix"&&(e[n][1].start=e[n-2][1].start,e[n+1][1].start=e[n-2][1].start,e.splice(n-2,2)),e}function Ao(e,n,t){let r=this,i,o,s,a,u;return l;function l(m){return c(m)}function c(m){return e.enter("htmlFlow"),e.enter("htmlFlowData"),e.consume(m),p}function p(m){return m===33?(e.consume(m),d):m===47?(e.consume(m),o=!0,S):m===63?(e.consume(m),i=3,r.interrupt?n:h):J(m)?(e.consume(m),s=String.fromCharCode(m),L):t(m)}function d(m){return m===45?(e.consume(m),i=2,f):m===91?(e.consume(m),i=5,a=0,b):J(m)?(e.consume(m),i=4,r.interrupt?n:h):t(m)}function f(m){return m===45?(e.consume(m),r.interrupt?n:h):t(m)}function b(m){let Z="CDATA[";return m===Z.charCodeAt(a++)?(e.consume(m),a===Z.length?r.interrupt?n:F:b):t(m)}function S(m){return J(m)?(e.consume(m),s=String.fromCharCode(m),L):t(m)}function L(m){if(m===null||m===47||m===62||V(m)){let Z=m===47,xe=s.toLowerCase();return!Z&&!o&&Vt.includes(xe)?(i=1,r.interrupt?n(m):F(m)):Xn.includes(s.toLowerCase())?(i=6,Z?(e.consume(m),k):r.interrupt?n(m):F(m)):(i=7,r.interrupt&&!r.parser.lazy[r.now().line]?t(m):o?R(m):C(m))}return m===45||K(m)?(e.consume(m),s+=String.fromCharCode(m),L):t(m)}function k(m){return m===62?(e.consume(m),r.interrupt?n:F):t(m)}function R(m){return I(m)?(e.consume(m),R):O(m)}function C(m){return m===47?(e.consume(m),O):m===58||m===95||J(m)?(e.consume(m),_):I(m)?(e.consume(m),C):O(m)}function _(m){return m===45||m===46||m===58||m===95||K(m)?(e.consume(m),_):D(m)}function D(m){return m===61?(e.consume(m),x):I(m)?(e.consume(m),D):C(m)}function x(m){return m===null||m===60||m===61||m===62||m===96?t(m):m===34||m===39?(e.consume(m),u=m,B):I(m)?(e.consume(m),x):j(m)}function B(m){return m===u?(e.consume(m),u=null,z):m===null||w(m)?t(m):(e.consume(m),B)}function j(m){return m===null||m===34||m===39||m===47||m===60||m===61||m===62||m===96||V(m)?D(m):(e.consume(m),j)}function z(m){return m===47||m===62||I(m)?C(m):t(m)}function O(m){return m===62?(e.consume(m),te):t(m)}function te(m){return m===null||w(m)?F(m):I(m)?(e.consume(m),te):t(m)}function F(m){return m===45&&i===2?(e.consume(m),H):m===60&&i===1?(e.consume(m),q):m===62&&i===4?(e.consume(m),ne):m===63&&i===3?(e.consume(m),h):m===93&&i===5?(e.consume(m),se):w(m)&&(i===6||i===7)?(e.exit("htmlFlowData"),e.check(Io,ae,T)(m)):m===null||w(m)?(e.exit("htmlFlowData"),T(m)):(e.consume(m),F)}function T(m){return e.check(Eo,v,ae)(m)}function v(m){return e.enter("lineEnding"),e.consume(m),e.exit("lineEnding"),A}function A(m){return m===null||w(m)?T(m):(e.enter("htmlFlowData"),F(m))}function H(m){return m===45?(e.consume(m),h):F(m)}function q(m){return m===47?(e.consume(m),s="",re):F(m)}function re(m){if(m===62){let Z=s.toLowerCase();return Vt.includes(Z)?(e.consume(m),ne):F(m)}return J(m)&&s.length<8?(e.consume(m),s+=String.fromCharCode(m),re):F(m)}function se(m){return m===93?(e.consume(m),h):F(m)}function h(m){return m===62?(e.consume(m),ne):m===45&&i===2?(e.consume(m),h):F(m)}function ne(m){return m===null||w(m)?(e.exit("htmlFlowData"),ae(m)):(e.consume(m),ne)}function ae(m){return e.exit("htmlFlow"),n(m)}}function Lo(e,n,t){let r=this;return i;function i(s){return w(s)?(e.enter("lineEnding"),e.consume(s),e.exit("lineEnding"),o):t(s)}function o(s){return r.parser.lazy[r.now().line]?t(s):n(s)}}function vo(e,n,t){return r;function r(i){return e.enter("lineEnding"),e.consume(i),e.exit("lineEnding"),e.attempt(he,n,t)}}var qt={name:"htmlText",tokenize:Mo};function Mo(e,n,t){let r=this,i,o,s;return a;function a(h){return e.enter("htmlText"),e.enter("htmlTextData"),e.consume(h),u}function u(h){return h===33?(e.consume(h),l):h===47?(e.consume(h),D):h===63?(e.consume(h),C):J(h)?(e.consume(h),j):t(h)}function l(h){return h===45?(e.consume(h),c):h===91?(e.consume(h),o=0,b):J(h)?(e.consume(h),R):t(h)}function c(h){return h===45?(e.consume(h),f):t(h)}function p(h){return h===null?t(h):h===45?(e.consume(h),d):w(h)?(s=p,q(h)):(e.consume(h),p)}function d(h){return h===45?(e.consume(h),f):p(h)}function f(h){return h===62?H(h):h===45?d(h):p(h)}function b(h){let ne="CDATA[";return h===ne.charCodeAt(o++)?(e.consume(h),o===ne.length?S:b):t(h)}function S(h){return h===null?t(h):h===93?(e.consume(h),L):w(h)?(s=S,q(h)):(e.consume(h),S)}function L(h){return h===93?(e.consume(h),k):S(h)}function k(h){return h===62?H(h):h===93?(e.consume(h),k):S(h)}function R(h){return h===null||h===62?H(h):w(h)?(s=R,q(h)):(e.consume(h),R)}function C(h){return h===null?t(h):h===63?(e.consume(h),_):w(h)?(s=C,q(h)):(e.consume(h),C)}function _(h){return h===62?H(h):C(h)}function D(h){return J(h)?(e.consume(h),x):t(h)}function x(h){return h===45||K(h)?(e.consume(h),x):B(h)}function B(h){return w(h)?(s=B,q(h)):I(h)?(e.consume(h),B):H(h)}function j(h){return h===45||K(h)?(e.consume(h),j):h===47||h===62||V(h)?z(h):t(h)}function z(h){return h===47?(e.consume(h),H):h===58||h===95||J(h)?(e.consume(h),O):w(h)?(s=z,q(h)):I(h)?(e.consume(h),z):H(h)}function O(h){return h===45||h===46||h===58||h===95||K(h)?(e.consume(h),O):te(h)}function te(h){return h===61?(e.consume(h),F):w(h)?(s=te,q(h)):I(h)?(e.consume(h),te):z(h)}function F(h){return h===null||h===60||h===61||h===62||h===96?t(h):h===34||h===39?(e.consume(h),i=h,T):w(h)?(s=F,q(h)):I(h)?(e.consume(h),F):(e.consume(h),v)}function T(h){return h===i?(e.consume(h),i=void 0,A):h===null?t(h):w(h)?(s=T,q(h)):(e.consume(h),T)}function v(h){return h===null||h===34||h===39||h===60||h===61||h===96?t(h):h===47||h===62||V(h)?z(h):(e.consume(h),v)}function A(h){return h===47||h===62||V(h)?z(h):t(h)}function H(h){return h===62?(e.consume(h),e.exit("htmlTextData"),e.exit("htmlText"),n):t(h)}function q(h){return e.exit("htmlTextData"),e.enter("lineEnding"),e.consume(h),e.exit("lineEnding"),re}function re(h){return I(h)?P(e,se,"linePrefix",r.parser.constructs.disable.null.includes("codeIndented")?void 0:4)(h):se(h)}function se(h){return e.enter("htmlTextData"),s(h)}}var Se={name:"labelEnd",resolveAll:Bo,resolveTo:Ro,tokenize:_o},zo={tokenize:Oo},Fo={tokenize:Do},No={tokenize:Ho};function Bo(e){let n=-1,t=[];for(;++n<e.length;){let r=e[n][1];if(t.push(e[n]),r.type==="labelImage"||r.type==="labelLink"||r.type==="labelEnd"){let i=r.type==="labelImage"?4:2;r.type="data",n+=i}}return e.length!==t.length&&W(e,0,e.length,t),e}function Ro(e,n){let t=e.length,r=0,i,o,s,a;for(;t--;)if(i=e[t][1],o){if(i.type==="link"||i.type==="labelLink"&&i._inactive)break;e[t][0]==="enter"&&i.type==="labelLink"&&(i._inactive=!0)}else if(s){if(e[t][0]==="enter"&&(i.type==="labelImage"||i.type==="labelLink")&&!i._balanced&&(o=t,i.type!=="labelLink")){r=2;break}}else i.type==="labelEnd"&&(s=t);let u={type:e[o][1].type==="labelLink"?"link":"image",start:{...e[o][1].start},end:{...e[e.length-1][1].end}},l={type:"label",start:{...e[o][1].start},end:{...e[s][1].end}},c={type:"labelText",start:{...e[o+r+2][1].end},end:{...e[s-2][1].start}};return a=[["enter",u,n],["enter",l,n]],a=Y(a,e.slice(o+1,o+r+3)),a=Y(a,[["enter",c,n]]),a=Y(a,ze(n.parser.constructs.insideSpan.null,e.slice(o+r+4,s-3),n)),a=Y(a,[["exit",c,n],e[s-2],e[s-1],["exit",l,n]]),a=Y(a,e.slice(s+1)),a=Y(a,[["exit",u,n]]),W(e,o,e.length,a),e}function _o(e,n,t){let r=this,i=r.events.length,o,s;for(;i--;)if((r.events[i][1].type==="labelImage"||r.events[i][1].type==="labelLink")&&!r.events[i][1]._balanced){o=r.events[i][1];break}return a;function a(d){return o?o._inactive?p(d):(s=r.parser.defined.includes(fe(r.sliceSerialize({start:o.end,end:r.now()}))),e.enter("labelEnd"),e.enter("labelMarker"),e.consume(d),e.exit("labelMarker"),e.exit("labelEnd"),u):t(d)}function u(d){return d===40?e.attempt(zo,c,s?c:p)(d):d===91?e.attempt(Fo,c,s?l:p)(d):s?c(d):p(d)}function l(d){return e.attempt(No,c,p)(d)}function c(d){return n(d)}function p(d){return o._balanced=!0,t(d)}}function Oo(e,n,t){return r;function r(p){return e.enter("resource"),e.enter("resourceMarker"),e.consume(p),e.exit("resourceMarker"),i}function i(p){return V(p)?be(e,o)(p):o(p)}function o(p){return p===41?c(p):dt(e,s,a,"resourceDestination","resourceDestinationLiteral","resourceDestinationLiteralMarker","resourceDestinationRaw","resourceDestinationString",32)(p)}function s(p){return V(p)?be(e,u)(p):c(p)}function a(p){return t(p)}function u(p){return p===34||p===39||p===40?mt(e,l,t,"resourceTitle","resourceTitleMarker","resourceTitleString")(p):c(p)}function l(p){return V(p)?be(e,c)(p):c(p)}function c(p){return p===41?(e.enter("resourceMarker"),e.consume(p),e.exit("resourceMarker"),e.exit("resource"),n):t(p)}}function Do(e,n,t){let r=this;return i;function i(a){return ht.call(r,e,o,s,"reference","referenceMarker","referenceString")(a)}function o(a){return r.parser.defined.includes(fe(r.sliceSerialize(r.events[r.events.length-1][1]).slice(1,-1)))?n(a):t(a)}function s(a){return t(a)}}function Ho(e,n,t){return r;function r(o){return e.enter("reference"),e.enter("referenceMarker"),e.consume(o),e.exit("referenceMarker"),i}function i(o){return o===93?(e.enter("referenceMarker"),e.consume(o),e.exit("referenceMarker"),e.exit("reference"),n):t(o)}}var Ut={name:"labelStartImage",resolveAll:Se.resolveAll,tokenize:Vo};function Vo(e,n,t){let r=this;return i;function i(a){return e.enter("labelImage"),e.enter("labelImageMarker"),e.consume(a),e.exit("labelImageMarker"),o}function o(a){return a===91?(e.enter("labelMarker"),e.consume(a),e.exit("labelMarker"),e.exit("labelImage"),s):t(a)}function s(a){return a===94&&"_hiddenFootnoteSupport"in r.parser.constructs?t(a):n(a)}}var Qt={name:"labelStartLink",resolveAll:Se.resolveAll,tokenize:jo};function jo(e,n,t){let r=this;return i;function i(s){return e.enter("labelLink"),e.enter("labelMarker"),e.consume(s),e.exit("labelMarker"),e.exit("labelLink"),o}function o(s){return s===94&&"_hiddenFootnoteSupport"in r.parser.constructs?t(s):n(s)}}var Ye={name:"lineEnding",tokenize:qo};function qo(e,n){return t;function t(r){return e.enter("lineEnding"),e.consume(r),e.exit("lineEnding"),P(e,n,"linePrefix")}}var Ce={name:"thematicBreak",tokenize:Uo};function Uo(e,n,t){let r=0,i;return o;function o(l){return e.enter("thematicBreak"),s(l)}function s(l){return i=l,a(l)}function a(l){return l===i?(e.enter("thematicBreakSequence"),u(l)):r>=3&&(l===null||w(l))?(e.exit("thematicBreak"),n(l)):t(l)}function u(l){return l===i?(e.consume(l),r++,u):(e.exit("thematicBreakSequence"),I(l)?P(e,a,"whitespace")(l):a(l))}}var $={continuation:{tokenize:$o},exit:Ko,name:"list",tokenize:Go},Qo={partial:!0,tokenize:Zo},Wo={partial:!0,tokenize:Yo};function Go(e,n,t){let r=this,i=r.events[r.events.length-1],o=i&&i[1].type==="linePrefix"?i[2].sliceSerialize(i[1],!0).length:0,s=0;return a;function a(f){let b=r.containerState.type||(f===42||f===43||f===45?"listUnordered":"listOrdered");if(b==="listUnordered"?!r.containerState.marker||f===r.containerState.marker:Qe(f)){if(r.containerState.type||(r.containerState.type=b,e.enter(b,{_container:!0})),b==="listUnordered")return e.enter("listItemPrefix"),f===42||f===45?e.check(Ce,t,l)(f):l(f);if(!r.interrupt||f===49)return e.enter("listItemPrefix"),e.enter("listItemValue"),u(f)}return t(f)}function u(f){return Qe(f)&&++s<10?(e.consume(f),u):(!r.interrupt||s<2)&&(r.containerState.marker?f===r.containerState.marker:f===41||f===46)?(e.exit("listItemValue"),l(f)):t(f)}function l(f){return e.enter("listItemMarker"),e.consume(f),e.exit("listItemMarker"),r.containerState.marker=r.containerState.marker||f,e.check(he,r.interrupt?t:c,e.attempt(Qo,d,p))}function c(f){return r.containerState.initialBlankLine=!0,o++,d(f)}function p(f){return I(f)?(e.enter("listItemPrefixWhitespace"),e.consume(f),e.exit("listItemPrefixWhitespace"),d):t(f)}function d(f){return r.containerState.size=o+r.sliceSerialize(e.exit("listItemPrefix"),!0).length,n(f)}}function $o(e,n,t){let r=this;return r.containerState._closeFlow=void 0,e.check(he,i,o);function i(a){return r.containerState.furtherBlankLines=r.containerState.furtherBlankLines||r.containerState.initialBlankLine,P(e,n,"listItemIndent",r.containerState.size+1)(a)}function o(a){return r.containerState.furtherBlankLines||!I(a)?(r.containerState.furtherBlankLines=void 0,r.containerState.initialBlankLine=void 0,s(a)):(r.containerState.furtherBlankLines=void 0,r.containerState.initialBlankLine=void 0,e.attempt(Wo,n,s)(a))}function s(a){return r.containerState._closeFlow=!0,r.interrupt=void 0,P(e,e.attempt($,n,t),"linePrefix",r.parser.constructs.disable.null.includes("codeIndented")?void 0:4)(a)}}function Yo(e,n,t){let r=this;return P(e,i,"listItemIndent",r.containerState.size+1);function i(o){let s=r.events[r.events.length-1];return s&&s[1].type==="listItemIndent"&&s[2].sliceSerialize(s[1],!0).length===r.containerState.size?n(o):t(o)}}function Ko(e){e.exit(this.containerState.type)}function Zo(e,n,t){let r=this;return P(e,i,"listItemPrefixWhitespace",r.parser.constructs.disable.null.includes("codeIndented")?void 0:5);function i(o){let s=r.events[r.events.length-1];return!I(o)&&s&&s[1].type==="listItemPrefixWhitespace"?n(o):t(o)}}var gt={name:"setextUnderline",resolveTo:Xo,tokenize:Jo};function Xo(e,n){let t=e.length,r,i,o;for(;t--;)if(e[t][0]==="enter"){if(e[t][1].type==="content"){r=t;break}e[t][1].type==="paragraph"&&(i=t)}else e[t][1].type==="content"&&e.splice(t,1),!o&&e[t][1].type==="definition"&&(o=t);let s={type:"setextHeading",start:{...e[r][1].start},end:{...e[e.length-1][1].end}};return e[i][1].type="setextHeadingText",o?(e.splice(i,0,["enter",s,n]),e.splice(o+1,0,["exit",e[r][1],n]),e[r][1].end={...e[o][1].end}):e[r][1]=s,e.push(["exit",s,n]),e}function Jo(e,n,t){let r=this,i;return o;function o(l){let c=r.events.length,p;for(;c--;)if(r.events[c][1].type!=="lineEnding"&&r.events[c][1].type!=="linePrefix"&&r.events[c][1].type!=="content"){p=r.events[c][1].type==="paragraph";break}return!r.parser.lazy[r.now().line]&&(r.interrupt||p)?(e.enter("setextHeadingLine"),i=l,s(l)):t(l)}function s(l){return e.enter("setextHeadingLineSequence"),a(l)}function a(l){return l===i?(e.consume(l),a):(e.exit("setextHeadingLineSequence"),I(l)?P(e,u,"lineSuffix")(l):u(l))}function u(l){return l===null||w(l)?(e.exit("setextHeadingLine"),n(l)):t(l)}}var Jn={tokenize:es};function es(e){let n=this,t=e.attempt(he,r,e.attempt(this.parser.constructs.flowInitial,i,P(e,e.attempt(this.parser.constructs.flow,i,e.attempt(_t,i)),"linePrefix")));return t;function r(o){if(o===null){e.consume(o);return}return e.enter("lineEndingBlank"),e.consume(o),e.exit("lineEndingBlank"),n.currentConstruct=void 0,t}function i(o){if(o===null){e.consume(o);return}return e.enter("lineEnding"),e.consume(o),e.exit("lineEnding"),n.currentConstruct=void 0,t}}var er={resolveAll:ir()},tr=rr("string"),nr=rr("text");function rr(e){return{resolveAll:ir(e==="text"?ts:void 0),tokenize:n};function n(t){let r=this,i=this.parser.constructs[e],o=t.attempt(i,s,a);return s;function s(c){return l(c)?o(c):a(c)}function a(c){if(c===null){t.consume(c);return}return t.enter("data"),t.consume(c),u}function u(c){return l(c)?(t.exit("data"),o(c)):(t.consume(c),u)}function l(c){if(c===null)return!0;let p=i[c],d=-1;if(p)for(;++d<p.length;){let f=p[d];if(!f.previous||f.previous.call(r,r.previous))return!0}return!1}}}function ir(e){return n;function n(t,r){let i=-1,o;for(;++i<=t.length;)o===void 0?t[i]&&t[i][1].type==="data"&&(o=i,i++):(!t[i]||t[i][1].type!=="data")&&(i!==o+2&&(t[o][1].end=t[i-1][1].end,t.splice(o+2,i-o-2),i=o+2),o=void 0);return e?e(t,r):t}}function ts(e,n){let t=0;for(;++t<=e.length;)if((t===e.length||e[t][1].type==="lineEnding")&&e[t-1][1].type==="data"){let r=e[t-1][1],i=n.sliceStream(r),o=i.length,s=-1,a=0,u;for(;o--;){let l=i[o];if(typeof l=="string"){for(s=l.length;l.charCodeAt(s-1)===32;)a++,s--;if(s)break;s=-1}else if(l===-2)u=!0,a++;else if(l!==-1){o++;break}}if(n._contentTypeTextTrailing&&t===e.length&&(a=0),a){let l={type:t===e.length||u||a<2?"lineSuffix":"hardBreakTrailing",start:{_bufferIndex:o?s:r.start._bufferIndex+s,_index:r.start._index+o,line:r.end.line,column:r.end.column-a,offset:r.end.offset-a},end:{...r.end}};r.end={...l.start},r.start.offset===r.end.offset?Object.assign(r,l):(e.splice(t,0,["enter",l,n],["exit",l,n]),t+=2)}t++}return e}var Wt={};Nn(Wt,{attentionMarkers:()=>ls,contentInitial:()=>rs,disable:()=>cs,document:()=>ns,flow:()=>os,flowInitial:()=>is,insideSpan:()=>us,string:()=>ss,text:()=>as});var ns={42:$,43:$,45:$,48:$,49:$,50:$,51:$,52:$,53:$,54:$,55:$,56:$,57:$,62:at},rs={91:Ot},is={[-2]:Ge,[-1]:Ge,32:Ge},os={35:Ht,42:Ce,45:[gt,Ce],60:jt,61:gt,95:Ce,96:ct,126:ct},ss={38:lt,92:ut},as={[-5]:Ye,[-4]:Ye,[-3]:Ye,33:Ut,38:lt,42:We,60:[Bt,qt],91:Qt,92:[Dt,ut],93:Se,95:We,96:Rt},us={null:[We,er]},ls={null:[42,95]},cs={null:[]};function or(e,n,t){let r={_bufferIndex:-1,_index:0,line:t&&t.line||1,column:t&&t.column||1,offset:t&&t.offset||0},i={},o=[],s=[],a=[],u=!0,l={attempt:z(B),check:z(j),consume:_,enter:D,exit:x,interrupt:z(j,{interrupt:!0})},c={code:null,containerState:{},defineSkip:k,events:[],now:L,parser:e,previous:null,sliceSerialize:b,sliceStream:S,write:f},p=n.tokenize.call(c,l),d;return n.resolveAll&&o.push(n),c;function f(T){return s=Y(s,T),R(),s[s.length-1]!==null?[]:(O(n,0),c.events=ze(o,c.events,c),c.events)}function b(T,v){return ps(S(T),v)}function S(T){return fs(s,T)}function L(){let{_bufferIndex:T,_index:v,line:A,column:H,offset:q}=r;return{_bufferIndex:T,_index:v,line:A,column:H,offset:q}}function k(T){i[T.line]=T.column,F()}function R(){let T;for(;r._index<s.length;){let v=s[r._index];if(typeof v=="string")for(T=r._index,r._bufferIndex<0&&(r._bufferIndex=0);r._index===T&&r._bufferIndex<v.length;)C(v.charCodeAt(r._bufferIndex));else C(v)}}function C(T){u=void 0,d=T,p=p(T)}function _(T){w(T)?(r.line++,r.column=1,r.offset+=T===-3?2:1,F()):T!==-1&&(r.column++,r.offset++),r._bufferIndex<0?r._index++:(r._bufferIndex++,r._bufferIndex===s[r._index].length&&(r._bufferIndex=-1,r._index++)),c.previous=T,u=!0}function D(T,v){let A=v||{};return A.type=T,A.start=L(),c.events.push(["enter",A,c]),a.push(A),A}function x(T){let v=a.pop();return v.end=L(),c.events.push(["exit",v,c]),v}function B(T,v){O(T,v.from)}function j(T,v){v.restore()}function z(T,v){return A;function A(H,q,re){let se,h,ne,ae;return Array.isArray(H)?Z(H):"tokenize"in H?Z([H]):m(H);function m(Q){return He;function He(ue){let ye=ue!==null&&Q[ue],Ee=ue!==null&&Q.null,Nt=[...Array.isArray(ye)?ye:ye?[ye]:[],...Array.isArray(Ee)?Ee:Ee?[Ee]:[]];return Z(Nt)(ue)}}function Z(Q){return se=Q,h=0,Q.length===0?re:xe(Q[h])}function xe(Q){return He;function He(ue){return ae=te(),ne=Q,Q.partial||(c.currentConstruct=Q),Q.name&&c.parser.constructs.disable.null.includes(Q.name)?rt(ue):Q.tokenize.call(v?Object.assign(Object.create(c),v):c,l,Ft,rt)(ue)}}function Ft(Q){return u=!0,T(ne,ae),q}function rt(Q){return u=!0,ae.restore(),++h<se.length?xe(se[h]):re}}}function O(T,v){T.resolveAll&&!o.includes(T)&&o.push(T),T.resolve&&W(c.events,v,c.events.length-v,T.resolve(c.events.slice(v),c)),T.resolveTo&&(c.events=T.resolveTo(c.events,c))}function te(){let T=L(),v=c.previous,A=c.currentConstruct,H=c.events.length,q=Array.from(a);return{from:H,restore:re};function re(){r=T,c.previous=v,c.currentConstruct=A,c.events.length=H,a=q,F()}}function F(){r.line in i&&r.column<2&&(r.column=i[r.line],r.offset+=i[r.line]-1)}}function fs(e,n){let t=n.start._index,r=n.start._bufferIndex,i=n.end._index,o=n.end._bufferIndex,s;if(t===i)s=[e[t].slice(r,o)];else{if(s=e.slice(t,i),r>-1){let a=s[0];typeof a=="string"?s[0]=a.slice(r):s.shift()}o>0&&s.push(e[i].slice(0,o))}return s}function ps(e,n){let t=-1,r=[],i;for(;++t<e.length;){let o=e[t],s;if(typeof o=="string")s=o;else switch(o){case-5:{s="\r";break}case-4:{s=`
+`;break}case-3:{s=`\r
+`;break}case-2:{s=n?" ":"	";break}case-1:{if(!n&&i)continue;s=" ";break}default:s=String.fromCharCode(o)}i=o===-2,r.push(s)}return r.join("")}function Gt(e){let r={constructs:Vn([Wt,...(e||{}).extensions||[]]),content:i(Gn),defined:[],document:i(Yn),flow:i(Jn),lazy:{},string:i(tr),text:i(nr)};return r;function i(o){return s;function s(a){return or(r,o,a)}}}function $t(e){for(;!pt(e););return e}var sr=/[\0\t\n\r]/g;function Yt(){let e=1,n="",t=!0,r;return i;function i(o,s,a){let u=[],l,c,p,d,f;for(o=n+(typeof o=="string"?o.toString():new TextDecoder(s||void 0).decode(o)),p=0,n="",t&&(o.charCodeAt(0)===65279&&p++,t=void 0);p<o.length;){if(sr.lastIndex=p,l=sr.exec(o),d=l&&l.index!==void 0?l.index:o.length,f=o.charCodeAt(d),!l){n=o.slice(p);break}if(f===10&&p===d&&r)u.push(-3),r=void 0;else switch(r&&(u.push(-5),r=void 0),p<d&&(u.push(o.slice(p,d)),e+=d-p),f){case 0:{u.push(65533),e++;break}case 9:{for(c=Math.ceil(e/4)*4,u.push(-2);e++<c;)u.push(-1);break}case 10:{u.push(-4),e=1;break}default:r=!0,e=1}p=d+1}return a&&(r&&u.push(-5),n&&u.push(n),u.push(null)),u}}var ds=/\\([!-/:-@[-`{-~])|&(#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/gi;function xt(e){return e.replace(ds,hs)}function hs(e,n,t){if(n)return n;if(t.charCodeAt(0)===35){let i=t.charCodeAt(1),o=i===120||i===88;return st(t.slice(o?2:1),o?16:10)}return ve(t)||e}function me(e){return!e||typeof e!="object"?"":"position"in e||"type"in e?ar(e.position):"start"in e||"end"in e?ar(e):"line"in e||"column"in e?Kt(e):""}function Kt(e){return ur(e&&e.line)+":"+ur(e&&e.column)}function ar(e){return Kt(e&&e.start)+"-"+Kt(e&&e.end)}function ur(e){return e&&typeof e=="number"?e:1}var cr={}.hasOwnProperty;function Zt(e,n,t){return typeof n!="string"&&(t=n,n=void 0),ms(t)($t(Gt(t).document().write(Yt()(e,n,!0))))}function ms(e){let n={transforms:[],canContainEols:["emphasis","fragment","heading","paragraph","strong"],enter:{autolink:o(zn),autolinkProtocol:z,autolinkEmail:z,atxHeading:o(Ln),blockQuote:o(ue),characterEscape:z,characterReference:z,codeFenced:o(ye),codeFencedFenceInfo:s,codeFencedFenceMeta:s,codeIndented:o(ye,s),codeText:o(Ee,s),codeTextData:z,data:z,codeFlowValue:z,definition:o(Nt),definitionDestinationString:s,definitionLabelString:s,definitionTitleString:s,emphasis:o(Ai),hardBreakEscape:o(vn),hardBreakTrailing:o(vn),htmlFlow:o(Mn,s),htmlFlowData:z,htmlText:o(Mn,s),htmlTextData:z,image:o(Li),label:s,link:o(zn),listItem:o(vi),listItemValue:d,listOrdered:o(Fn,p),listUnordered:o(Fn),paragraph:o(Mi),reference:m,referenceString:s,resourceDestinationString:s,resourceTitleString:s,setextHeading:o(Ln),strong:o(zi),thematicBreak:o(Ni)},exit:{atxHeading:u(),atxHeadingSequence:D,autolink:u(),autolinkEmail:He,autolinkProtocol:Q,blockQuote:u(),characterEscapeValue:O,characterReferenceMarkerHexadecimal:xe,characterReferenceMarkerNumeric:xe,characterReferenceValue:Ft,characterReference:rt,codeFenced:u(L),codeFencedFence:S,codeFencedFenceInfo:f,codeFencedFenceMeta:b,codeFlowValue:O,codeIndented:u(k),codeText:u(A),codeTextData:O,data:O,definition:u(),definitionDestinationString:_,definitionLabelString:R,definitionTitleString:C,emphasis:u(),hardBreakEscape:u(F),hardBreakTrailing:u(F),htmlFlow:u(T),htmlFlowData:O,htmlText:u(v),htmlTextData:O,image:u(q),label:se,labelText:re,lineEnding:te,link:u(H),listItem:u(),listOrdered:u(),listUnordered:u(),paragraph:u(),referenceString:Z,resourceDestinationString:h,resourceTitleString:ne,resource:ae,setextHeading:u(j),setextHeadingLineSequence:B,setextHeadingText:x,strong:u(),thematicBreak:u()}};fr(n,(e||{}).mdastExtensions||[]);let t={};return r;function r(g){let y={type:"root",children:[]},E={stack:[y],tokenStack:[],config:n,enter:a,exit:l,buffer:s,resume:c,data:t},M=[],N=-1;for(;++N<g.length;)if(g[N][1].type==="listOrdered"||g[N][1].type==="listUnordered")if(g[N][0]==="enter")M.push(N);else{let ie=M.pop();N=i(g,ie,N)}for(N=-1;++N<g.length;){let ie=n[g[N][0]];cr.call(ie,g[N][1].type)&&ie[g[N][1].type].call(Object.assign({sliceSerialize:g[N][2].sliceSerialize},E),g[N][1])}if(E.tokenStack.length>0){let ie=E.tokenStack[E.tokenStack.length-1];(ie[1]||lr).call(E,void 0,ie[0])}for(y.position={start:ge(g.length>0?g[0][1].start:{line:1,column:1,offset:0}),end:ge(g.length>0?g[g.length-2][1].end:{line:1,column:1,offset:0})},N=-1;++N<n.transforms.length;)y=n.transforms[N](y)||y;return y}function i(g,y,E){let M=y-1,N=-1,ie=!1,ke,le,Ve,je;for(;++M<=E;){let X=g[M];switch(X[1].type){case"listUnordered":case"listOrdered":case"blockQuote":{X[0]==="enter"?N++:N--,je=void 0;break}case"lineEndingBlank":{X[0]==="enter"&&(ke&&!je&&!N&&!Ve&&(Ve=M),je=void 0);break}case"linePrefix":case"listItemValue":case"listItemMarker":case"listItemPrefix":case"listItemPrefixWhitespace":break;default:je=void 0}if(!N&&X[0]==="enter"&&X[1].type==="listItemPrefix"||N===-1&&X[0]==="exit"&&(X[1].type==="listUnordered"||X[1].type==="listOrdered")){if(ke){let Pe=M;for(le=void 0;Pe--;){let ce=g[Pe];if(ce[1].type==="lineEnding"||ce[1].type==="lineEndingBlank"){if(ce[0]==="exit")continue;le&&(g[le][1].type="lineEndingBlank",ie=!0),ce[1].type="lineEnding",le=Pe}else if(!(ce[1].type==="linePrefix"||ce[1].type==="blockQuotePrefix"||ce[1].type==="blockQuotePrefixWhitespace"||ce[1].type==="blockQuoteMarker"||ce[1].type==="listItemIndent"))break}Ve&&(!le||Ve<le)&&(ke._spread=!0),ke.end=Object.assign({},le?g[le][1].start:X[1].end),g.splice(le||M,0,["exit",ke,X[2]]),M++,E++}if(X[1].type==="listItemPrefix"){let Pe={type:"listItem",_spread:!1,start:Object.assign({},X[1].start),end:void 0};ke=Pe,g.splice(M,0,["enter",Pe,X[2]]),M++,E++,Ve=void 0,je=!0}}}return g[y][1]._spread=ie,E}function o(g,y){return E;function E(M){a.call(this,g(M),M),y&&y.call(this,M)}}function s(){this.stack.push({type:"fragment",children:[]})}function a(g,y,E){this.stack[this.stack.length-1].children.push(g),this.stack.push(g),this.tokenStack.push([y,E||void 0]),g.position={start:ge(y.start),end:void 0}}function u(g){return y;function y(E){g&&g.call(this,E),l.call(this,E)}}function l(g,y){let E=this.stack.pop(),M=this.tokenStack.pop();if(M)M[0].type!==g.type&&(y?y.call(this,g,M[0]):(M[1]||lr).call(this,g,M[0]));else throw new Error("Cannot close `"+g.type+"` ("+me({start:g.start,end:g.end})+"): it\u2019s not open");E.position.end=ge(g.end)}function c(){return we(this.stack.pop())}function p(){this.data.expectingFirstListItemValue=!0}function d(g){if(this.data.expectingFirstListItemValue){let y=this.stack[this.stack.length-2];y.start=Number.parseInt(this.sliceSerialize(g),10),this.data.expectingFirstListItemValue=void 0}}function f(){let g=this.resume(),y=this.stack[this.stack.length-1];y.lang=g}function b(){let g=this.resume(),y=this.stack[this.stack.length-1];y.meta=g}function S(){this.data.flowCodeInside||(this.buffer(),this.data.flowCodeInside=!0)}function L(){let g=this.resume(),y=this.stack[this.stack.length-1];y.value=g.replace(/^(\r?\n|\r)|(\r?\n|\r)$/g,""),this.data.flowCodeInside=void 0}function k(){let g=this.resume(),y=this.stack[this.stack.length-1];y.value=g.replace(/(\r?\n|\r)$/g,"")}function R(g){let y=this.resume(),E=this.stack[this.stack.length-1];E.label=y,E.identifier=fe(this.sliceSerialize(g)).toLowerCase()}function C(){let g=this.resume(),y=this.stack[this.stack.length-1];y.title=g}function _(){let g=this.resume(),y=this.stack[this.stack.length-1];y.url=g}function D(g){let y=this.stack[this.stack.length-1];if(!y.depth){let E=this.sliceSerialize(g).length;y.depth=E}}function x(){this.data.setextHeadingSlurpLineEnding=!0}function B(g){let y=this.stack[this.stack.length-1];y.depth=this.sliceSerialize(g).codePointAt(0)===61?1:2}function j(){this.data.setextHeadingSlurpLineEnding=void 0}function z(g){let E=this.stack[this.stack.length-1].children,M=E[E.length-1];(!M||M.type!=="text")&&(M=Fi(),M.position={start:ge(g.start),end:void 0},E.push(M)),this.stack.push(M)}function O(g){let y=this.stack.pop();y.value+=this.sliceSerialize(g),y.position.end=ge(g.end)}function te(g){let y=this.stack[this.stack.length-1];if(this.data.atHardBreak){let E=y.children[y.children.length-1];E.position.end=ge(g.end),this.data.atHardBreak=void 0;return}!this.data.setextHeadingSlurpLineEnding&&n.canContainEols.includes(y.type)&&(z.call(this,g),O.call(this,g))}function F(){this.data.atHardBreak=!0}function T(){let g=this.resume(),y=this.stack[this.stack.length-1];y.value=g}function v(){let g=this.resume(),y=this.stack[this.stack.length-1];y.value=g}function A(){let g=this.resume(),y=this.stack[this.stack.length-1];y.value=g}function H(){let g=this.stack[this.stack.length-1];if(this.data.inReference){let y=this.data.referenceType||"shortcut";g.type+="Reference",g.referenceType=y,delete g.url,delete g.title}else delete g.identifier,delete g.label;this.data.referenceType=void 0}function q(){let g=this.stack[this.stack.length-1];if(this.data.inReference){let y=this.data.referenceType||"shortcut";g.type+="Reference",g.referenceType=y,delete g.url,delete g.title}else delete g.identifier,delete g.label;this.data.referenceType=void 0}function re(g){let y=this.sliceSerialize(g),E=this.stack[this.stack.length-2];E.label=xt(y),E.identifier=fe(y).toLowerCase()}function se(){let g=this.stack[this.stack.length-1],y=this.resume(),E=this.stack[this.stack.length-1];if(this.data.inReference=!0,E.type==="link"){let M=g.children;E.children=M}else E.alt=y}function h(){let g=this.resume(),y=this.stack[this.stack.length-1];y.url=g}function ne(){let g=this.resume(),y=this.stack[this.stack.length-1];y.title=g}function ae(){this.data.inReference=void 0}function m(){this.data.referenceType="collapsed"}function Z(g){let y=this.resume(),E=this.stack[this.stack.length-1];E.label=y,E.identifier=fe(this.sliceSerialize(g)).toLowerCase(),this.data.referenceType="full"}function xe(g){this.data.characterReferenceType=g.type}function Ft(g){let y=this.sliceSerialize(g),E=this.data.characterReferenceType,M;E?(M=st(y,E==="characterReferenceMarkerNumeric"?10:16),this.data.characterReferenceType=void 0):M=ve(y);let N=this.stack[this.stack.length-1];N.value+=M}function rt(g){let y=this.stack.pop();y.position.end=ge(g.end)}function Q(g){O.call(this,g);let y=this.stack[this.stack.length-1];y.url=this.sliceSerialize(g)}function He(g){O.call(this,g);let y=this.stack[this.stack.length-1];y.url="mailto:"+this.sliceSerialize(g)}function ue(){return{type:"blockquote",children:[]}}function ye(){return{type:"code",lang:null,meta:null,value:""}}function Ee(){return{type:"inlineCode",value:""}}function Nt(){return{type:"definition",identifier:"",label:null,title:null,url:""}}function Ai(){return{type:"emphasis",children:[]}}function Ln(){return{type:"heading",depth:0,children:[]}}function vn(){return{type:"break"}}function Mn(){return{type:"html",value:""}}function Li(){return{type:"image",title:null,url:"",alt:null}}function zn(){return{type:"link",title:null,url:"",children:[]}}function Fn(g){return{type:"list",ordered:g.type==="listOrdered",start:null,spread:g._spread,children:[]}}function vi(g){return{type:"listItem",spread:g._spread,checked:null,children:[]}}function Mi(){return{type:"paragraph",children:[]}}function zi(){return{type:"strong",children:[]}}function Fi(){return{type:"text",value:""}}function Ni(){return{type:"thematicBreak"}}}function ge(e){return{line:e.line,column:e.column,offset:e.offset}}function fr(e,n){let t=-1;for(;++t<n.length;){let r=n[t];Array.isArray(r)?fr(e,r):gs(e,r)}}function gs(e,n){let t;for(t in n)if(cr.call(n,t))switch(t){case"canContainEols":{let r=n[t];r&&e[t].push(...r);break}case"transforms":{let r=n[t];r&&e[t].push(...r);break}case"enter":case"exit":{let r=n[t];r&&Object.assign(e[t],r);break}}}function lr(e,n){throw e?new Error("Cannot close `"+e.type+"` ("+me({start:e.start,end:e.end})+"): a different token (`"+n.type+"`, "+me({start:n.start,end:n.end})+") is open"):new Error("Cannot close document, a token (`"+n.type+"`, "+me({start:n.start,end:n.end})+") is still open")}function yt(e){let n=this;n.parser=t;function t(r){return Zt(r,{...n.data("settings"),...e,extensions:n.data("micromarkExtensions")||[],mdastExtensions:n.data("fromMarkdownExtensions")||[]})}}var pr={}.hasOwnProperty;function dr(e,n){let t=n||{};function r(i,...o){let s=r.invalid,a=r.handlers;if(i&&pr.call(i,e)){let u=String(i[e]);s=pr.call(a,u)?a[u]:r.unknown}if(s)return s.call(this,i,...o)}return r.handlers=t.handlers||{},r.invalid=t.invalid,r.unknown=t.unknown,r}var xs={}.hasOwnProperty;function Xt(e,n){let t=-1,r;if(n.extensions)for(;++t<n.extensions.length;)Xt(e,n.extensions[t]);for(r in n)if(xs.call(n,r))switch(r){case"extensions":break;case"unsafe":{hr(e[r],n[r]);break}case"join":{hr(e[r],n[r]);break}case"handlers":{ys(e[r],n[r]);break}default:e.options[r]=n[r]}return e}function hr(e,n){n&&e.push(...n)}function ys(e,n){n&&Object.assign(e,n)}function mr(e,n,t,r){let i=t.enter("blockquote"),o=t.createTracker(r);o.move("> "),o.shift(2);let s=t.indentLines(t.containerFlow(e,o.current()),ks);return i(),s}function ks(e,n,t){return">"+(t?"":" ")+e}function kt(e,n){return gr(e,n.inConstruct,!0)&&!gr(e,n.notInConstruct,!1)}function gr(e,n,t){if(typeof n=="string"&&(n=[n]),!n||n.length===0)return t;let r=-1;for(;++r<n.length;)if(e.includes(n[r]))return!0;return!1}function Jt(e,n,t,r){let i=-1;for(;++i<t.unsafe.length;)if(t.unsafe[i].character===`
+`&&kt(t.stack,t.unsafe[i]))return/[ \t]/.test(r.before)?"":" ";return`\\
+`}function xr(e,n){let t=String(e),r=t.indexOf(n),i=r,o=0,s=0;if(typeof n!="string")throw new TypeError("Expected substring");for(;r!==-1;)r===i?++o>s&&(s=o):o=1,i=r+n.length,r=t.indexOf(n,i);return s}function Ke(e,n){return!!(n.options.fences===!1&&e.value&&!e.lang&&/[^ \r\n]/.test(e.value)&&!/^[\t ]*(?:[\r\n]|$)|(?:^|[\r\n])[\t ]*$/.test(e.value))}function yr(e){let n=e.options.fence||"`";if(n!=="`"&&n!=="~")throw new Error("Cannot serialize code with `"+n+"` for `options.fence`, expected `` ` `` or `~`");return n}function kr(e,n,t,r){let i=yr(t),o=e.value||"",s=i==="`"?"GraveAccent":"Tilde";if(Ke(e,t)){let p=t.enter("codeIndented"),d=t.indentLines(o,ws);return p(),d}let a=t.createTracker(r),u=i.repeat(Math.max(xr(o,i)+1,3)),l=t.enter("codeFenced"),c=a.move(u);if(e.lang){let p=t.enter(`codeFencedLang${s}`);c+=a.move(t.safe(e.lang,{before:c,after:" ",encode:["`"],...a.current()})),p()}if(e.lang&&e.meta){let p=t.enter(`codeFencedMeta${s}`);c+=a.move(" "),c+=a.move(t.safe(e.meta,{before:c,after:`
+`,encode:["`"],...a.current()})),p()}return c+=a.move(`
+`),o&&(c+=a.move(o+`
+`)),c+=a.move(u),l(),c}function ws(e,n,t){return(t?"":"    ")+e}function Fe(e){let n=e.options.quote||'"';if(n!=='"'&&n!=="'")throw new Error("Cannot serialize title with `"+n+"` for `options.quote`, expected `\"`, or `'`");return n}function wr(e,n,t,r){let i=Fe(t),o=i==='"'?"Quote":"Apostrophe",s=t.enter("definition"),a=t.enter("label"),u=t.createTracker(r),l=u.move("[");return l+=u.move(t.safe(t.associationId(e),{before:l,after:"]",...u.current()})),l+=u.move("]: "),a(),!e.url||/[\0- \u007F]/.test(e.url)?(a=t.enter("destinationLiteral"),l+=u.move("<"),l+=u.move(t.safe(e.url,{before:l,after:">",...u.current()})),l+=u.move(">")):(a=t.enter("destinationRaw"),l+=u.move(t.safe(e.url,{before:l,after:e.title?" ":`
+`,...u.current()}))),a(),e.title&&(a=t.enter(`title${o}`),l+=u.move(" "+i),l+=u.move(t.safe(e.title,{before:l,after:i,...u.current()})),l+=u.move(i),a()),s(),l}function br(e){let n=e.options.emphasis||"*";if(n!=="*"&&n!=="_")throw new Error("Cannot serialize emphasis with `"+n+"` for `options.emphasis`, expected `*`, or `_`");return n}function ee(e){return"&#x"+e.toString(16).toUpperCase()+";"}function Ne(e,n,t){let r=Me(e),i=Me(n);return r===void 0?i===void 0?t==="_"?{inside:!0,outside:!0}:{inside:!1,outside:!1}:i===1?{inside:!0,outside:!0}:{inside:!1,outside:!0}:r===1?i===void 0?{inside:!1,outside:!1}:i===1?{inside:!0,outside:!0}:{inside:!1,outside:!1}:i===void 0?{inside:!1,outside:!1}:i===1?{inside:!0,outside:!1}:{inside:!1,outside:!1}}en.peek=bs;function en(e,n,t,r){let i=br(t),o=t.enter("emphasis"),s=t.createTracker(r),a=s.move(i),u=s.move(t.containerPhrasing(e,{after:i,before:a,...s.current()})),l=u.charCodeAt(0),c=Ne(r.before.charCodeAt(r.before.length-1),l,i);c.inside&&(u=ee(l)+u.slice(1));let p=u.charCodeAt(u.length-1),d=Ne(r.after.charCodeAt(0),p,i);d.inside&&(u=u.slice(0,-1)+ee(p));let f=s.move(i);return o(),t.attentionEncodeSurroundingInfo={after:d.outside,before:c.outside},a+u+f}function bs(e,n,t){return t.options.emphasis||"*"}var Be=(function(e){if(e==null)return Is;if(typeof e=="function")return wt(e);if(typeof e=="object")return Array.isArray(e)?Ss(e):Cs(e);if(typeof e=="string")return Ts(e);throw new Error("Expected function, string, or object as test")});function Ss(e){let n=[],t=-1;for(;++t<e.length;)n[t]=Be(e[t]);return wt(r);function r(...i){let o=-1;for(;++o<n.length;)if(n[o].apply(this,i))return!0;return!1}}function Cs(e){let n=e;return wt(t);function t(r){let i=r,o;for(o in e)if(i[o]!==n[o])return!1;return!0}}function Ts(e){return wt(n);function n(t){return t&&t.type===e}}function wt(e){return n;function n(t,r,i){return!!(Es(t)&&e.call(this,t,typeof r=="number"?r:void 0,i||void 0))}}function Is(){return!0}function Es(e){return e!==null&&typeof e=="object"&&"type"in e}var Sr=[],bt=!0,Te=!1,St="skip";function tn(e,n,t,r){let i;typeof n=="function"&&typeof t!="function"?(r=t,t=n):i=n;let o=Be(i),s=r?-1:1;a(e,void 0,[])();function a(u,l,c){let p=u&&typeof u=="object"?u:{};if(typeof p.type=="string"){let f=typeof p.tagName=="string"?p.tagName:typeof p.name=="string"?p.name:void 0;Object.defineProperty(d,"name",{value:"node ("+(u.type+(f?"<"+f+">":""))+")"})}return d;function d(){let f=Sr,b,S,L;if((!n||o(u,l,c[c.length-1]||void 0))&&(f=Ps(t(u,c)),f[0]===Te))return f;if("children"in u&&u.children){let k=u;if(k.children&&f[0]!==St)for(S=(r?k.children.length:-1)+s,L=c.concat(k);S>-1&&S<k.children.length;){let R=k.children[S];if(b=a(R,S,L)(),b[0]===Te)return b;S=typeof b[1]=="number"?b[1]:S+s}}return f}}}function Ps(e){return Array.isArray(e)?e:typeof e=="number"?[bt,e]:e==null?Sr:[e]}function nn(e,n,t,r){let i,o,s;typeof n=="function"&&typeof t!="function"?(o=void 0,s=n,i=t):(o=n,s=t,i=r),tn(e,o,a,i);function a(u,l){let c=l[l.length-1],p=c?c.children.indexOf(u):void 0;return s(u,p,c)}}function Ct(e,n){let t=!1;return nn(e,function(r){if("value"in r&&/\r?\n|\r/.test(r.value)||r.type==="break")return t=!0,Te}),!!((!e.depth||e.depth<3)&&we(e)&&(n.options.setext||t))}function Cr(e,n,t,r){let i=Math.max(Math.min(6,e.depth||1),1),o=t.createTracker(r);if(Ct(e,t)){let c=t.enter("headingSetext"),p=t.enter("phrasing"),d=t.containerPhrasing(e,{...o.current(),before:`
+`,after:`
+`});return p(),c(),d+`
+`+(i===1?"=":"-").repeat(d.length-(Math.max(d.lastIndexOf("\r"),d.lastIndexOf(`
+`))+1))}let s="#".repeat(i),a=t.enter("headingAtx"),u=t.enter("phrasing");o.move(s+" ");let l=t.containerPhrasing(e,{before:"# ",after:`
+`,...o.current()});return/^[\t ]/.test(l)&&(l=ee(l.charCodeAt(0))+l.slice(1)),l=l?s+" "+l:s,t.options.closeAtx&&(l+=" "+s),u(),a(),l}rn.peek=As;function rn(e){return e.value||""}function As(){return"<"}on.peek=Ls;function on(e,n,t,r){let i=Fe(t),o=i==='"'?"Quote":"Apostrophe",s=t.enter("image"),a=t.enter("label"),u=t.createTracker(r),l=u.move("![");return l+=u.move(t.safe(e.alt,{before:l,after:"]",...u.current()})),l+=u.move("]("),a(),!e.url&&e.title||/[\0- \u007F]/.test(e.url)?(a=t.enter("destinationLiteral"),l+=u.move("<"),l+=u.move(t.safe(e.url,{before:l,after:">",...u.current()})),l+=u.move(">")):(a=t.enter("destinationRaw"),l+=u.move(t.safe(e.url,{before:l,after:e.title?" ":")",...u.current()}))),a(),e.title&&(a=t.enter(`title${o}`),l+=u.move(" "+i),l+=u.move(t.safe(e.title,{before:l,after:i,...u.current()})),l+=u.move(i),a()),l+=u.move(")"),s(),l}function Ls(){return"!"}sn.peek=vs;function sn(e,n,t,r){let i=e.referenceType,o=t.enter("imageReference"),s=t.enter("label"),a=t.createTracker(r),u=a.move("!["),l=t.safe(e.alt,{before:u,after:"]",...a.current()});u+=a.move(l+"]["),s();let c=t.stack;t.stack=[],s=t.enter("reference");let p=t.safe(t.associationId(e),{before:u,after:"]",...a.current()});return s(),t.stack=c,o(),i==="full"||!l||l!==p?u+=a.move(p+"]"):i==="shortcut"?u=u.slice(0,-1):u+=a.move("]"),u}function vs(){return"!"}an.peek=Ms;function an(e,n,t){let r=e.value||"",i="`",o=-1;for(;new RegExp("(^|[^`])"+i+"([^`]|$)").test(r);)i+="`";for(/[^ \r\n]/.test(r)&&(/^[ \r\n]/.test(r)&&/[ \r\n]$/.test(r)||/^`|`$/.test(r))&&(r=" "+r+" ");++o<t.unsafe.length;){let s=t.unsafe[o],a=t.compilePattern(s),u;if(s.atBreak)for(;u=a.exec(r);){let l=u.index;r.charCodeAt(l)===10&&r.charCodeAt(l-1)===13&&l--,r=r.slice(0,l)+" "+r.slice(u.index+1)}}return i+r+i}function Ms(){return"`"}function un(e,n){let t=we(e);return!!(!n.options.resourceLink&&e.url&&!e.title&&e.children&&e.children.length===1&&e.children[0].type==="text"&&(t===e.url||"mailto:"+t===e.url)&&/^[a-z][a-z+.-]+:/i.test(e.url)&&!/[\0- <>\u007F]/.test(e.url))}ln.peek=zs;function ln(e,n,t,r){let i=Fe(t),o=i==='"'?"Quote":"Apostrophe",s=t.createTracker(r),a,u;if(un(e,t)){let c=t.stack;t.stack=[],a=t.enter("autolink");let p=s.move("<");return p+=s.move(t.containerPhrasing(e,{before:p,after:">",...s.current()})),p+=s.move(">"),a(),t.stack=c,p}a=t.enter("link"),u=t.enter("label");let l=s.move("[");return l+=s.move(t.containerPhrasing(e,{before:l,after:"](",...s.current()})),l+=s.move("]("),u(),!e.url&&e.title||/[\0- \u007F]/.test(e.url)?(u=t.enter("destinationLiteral"),l+=s.move("<"),l+=s.move(t.safe(e.url,{before:l,after:">",...s.current()})),l+=s.move(">")):(u=t.enter("destinationRaw"),l+=s.move(t.safe(e.url,{before:l,after:e.title?" ":")",...s.current()}))),u(),e.title&&(u=t.enter(`title${o}`),l+=s.move(" "+i),l+=s.move(t.safe(e.title,{before:l,after:i,...s.current()})),l+=s.move(i),u()),l+=s.move(")"),a(),l}function zs(e,n,t){return un(e,t)?"<":"["}cn.peek=Fs;function cn(e,n,t,r){let i=e.referenceType,o=t.enter("linkReference"),s=t.enter("label"),a=t.createTracker(r),u=a.move("["),l=t.containerPhrasing(e,{before:u,after:"]",...a.current()});u+=a.move(l+"]["),s();let c=t.stack;t.stack=[],s=t.enter("reference");let p=t.safe(t.associationId(e),{before:u,after:"]",...a.current()});return s(),t.stack=c,o(),i==="full"||!l||l!==p?u+=a.move(p+"]"):i==="shortcut"?u=u.slice(0,-1):u+=a.move("]"),u}function Fs(){return"["}function Re(e){let n=e.options.bullet||"*";if(n!=="*"&&n!=="+"&&n!=="-")throw new Error("Cannot serialize items with `"+n+"` for `options.bullet`, expected `*`, `+`, or `-`");return n}function Tr(e){let n=Re(e),t=e.options.bulletOther;if(!t)return n==="*"?"-":"*";if(t!=="*"&&t!=="+"&&t!=="-")throw new Error("Cannot serialize items with `"+t+"` for `options.bulletOther`, expected `*`, `+`, or `-`");if(t===n)throw new Error("Expected `bullet` (`"+n+"`) and `bulletOther` (`"+t+"`) to be different");return t}function Ir(e){let n=e.options.bulletOrdered||".";if(n!=="."&&n!==")")throw new Error("Cannot serialize items with `"+n+"` for `options.bulletOrdered`, expected `.` or `)`");return n}function Tt(e){let n=e.options.rule||"*";if(n!=="*"&&n!=="-"&&n!=="_")throw new Error("Cannot serialize rules with `"+n+"` for `options.rule`, expected `*`, `-`, or `_`");return n}function Er(e,n,t,r){let i=t.enter("list"),o=t.bulletCurrent,s=e.ordered?Ir(t):Re(t),a=e.ordered?s==="."?")":".":Tr(t),u=n&&t.bulletLastUsed?s===t.bulletLastUsed:!1;if(!e.ordered){let c=e.children?e.children[0]:void 0;if((s==="*"||s==="-")&&c&&(!c.children||!c.children[0])&&t.stack[t.stack.length-1]==="list"&&t.stack[t.stack.length-2]==="listItem"&&t.stack[t.stack.length-3]==="list"&&t.stack[t.stack.length-4]==="listItem"&&t.indexStack[t.indexStack.length-1]===0&&t.indexStack[t.indexStack.length-2]===0&&t.indexStack[t.indexStack.length-3]===0&&(u=!0),Tt(t)===s&&c){let p=-1;for(;++p<e.children.length;){let d=e.children[p];if(d&&d.type==="listItem"&&d.children&&d.children[0]&&d.children[0].type==="thematicBreak"){u=!0;break}}}}u&&(s=a),t.bulletCurrent=s;let l=t.containerFlow(e,r);return t.bulletLastUsed=s,t.bulletCurrent=o,i(),l}function Pr(e){let n=e.options.listItemIndent||"one";if(n!=="tab"&&n!=="one"&&n!=="mixed")throw new Error("Cannot serialize items with `"+n+"` for `options.listItemIndent`, expected `tab`, `one`, or `mixed`");return n}function Ar(e,n,t,r){let i=Pr(t),o=t.bulletCurrent||Re(t);n&&n.type==="list"&&n.ordered&&(o=(typeof n.start=="number"&&n.start>-1?n.start:1)+(t.options.incrementListMarker===!1?0:n.children.indexOf(e))+o);let s=o.length+1;(i==="tab"||i==="mixed"&&(n&&n.type==="list"&&n.spread||e.spread))&&(s=Math.ceil(s/4)*4);let a=t.createTracker(r);a.move(o+" ".repeat(s-o.length)),a.shift(s);let u=t.enter("listItem"),l=t.indentLines(t.containerFlow(e,a.current()),c);return u(),l;function c(p,d,f){return d?(f?"":" ".repeat(s))+p:(f?o:o+" ".repeat(s-o.length))+p}}function Lr(e,n,t,r){let i=t.enter("paragraph"),o=t.enter("phrasing"),s=t.containerPhrasing(e,r);return o(),i(),s}var fn=Be(["break","delete","emphasis","footnote","footnoteReference","image","imageReference","inlineCode","inlineMath","link","linkReference","mdxJsxTextElement","mdxTextExpression","strong","text","textDirective"]);function vr(e,n,t,r){return(e.children.some(function(s){return fn(s)})?t.containerPhrasing:t.containerFlow).call(t,e,r)}function Mr(e){let n=e.options.strong||"*";if(n!=="*"&&n!=="_")throw new Error("Cannot serialize strong with `"+n+"` for `options.strong`, expected `*`, or `_`");return n}pn.peek=Ns;function pn(e,n,t,r){let i=Mr(t),o=t.enter("strong"),s=t.createTracker(r),a=s.move(i+i),u=s.move(t.containerPhrasing(e,{after:i,before:a,...s.current()})),l=u.charCodeAt(0),c=Ne(r.before.charCodeAt(r.before.length-1),l,i);c.inside&&(u=ee(l)+u.slice(1));let p=u.charCodeAt(u.length-1),d=Ne(r.after.charCodeAt(0),p,i);d.inside&&(u=u.slice(0,-1)+ee(p));let f=s.move(i+i);return o(),t.attentionEncodeSurroundingInfo={after:d.outside,before:c.outside},a+u+f}function Ns(e,n,t){return t.options.strong||"*"}function zr(e,n,t,r){return t.safe(e.value,r)}function Fr(e){let n=e.options.ruleRepetition||3;if(n<3)throw new Error("Cannot serialize rules with repetition `"+n+"` for `options.ruleRepetition`, expected `3` or more");return n}function Nr(e,n,t){let r=(Tt(t)+(t.options.ruleSpaces?" ":"")).repeat(Fr(t));return t.options.ruleSpaces?r.slice(0,-1):r}var Br={blockquote:mr,break:Jt,code:kr,definition:wr,emphasis:en,hardBreak:Jt,heading:Cr,html:rn,image:on,imageReference:sn,inlineCode:an,link:ln,linkReference:cn,list:Er,listItem:Ar,paragraph:Lr,root:vr,strong:pn,text:zr,thematicBreak:Nr};var Rr=[Bs];function Bs(e,n,t,r){if(n.type==="code"&&Ke(n,r)&&(e.type==="list"||e.type===n.type&&Ke(e,r)))return!1;if("spread"in t&&typeof t.spread=="boolean")return e.type==="paragraph"&&(e.type===n.type||n.type==="definition"||n.type==="heading"&&Ct(n,r))?void 0:t.spread?1:0}var Ie=["autolink","destinationLiteral","destinationRaw","reference","titleQuote","titleApostrophe"],_r=[{character:"	",after:"[\\r\\n]",inConstruct:"phrasing"},{character:"	",before:"[\\r\\n]",inConstruct:"phrasing"},{character:"	",inConstruct:["codeFencedLangGraveAccent","codeFencedLangTilde"]},{character:"\r",inConstruct:["codeFencedLangGraveAccent","codeFencedLangTilde","codeFencedMetaGraveAccent","codeFencedMetaTilde","destinationLiteral","headingAtx"]},{character:`
+`,inConstruct:["codeFencedLangGraveAccent","codeFencedLangTilde","codeFencedMetaGraveAccent","codeFencedMetaTilde","destinationLiteral","headingAtx"]},{character:" ",after:"[\\r\\n]",inConstruct:"phrasing"},{character:" ",before:"[\\r\\n]",inConstruct:"phrasing"},{character:" ",inConstruct:["codeFencedLangGraveAccent","codeFencedLangTilde"]},{character:"!",after:"\\[",inConstruct:"phrasing",notInConstruct:Ie},{character:'"',inConstruct:"titleQuote"},{atBreak:!0,character:"#"},{character:"#",inConstruct:"headingAtx",after:`(?:[\r
+]|$)`},{character:"&",after:"[#A-Za-z]",inConstruct:"phrasing"},{character:"'",inConstruct:"titleApostrophe"},{character:"(",inConstruct:"destinationRaw"},{before:"\\]",character:"(",inConstruct:"phrasing",notInConstruct:Ie},{atBreak:!0,before:"\\d+",character:")"},{character:")",inConstruct:"destinationRaw"},{atBreak:!0,character:"*",after:`(?:[ 	\r
+*])`},{character:"*",inConstruct:"phrasing",notInConstruct:Ie},{atBreak:!0,character:"+",after:`(?:[ 	\r
+])`},{atBreak:!0,character:"-",after:`(?:[ 	\r
+-])`},{atBreak:!0,before:"\\d+",character:".",after:`(?:[ 	\r
+]|$)`},{atBreak:!0,character:"<",after:"[!/?A-Za-z]"},{character:"<",after:"[!/?A-Za-z]",inConstruct:"phrasing",notInConstruct:Ie},{character:"<",inConstruct:"destinationLiteral"},{atBreak:!0,character:"="},{atBreak:!0,character:">"},{character:">",inConstruct:"destinationLiteral"},{atBreak:!0,character:"["},{character:"[",inConstruct:"phrasing",notInConstruct:Ie},{character:"[",inConstruct:["label","reference"]},{character:"\\",after:"[\\r\\n]",inConstruct:"phrasing"},{character:"]",inConstruct:["label","reference"]},{atBreak:!0,character:"_"},{character:"_",inConstruct:"phrasing",notInConstruct:Ie},{atBreak:!0,character:"`"},{character:"`",inConstruct:["codeFencedLangGraveAccent","codeFencedMetaGraveAccent"]},{character:"`",inConstruct:"phrasing",notInConstruct:Ie},{atBreak:!0,character:"~"}];function Or(e){return e.label||!e.identifier?e.label||"":xt(e.identifier)}function Dr(e){if(!e._compiled){let n=(e.atBreak?"[\\r\\n][\\t ]*":"")+(e.before?"(?:"+e.before+")":"");e._compiled=new RegExp((n?"("+n+")":"")+(/[|\\{}()[\]^$+*?.-]/.test(e.character)?"\\":"")+e.character+(e.after?"(?:"+e.after+")":""),"g")}return e._compiled}function Hr(e,n,t){let r=n.indexStack,i=e.children||[],o=[],s=-1,a=t.before,u;r.push(-1);let l=n.createTracker(t);for(;++s<i.length;){let c=i[s],p;if(r[r.length-1]=s,s+1<i.length){let b=n.handle.handlers[i[s+1].type];b&&b.peek&&(b=b.peek),p=b?b(i[s+1],e,n,{before:"",after:"",...l.current()}).charAt(0):""}else p=t.after;o.length>0&&(a==="\r"||a===`
+`)&&c.type==="html"&&(o[o.length-1]=o[o.length-1].replace(/(\r?\n|\r)$/," "),a=" ",l=n.createTracker(t),l.move(o.join("")));let d=n.handle(c,e,n,{...l.current(),after:p,before:a});u&&u===d.slice(0,1)&&(d=ee(u.charCodeAt(0))+d.slice(1));let f=n.attentionEncodeSurroundingInfo;n.attentionEncodeSurroundingInfo=void 0,u=void 0,f&&(o.length>0&&f.before&&a===o[o.length-1].slice(-1)&&(o[o.length-1]=o[o.length-1].slice(0,-1)+ee(a.charCodeAt(0))),f.after&&(u=p)),l.move(d),o.push(d),a=d.slice(-1)}return r.pop(),o.join("")}function Vr(e,n,t){let r=n.indexStack,i=e.children||[],o=n.createTracker(t),s=[],a=-1;for(r.push(-1);++a<i.length;){let u=i[a];r[r.length-1]=a,s.push(o.move(n.handle(u,e,n,{before:`
+`,after:`
+`,...o.current()}))),u.type!=="list"&&(n.bulletLastUsed=void 0),a<i.length-1&&s.push(o.move(Rs(u,i[a+1],e,n)))}return r.pop(),s.join("")}function Rs(e,n,t,r){let i=r.join.length;for(;i--;){let o=r.join[i](e,n,t,r);if(o===!0||o===1)break;if(typeof o=="number")return`
+`.repeat(1+o);if(o===!1)return`
+
+<!---->
+
+`}return`
+
+`}var _s=/\r?\n|\r/g;function jr(e,n){let t=[],r=0,i=0,o;for(;o=_s.exec(e);)s(e.slice(r,o.index)),t.push(o[0]),r=o.index+o[0].length,i++;return s(e.slice(r)),t.join("");function s(a){t.push(n(a,i,!a))}}function Ur(e,n,t){let r=(t.before||"")+(n||"")+(t.after||""),i=[],o=[],s={},a=-1;for(;++a<e.unsafe.length;){let c=e.unsafe[a];if(!kt(e.stack,c))continue;let p=e.compilePattern(c),d;for(;d=p.exec(r);){let f="before"in c||!!c.atBreak,b="after"in c,S=d.index+(f?d[1].length:0);i.includes(S)?(s[S].before&&!f&&(s[S].before=!1),s[S].after&&!b&&(s[S].after=!1)):(i.push(S),s[S]={before:f,after:b})}}i.sort(Os);let u=t.before?t.before.length:0,l=r.length-(t.after?t.after.length:0);for(a=-1;++a<i.length;){let c=i[a];c<u||c>=l||c+1<l&&i[a+1]===c+1&&s[c].after&&!s[c+1].before&&!s[c+1].after||i[a-1]===c-1&&s[c].before&&!s[c-1].before&&!s[c-1].after||(u!==c&&o.push(qr(r.slice(u,c),"\\")),u=c,/[!-/:-@[-`{-~]/.test(r.charAt(c))&&(!t.encode||!t.encode.includes(r.charAt(c)))?o.push("\\"):(o.push(ee(r.charCodeAt(c))),u++))}return o.push(qr(r.slice(u,l),t.after)),o.join("")}function Os(e,n){return e-n}function qr(e,n){let t=/\\(?=[!-/:-@[-`{-~])/g,r=[],i=[],o=e+n,s=-1,a=0,u;for(;u=t.exec(o);)r.push(u.index);for(;++s<r.length;)a!==r[s]&&i.push(e.slice(a,r[s])),i.push("\\"),a=r[s];return i.push(e.slice(a)),i.join("")}function Qr(e){let n=e||{},t=n.now||{},r=n.lineShift||0,i=t.line||1,o=t.column||1;return{move:u,current:s,shift:a};function s(){return{now:{line:i,column:o},lineShift:r}}function a(l){r+=l}function u(l){let c=l||"",p=c.split(/\r?\n|\r/g),d=p[p.length-1];return i+=p.length-1,o=p.length===1?o+d.length:1+d.length+r,c}}function dn(e,n){let t=n||{},r={associationId:Or,containerPhrasing:js,containerFlow:qs,createTracker:Qr,compilePattern:Dr,enter:o,handlers:{...Br},handle:void 0,indentLines:jr,indexStack:[],join:[...Rr],options:{},safe:Us,stack:[],unsafe:[..._r]};Xt(r,t),r.options.tightDefinitions&&r.join.push(Vs),r.handle=dr("type",{invalid:Ds,unknown:Hs,handlers:r.handlers});let i=r.handle(e,void 0,r,{before:`
+`,after:`
+`,now:{line:1,column:1},lineShift:0});return i&&i.charCodeAt(i.length-1)!==10&&i.charCodeAt(i.length-1)!==13&&(i+=`
+`),i;function o(s){return r.stack.push(s),a;function a(){r.stack.pop()}}}function Ds(e){throw new Error("Cannot handle value `"+e+"`, expected node")}function Hs(e){let n=e;throw new Error("Cannot handle unknown node `"+n.type+"`")}function Vs(e,n){if(e.type==="definition"&&e.type===n.type)return 0}function js(e,n){return Hr(e,this,n)}function qs(e,n){return Vr(e,this,n)}function Us(e,n){return Ur(this,e,n)}function It(e){let n=this;n.compiler=t;function t(r){return dn(r,{...n.data("settings"),...e,extensions:n.data("toMarkdownExtensions")||[]})}}function hn(e){if(e)throw e}var At=Vi(ei(),1);function Ze(e){if(typeof e!="object"||e===null)return!1;let n=Object.getPrototypeOf(e);return(n===null||n===Object.prototype||Object.getPrototypeOf(n)===null)&&!(Symbol.toStringTag in e)&&!(Symbol.iterator in e)}function mn(){let e=[],n={run:t,use:r};return n;function t(...i){let o=-1,s=i.pop();if(typeof s!="function")throw new TypeError("Expected function as last argument, not "+s);a(null,...i);function a(u,...l){let c=e[++o],p=-1;if(u){s(u);return}for(;++p<i.length;)(l[p]===null||l[p]===void 0)&&(l[p]=i[p]);i=l,c?ti(c,a)(...l):s(null,...l)}}function r(i){if(typeof i!="function")throw new TypeError("Expected `middelware` to be a function, not "+i);return e.push(i),n}}function ti(e,n){let t;return r;function r(...s){let a=e.length>s.length,u;a&&s.push(i);try{u=e.apply(this,s)}catch(l){let c=l;if(a&&t)throw c;return i(c)}a||(u&&u.then&&typeof u.then=="function"?u.then(o,i):u instanceof Error?i(u):o(u))}function i(s,...a){t||(t=!0,n(s,...a))}function o(s){i(null,s)}}var U=class extends Error{constructor(n,t,r){super(),typeof t=="string"&&(r=t,t=void 0);let i="",o={},s=!1;if(t&&("line"in t&&"column"in t?o={place:t}:"start"in t&&"end"in t?o={place:t}:"type"in t?o={ancestors:[t],place:t.position}:o={...t}),typeof n=="string"?i=n:!o.cause&&n&&(s=!0,i=n.message,o.cause=n),!o.ruleId&&!o.source&&typeof r=="string"){let u=r.indexOf(":");u===-1?o.ruleId=r:(o.source=r.slice(0,u),o.ruleId=r.slice(u+1))}if(!o.place&&o.ancestors&&o.ancestors){let u=o.ancestors[o.ancestors.length-1];u&&(o.place=u.position)}let a=o.place&&"start"in o.place?o.place.start:o.place;this.ancestors=o.ancestors||void 0,this.cause=o.cause||void 0,this.column=a?a.column:void 0,this.fatal=void 0,this.file="",this.message=i,this.line=a?a.line:void 0,this.name=me(o.place)||"1:1",this.place=o.place||void 0,this.reason=this.message,this.ruleId=o.ruleId||void 0,this.source=o.source||void 0,this.stack=s&&o.cause&&typeof o.cause.stack=="string"?o.cause.stack:"",this.actual=void 0,this.expected=void 0,this.note=void 0,this.url=void 0}};U.prototype.file="";U.prototype.name="";U.prototype.reason="";U.prototype.message="";U.prototype.stack="";U.prototype.column=void 0;U.prototype.line=void 0;U.prototype.ancestors=void 0;U.prototype.cause=void 0;U.prototype.fatal=void 0;U.prototype.place=void 0;U.prototype.ruleId=void 0;U.prototype.source=void 0;var oe={basename:Qs,dirname:Ws,extname:Gs,join:$s,sep:"/"};function Qs(e,n){if(n!==void 0&&typeof n!="string")throw new TypeError('"ext" argument must be a string');Xe(e);let t=0,r=-1,i=e.length,o;if(n===void 0||n.length===0||n.length>e.length){for(;i--;)if(e.codePointAt(i)===47){if(o){t=i+1;break}}else r<0&&(o=!0,r=i+1);return r<0?"":e.slice(t,r)}if(n===e)return"";let s=-1,a=n.length-1;for(;i--;)if(e.codePointAt(i)===47){if(o){t=i+1;break}}else s<0&&(o=!0,s=i+1),a>-1&&(e.codePointAt(i)===n.codePointAt(a--)?a<0&&(r=i):(a=-1,r=s));return t===r?r=s:r<0&&(r=e.length),e.slice(t,r)}function Ws(e){if(Xe(e),e.length===0)return".";let n=-1,t=e.length,r;for(;--t;)if(e.codePointAt(t)===47){if(r){n=t;break}}else r||(r=!0);return n<0?e.codePointAt(0)===47?"/":".":n===1&&e.codePointAt(0)===47?"//":e.slice(0,n)}function Gs(e){Xe(e);let n=e.length,t=-1,r=0,i=-1,o=0,s;for(;n--;){let a=e.codePointAt(n);if(a===47){if(s){r=n+1;break}continue}t<0&&(s=!0,t=n+1),a===46?i<0?i=n:o!==1&&(o=1):i>-1&&(o=-1)}return i<0||t<0||o===0||o===1&&i===t-1&&i===r+1?"":e.slice(i,t)}function $s(...e){let n=-1,t;for(;++n<e.length;)Xe(e[n]),e[n]&&(t=t===void 0?e[n]:t+"/"+e[n]);return t===void 0?".":Ys(t)}function Ys(e){Xe(e);let n=e.codePointAt(0)===47,t=Ks(e,!n);return t.length===0&&!n&&(t="."),t.length>0&&e.codePointAt(e.length-1)===47&&(t+="/"),n?"/"+t:t}function Ks(e,n){let t="",r=0,i=-1,o=0,s=-1,a,u;for(;++s<=e.length;){if(s<e.length)a=e.codePointAt(s);else{if(a===47)break;a=47}if(a===47){if(!(i===s-1||o===1))if(i!==s-1&&o===2){if(t.length<2||r!==2||t.codePointAt(t.length-1)!==46||t.codePointAt(t.length-2)!==46){if(t.length>2){if(u=t.lastIndexOf("/"),u!==t.length-1){u<0?(t="",r=0):(t=t.slice(0,u),r=t.length-1-t.lastIndexOf("/")),i=s,o=0;continue}}else if(t.length>0){t="",r=0,i=s,o=0;continue}}n&&(t=t.length>0?t+"/..":"..",r=2)}else t.length>0?t+="/"+e.slice(i+1,s):t=e.slice(i+1,s),r=s-i-1;i=s,o=0}else a===46&&o>-1?o++:o=-1}return t}function Xe(e){if(typeof e!="string")throw new TypeError("Path must be a string. Received "+JSON.stringify(e))}var ni={cwd:Zs};function Zs(){return"/"}function _e(e){return!!(e!==null&&typeof e=="object"&&"href"in e&&e.href&&"protocol"in e&&e.protocol&&e.auth===void 0)}function ri(e){if(typeof e=="string")e=new URL(e);else if(!_e(e)){let n=new TypeError('The "path" argument must be of type string or an instance of URL. Received `'+e+"`");throw n.code="ERR_INVALID_ARG_TYPE",n}if(e.protocol!=="file:"){let n=new TypeError("The URL must be of scheme file");throw n.code="ERR_INVALID_URL_SCHEME",n}return Xs(e)}function Xs(e){if(e.hostname!==""){let r=new TypeError('File URL host must be "localhost" or empty on darwin');throw r.code="ERR_INVALID_FILE_URL_HOST",r}let n=e.pathname,t=-1;for(;++t<n.length;)if(n.codePointAt(t)===37&&n.codePointAt(t+1)===50){let r=n.codePointAt(t+2);if(r===70||r===102){let i=new TypeError("File URL path must not include encoded / characters");throw i.code="ERR_INVALID_FILE_URL_PATH",i}}return decodeURIComponent(n)}var gn=["history","path","basename","stem","extname","dirname"],Je=class{constructor(n){let t;n?_e(n)?t={path:n}:typeof n=="string"||Js(n)?t={value:n}:t=n:t={},this.cwd="cwd"in t?"":ni.cwd(),this.data={},this.history=[],this.messages=[],this.value,this.map,this.result,this.stored;let r=-1;for(;++r<gn.length;){let o=gn[r];o in t&&t[o]!==void 0&&t[o]!==null&&(this[o]=o==="history"?[...t[o]]:t[o])}let i;for(i in t)gn.includes(i)||(this[i]=t[i])}get basename(){return typeof this.path=="string"?oe.basename(this.path):void 0}set basename(n){yn(n,"basename"),xn(n,"basename"),this.path=oe.join(this.dirname||"",n)}get dirname(){return typeof this.path=="string"?oe.dirname(this.path):void 0}set dirname(n){ii(this.basename,"dirname"),this.path=oe.join(n||"",this.basename)}get extname(){return typeof this.path=="string"?oe.extname(this.path):void 0}set extname(n){if(xn(n,"extname"),ii(this.dirname,"extname"),n){if(n.codePointAt(0)!==46)throw new Error("`extname` must start with `.`");if(n.includes(".",1))throw new Error("`extname` cannot contain multiple dots")}this.path=oe.join(this.dirname,this.stem+(n||""))}get path(){return this.history[this.history.length-1]}set path(n){_e(n)&&(n=ri(n)),yn(n,"path"),this.path!==n&&this.history.push(n)}get stem(){return typeof this.path=="string"?oe.basename(this.path,this.extname):void 0}set stem(n){yn(n,"stem"),xn(n,"stem"),this.path=oe.join(this.dirname||"",n+(this.extname||""))}fail(n,t,r){let i=this.message(n,t,r);throw i.fatal=!0,i}info(n,t,r){let i=this.message(n,t,r);return i.fatal=void 0,i}message(n,t,r){let i=new U(n,t,r);return this.path&&(i.name=this.path+":"+i.name,i.file=this.path),i.fatal=!1,this.messages.push(i),i}toString(n){return this.value===void 0?"":typeof this.value=="string"?this.value:new TextDecoder(n||void 0).decode(this.value)}};function xn(e,n){if(e&&e.includes(oe.sep))throw new Error("`"+n+"` cannot be a path: did not expect `"+oe.sep+"`")}function yn(e,n){if(!e)throw new Error("`"+n+"` cannot be empty")}function ii(e,n){if(!e)throw new Error("Setting `"+n+"` requires `path` to be set too")}function Js(e){return!!(e&&typeof e=="object"&&"byteLength"in e&&"byteOffset"in e)}var oi=(function(e){let r=this.constructor.prototype,i=r[e],o=function(){return i.apply(o,arguments)};return Object.setPrototypeOf(o,r),o});var ea={}.hasOwnProperty,Sn=class e extends oi{constructor(){super("copy"),this.Compiler=void 0,this.Parser=void 0,this.attachers=[],this.compiler=void 0,this.freezeIndex=-1,this.frozen=void 0,this.namespace={},this.parser=void 0,this.transformers=mn()}copy(){let n=new e,t=-1;for(;++t<this.attachers.length;){let r=this.attachers[t];n.use(...r)}return n.data((0,At.default)(!0,{},this.namespace)),n}data(n,t){return typeof n=="string"?arguments.length===2?(bn("data",this.frozen),this.namespace[n]=t,this):ea.call(this.namespace,n)&&this.namespace[n]||void 0:n?(bn("data",this.frozen),this.namespace=n,this):this.namespace}freeze(){if(this.frozen)return this;let n=this;for(;++this.freezeIndex<this.attachers.length;){let[t,...r]=this.attachers[this.freezeIndex];if(r[0]===!1)continue;r[0]===!0&&(r[0]=void 0);let i=t.call(n,...r);typeof i=="function"&&this.transformers.use(i)}return this.frozen=!0,this.freezeIndex=Number.POSITIVE_INFINITY,this}parse(n){this.freeze();let t=Pt(n),r=this.parser||this.Parser;return kn("parse",r),r(String(t),t)}process(n,t){let r=this;return this.freeze(),kn("process",this.parser||this.Parser),wn("process",this.compiler||this.Compiler),t?i(void 0,t):new Promise(i);function i(o,s){let a=Pt(n),u=r.parse(a);r.run(u,a,function(c,p,d){if(c||!p||!d)return l(c);let f=p,b=r.stringify(f,d);na(b)?d.value=b:d.result=b,l(c,d)});function l(c,p){c||!p?s(c):o?o(p):t(void 0,p)}}}processSync(n){let t=!1,r;return this.freeze(),kn("processSync",this.parser||this.Parser),wn("processSync",this.compiler||this.Compiler),this.process(n,i),ai("processSync","process",t),r;function i(o,s){t=!0,hn(o),r=s}}run(n,t,r){si(n),this.freeze();let i=this.transformers;return!r&&typeof t=="function"&&(r=t,t=void 0),r?o(void 0,r):new Promise(o);function o(s,a){let u=Pt(t);i.run(n,u,l);function l(c,p,d){let f=p||n;c?a(c):s?s(f):r(void 0,f,d)}}}runSync(n,t){let r=!1,i;return this.run(n,t,o),ai("runSync","run",r),i;function o(s,a){hn(s),i=a,r=!0}}stringify(n,t){this.freeze();let r=Pt(t),i=this.compiler||this.Compiler;return wn("stringify",i),si(n),i(n,r)}use(n,...t){let r=this.attachers,i=this.namespace;if(bn("use",this.frozen),n!=null)if(typeof n=="function")u(n,t);else if(typeof n=="object")Array.isArray(n)?a(n):s(n);else throw new TypeError("Expected usable value, not `"+n+"`");return this;function o(l){if(typeof l=="function")u(l,[]);else if(typeof l=="object")if(Array.isArray(l)){let[c,...p]=l;u(c,p)}else s(l);else throw new TypeError("Expected usable value, not `"+l+"`")}function s(l){if(!("plugins"in l)&&!("settings"in l))throw new Error("Expected usable value but received an empty preset, which is probably a mistake: presets typically come with `plugins` and sometimes with `settings`, but this has neither");a(l.plugins),l.settings&&(i.settings=(0,At.default)(!0,i.settings,l.settings))}function a(l){let c=-1;if(l!=null)if(Array.isArray(l))for(;++c<l.length;){let p=l[c];o(p)}else throw new TypeError("Expected a list of plugins, not `"+l+"`")}function u(l,c){let p=-1,d=-1;for(;++p<r.length;)if(r[p][0]===l){d=p;break}if(d===-1)r.push([l,...c]);else if(c.length>0){let[f,...b]=c,S=r[d][1];Ze(S)&&Ze(f)&&(f=(0,At.default)(!0,S,f)),r[d]=[l,f,...b]}}}},Cn=new Sn().freeze();function kn(e,n){if(typeof n!="function")throw new TypeError("Cannot `"+e+"` without `parser`")}function wn(e,n){if(typeof n!="function")throw new TypeError("Cannot `"+e+"` without `compiler`")}function bn(e,n){if(n)throw new Error("Cannot call `"+e+"` on a frozen processor.\nCreate a new processor first, by calling it: use `processor()` instead of `processor`.")}function si(e){if(!Ze(e)||typeof e.type!="string")throw new TypeError("Expected node, got `"+e+"`")}function ai(e,n,t){if(!t)throw new Error("`"+e+"` finished async. Use `"+n+"` instead")}function Pt(e){return ta(e)?e:new Je(e)}function ta(e){return!!(e&&typeof e=="object"&&"message"in e&&"messages"in e)}function na(e){return typeof e=="string"||ra(e)}function ra(e){return!!(e&&typeof e=="object"&&"byteLength"in e&&"byteOffset"in e)}var ui=Cn().use(yt).use(It).freeze();function*ia(e){var o;let n=ui().parse(e),t=[],r,i=new Le(e,n);for(;i;){let s=i;s.firstChild||((!r&&s.position.from>0||r&&r.position.to<s.position.from)&&(yield Le.createGap(r,s)),s.position.from<s.position.to&&(yield s,r=s)),s.firstChild?(t.push(s),i=s.firstChild):s.nextSibling?i=s.nextSibling:i=((o=t.pop())==null?void 0:o.nextSibling)||void 0}r&&r.position.to<e.length&&(yield Le.createGap(r))}function*oa(e,n){let t;for(let r of e)n&&r.type in n&&(r.type=n[r.type]),t?r.type===t.type?t=t.extendTo(r.position.to):(yield t,t=r):t=r;t&&(yield t)}function li(e){return n=>oa(n,e)}var sa=[(e,n,t)=>{if(t!==0||n!==0||e.substring(0,4)!==`---
+`)return;let r=e.indexOf(`
+---
+`,3);if(r!==-1)return{type:"metadata",from:0,to:r+5}},(e,n)=>{let t=e.indexOf("\\",n);if(!(t===-1||t===e.length-1))return{type:"literal",from:t,to:t+2}},(e,n)=>{let t=e.indexOf("[[",n);if(t===-1)return;let r=e.indexOf("]]",t+2);return{type:"link",from:t,to:r===-1?t+2:r+2}},(e,n)=>{let t=e.indexOf("[",n);if(t===-1)return;let r=e.indexOf("](",t+1);if(r===-1)return;let i=e.indexOf(")",r+2);if(i!==-1)return{type:"link",from:t,to:i+1}},(e,n)=>{let t=e.indexOf("%%",n);if(t===-1)return;let r=e.indexOf("%%",t+2);return{type:"comment",from:t,to:r===-1?t+2:r+2,continue:r===-1}},(e,n)=>{let t=/#[^\u2000-\u206F\u2E00-\u2E7F'!"#$%&()*+,.:;<=>?@^`{|}~\[\]\\\s]+/gu;for(;n<e.length;){t.lastIndex=n;let r=t.exec(e);if(!r)return;let i=r.index;if(i!==0&&!/\s/.test(e[i-1])){n=i+1;continue}if(i+r[0].length<e.length&&!/\s/.test(e[i+r[0].length])){n=i+1;continue}return{type:"tag",from:i,to:i+r[0].length}}}];function*aa(e){let n="default",t,r,i;for(r of e){if(i===void 0?i=0:i++,n==="default"&&r.type!=="text"){yield r;continue}if(n==="in-comment"){if(!t)throw new Error("Logic Error: still in a comment, but no 'next' node is waiting for us");let u=r.toString().indexOf("%%");if(u===-1){t=t.extendTo(r.position.to);continue}t=t.extendTo(t.position.to+u+2),yield t,t=void 0,n="default",r=r.slice(u+2),r.type="text"}let o=r.toString(),s=0;for(;s<o.length;){let a;for(let u of sa){let l=u(o,s,i);l&&(!a||a.from>l.from)&&(a=l)}if(!a){let u=r.slice(s,o.length);u.type="text",yield u,s=o.length;break}if(a.from>s){let u=r.slice(s,a.from);u.type="text",yield u}if(t=r.slice(a.from,a.to),t.type=a.type,a.continue){a.type==="comment"&&(n="in-comment");break}yield t,s=a.to,t=void 0}}t&&r&&(t=t.extendTo(r.position.to),yield t)}function*Tn(e){for(let n of e){let t=n.toString(),r=0;for(;r<t.length;){let i=t.indexOf(`
+`,r);if(i===-1){yield n.slice(r);break}yield n.slice(r,i+1),r=i+1}}}var Lt=[li({gap:"text"}),aa,li({gap:"text",literal:"text"})];function*In(e,n){let r=ia(e);for(let i of n||Lt)r=i(r);for(let i of r)yield i.simpleSpan}function et(e,n=`
+`){return typeof n=="string"?[...Array(e.split(n).length-1)].map(()=>n).join(""):(n.flags.includes("g")||(n=new RegExp(n.source,n.flags+"g")),[...e.matchAll(n)].map(t=>t[0]).join(""))}function Oe(e,n,t){return typeof e=="object"&&"sliceString"in e?e.sliceString(n,t):e.slice(n,t)}function fi(e,n){var a;if(!n.stripComments&&!n.stripLinks&&!n.stripMetadata&&!n.stripTagLines)return e;let t="",r="",i=!1,o=!1,s=!1;for(let u of In(e,[...Lt,Tn])){let l=Oe(e,u.position.start.offset,u.position.end.offset),c=l.lastIndexOf(`
+`);if(u.type==="comment"&&(s=!0),u.type==="tag"&&(o=!0),(!n.stripComments||u.type!=="comment")&&(!n.stripTagLines||u.type!=="tag")&&!/^\s*$/.test(l)&&(i=!0),n.stripLinks&&u.type==="link"){let p=l.startsWith("[[")&&l.endsWith("]]"),d=!p&&l.startsWith("[")&&l.includes("](")&&l.endsWith(")");if(p){let[f,b,S]=(a=l.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/))!=null?a:[];r+=S||b;continue}if(d){let f=l.replace(/\[([^\]]+)\]\([^\)]+\)/g,"$1");r+=f;continue}r+=l;continue}if(n.stripComments&&u.type==="comment"){s=!0,n.stripModifiedEmpty||(t+=et(Oe(e,u.position.start.offset,u.position.end.offset),`
+`));continue}if(!(n.stripMetadata&&u.type==="metadata")&&(r+=l,c!==-1)){if(n.stripTagLines&&!i&&o||n.stripComments&&!i&&s){n.stripModifiedEmpty||(t+=et(r,`
+`)),r="",s=!1,i=!1,o=!1;continue}t+=r,r="",s=!1,i=!1,o=!1}}return r.length>0&&(n.stripTagLines&&!i&&o||n.stripComments&&!i&&s?n.stripModifiedEmpty||(t+=et(r,`
+`)):t+=r),t}function pe(e,n,t,r){var p;let i=Object.assign({},e.settings,r||{}),o=(p=e.app.workspace.activeEditor)==null?void 0:p.file;if(!o)throw new Error("Nenhuma nota ativa no editor");let s=e.app.metadataCache.getFileCache(o);if(!(s!=null&&s.sections))throw new Error("Os dados da nota ainda não estão disponíveis");let a=new ot(s,t),u=a.getHeadingRelative(0);if(!u&&!i.full)throw new Error("A seção informada não contém um título disponível nos dados da nota");let l=u&&!i.full?[...a.getHeadings()].slice(1).find(d=>i.excludeSubsections||d.level<=u.level):void 0,c=a.sliceAbsolute(!i.full&&!i.includeSectionHeading&&u?u.position.end.offset:void 0,l?l.position.start.offset:void 0);let copied=fi(Oe(n,c.from,c.to),i);return !i.full&&!i.includeSectionHeading?copied.replace(/^(?:[\t ]*(?:\r\n|\n|\r))+/g,""):copied}
+return pe;
+})();
+const { Component: ElementComponent, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip } = require('obsidian');
+const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
+const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro título nível 1', 'Posicionamento no último título nível 1'];
+function externalCopier(app) {
+  for (const id of ['copiar-secao', 'copy-section']) {
+    const plugin = app.plugins?.getPlugin?.(id);
+    if (plugin && plugin._loaded !== false) return plugin;
+  }
+  return null;
+}
+function elementCopyText(app, file, source, line, full = false) {
+  const metadata = SearchPlugin.nativeTools.copySourceMetadata(source, app.metadataCache.getFileCache(file) || {});
+  const heading = metadata.headings.find(heading => heading.position.start.line === line);
+  if (!full && !heading) throw Error('O título da seção mudou. Atualize a nota antes de copiar.');
+  const facade = { settings: ELEMENT_COPY_SETTINGS, app: { workspace: { activeEditor: { file } }, metadataCache: { getFileCache: () => metadata } } };
+  return CopySectionEngine(facade, source, full ? 0 : heading.position.start.offset, full ? { full: true, excludeSubsections: false } : {}).trimEnd();
+}
+class ElementControls extends ElementComponent {
+  constructor(plugin) {
+    super(); this.plugin = plugin; this.app = plugin.app; this.documents = new Map(); this.headings = new WeakMap(); this.positionTask = null;
+    const saved = this.app.loadLocalStorage?.('prisma:controles') || {};
+    this.copyVisible = typeof saved.copyVisible === 'boolean' ? saved.copyVisible : true;
+    this.position = Number.isInteger(saved.position) && saved.position >= 0 && saved.position < 4 ? saved.position : 0;
+    const controls = this;
+    this.copyProvider = { settings: ELEMENT_COPY_SETTINGS, get _loaded() { return controls.copyVisible && !externalCopier(controls.app); }, displayLevels: () => [1, 2, 3, 4, 5, 6], copyAt: (file, source, line) => this.copyAt(file, source, line) };
+  }
+  onload() {
+    this.running = true;
+    this.copyRibbon = this.plugin.addRibbonIcon(this.copyVisible ? 'copy' : 'hash', this.copyLabel(), () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); });
+    this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[this.position], () => { this.position = (this.position + 1) % 4; this.save(); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]); this.cancelPosition(); if (this.position) this.beginPosition(true); });
+    this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
+    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar o copiador', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
+    this.plugin.addCommand({ id: 'alternar-posicionamento', name: 'Alternar posicionamento da nota', callback: () => { this.position = (this.position + 1) % 4; this.save(); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]); this.cancelPosition(); if (this.position) this.beginPosition(true); } });
+    for (const event of ['file-open', 'active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
+    this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
+    this.plugin.registerMarkdownPostProcessor((element, context) => this.trackHeadings(element, context));
+    this.app.workspace.onLayoutReady?.(() => { if (this.running) { this.sync(); this.enter(); } });
+    this.sync();
+    const interval = setInterval(() => this.sync(), 1000); this.register(() => clearInterval(interval));
+  }
+  copyLabel() { return this.copyVisible ? 'Exibindo copiadores' : 'Ocultando copiadores'; }
+  updateRibbon(element, label) {
+    if (!element) return;
+    element.setAttribute('aria-label', label);
+    elementTooltip?.(element, label, { placement: 'right' });
+    if (element === this.copyRibbon) { element.classList.remove('is-active'); element.classList.add('prisma-copy-ribbon'); elementIcon(element, this.copyVisible ? 'copy' : 'hash'); }
+    else { element.classList.add('prisma-position-ribbon'); element.classList.toggle('is-active', this.position !== 0); }
+  }
+  save() { this.app.saveLocalStorage?.('prisma:controles', { copyVisible: this.copyVisible, position: this.position }); }
+  sync(refresh = false) {
+    if (!this.running) return;
+    const external = externalCopier(this.app), changed = this.external !== external;
+    this.external = external;
+    const docs = new Set();
+    for (const leaf of this.app.workspace.getLeavesOfType('markdown')) if (leaf.view.containerEl?.ownerDocument) docs.add(leaf.view.containerEl.ownerDocument);
+    if (this.copyRibbon?.ownerDocument) docs.add(this.copyRibbon.ownerDocument);
+    for (const doc of docs) this.watchDocument(doc);
+    for (const [doc, state] of this.documents) {
+      const active = this.copyVisible && !external;
+      doc.body.classList.toggle('prisma-copy-active', active);
+      if (!active) this.hide(state);
+    }
+    if (changed || refresh) for (const box of this.plugin.search.boxes) box.schedule(true);
+  }
+  watchDocument(doc) {
+    if (this.documents.has(doc) || !doc.body) return;
+    const button = doc.createElement('button'); button.className = 'prisma-copy-popover clickable-icon'; button.type = 'button';
+    button.setAttribute('aria-label', 'Copiar seção'); elementIcon(button, 'copy'); doc.body.appendChild(button);
+    const state = { doc, button, generation: 0 }; this.documents.set(doc, state);
+    this.registerDomEvent(doc, 'pointerover', event => this.over(state, event));
+    this.registerDomEvent(doc, 'pointerout', event => {
+      if (state.heading?.contains(event.relatedTarget) || button.contains(event.relatedTarget)) return;
+      clearTimeout(state.timer); state.timer = setTimeout(() => this.hide(state), 90);
+    });
+    this.registerDomEvent(doc, 'scroll', () => this.hide(state), true);
+    this.registerDomEvent(doc, 'keydown', () => this.hide(state), true);
+    if (doc.defaultView) this.registerDomEvent(doc.defaultView, 'resize', () => this.hide(state));
+    this.registerDomEvent(button, 'pointerdown', event => { event.preventDefault(); event.stopPropagation(); });
+    this.registerDomEvent(button, 'click', async event => {
+      event.preventDefault(); event.stopPropagation();
+      if (!state.target || !this.copyVisible || externalCopier(this.app)) return;
+      try {
+        const target = await this.target(state.heading);
+        if (target) await this.copyAt(target.file, target.source, target.line, target.full);
+      } catch (error) { new ElementNotice('Prisma: ' + error.message); }
+    });
+    this.register(() => { clearTimeout(state.timer); button.remove(); doc.body.classList.remove('prisma-copy-active'); });
+  }
+  trackHeadings(element, context) {
+    const doc = element.ownerDocument; if (doc) this.watchDocument(doc);
+    for (const heading of element.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+      const info = context.getSectionInfo?.(heading) || context.getSectionInfo?.(element);
+      this.headings.set(heading, { path: context.sourcePath, line: info?.lineStart });
+    }
+  }
+  async over(state, event) {
+    if (state.button.contains(event.target)) { clearTimeout(state.timer); return; }
+    if (!this.copyVisible || externalCopier(this.app)) { this.hide(state); return; }
+    const heading = event.target?.closest?.('h1,h2,h3,h4,h5,h6,.HyperMD-header,.inline-title');
+    if (!heading || heading.closest('.suggestion-container,.popover.hover-popover .prisma-copy-popover')) return;
+    if (heading.closest('.pn-results') && !heading.closest('.internal-embed,.pn-native-editor')) return;
+    if (state.heading === heading && state.target) { clearTimeout(state.timer); return; }
+    this.hide(state); const generation = state.generation;
+    try {
+      const target = await this.target(heading);
+      if (!target || generation !== state.generation || !heading.isConnected || !this.running) return;
+      state.heading = heading; state.target = target;
+      const rect = heading.getBoundingClientRect();
+      const range = state.doc.createRange(); range.selectNodeContents(heading);
+      const textRects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+      const end = textRects[textRects.length - 1] || rect;
+      const width = state.doc.documentElement.clientWidth;
+      state.button.style.left = Math.max(rect.left, Math.min(end.right + 8, width - 34)) + 'px';
+      state.button.style.top = Math.max(rect.top, end.top + (end.height - 26) / 2) + 'px';
+      state.button.setAttribute('aria-label', target.full ? 'Copiar nota' : 'Copiar seção');
+      state.button.classList.add('is-visible');
+    } catch (_) { this.hide(state); }
+  }
+  hide(state) { clearTimeout(state.timer); state.generation++; state.heading = null; state.target = null; state.button.classList.remove('is-visible'); }
+  hideAll() { for (const state of this.documents.values()) this.hide(state); }
+  async target(heading) {
+    if (!heading) return null;
+    const editorHost = heading.closest('.pn-native-editor');
+    const embedded = editorHost && SearchPlugin.nativeTools.nativeCopyEditors.get(editorHost);
+    const view = embedded || this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof ElementMarkdownView && view.containerEl.contains(heading));
+    const marker = this.headings.get(heading);
+    const citation = heading.closest('.internal-embed[src]');
+    let file = embedded?.file || view?.file;
+    if (!embedded && citation) {
+      const target = citation.getAttribute('src').split('|')[0].split('#')[0];
+      file = this.app.metadataCache.getFirstLinkpathDest(target, marker?.path || view?.file?.path || '') || file;
+    } else if (!embedded && marker?.path) file = this.app.vault.getAbstractFileByPath(marker.path) || file;
+    if (!file || file.extension !== 'md') return null;
+    const editor = embedded?.editor || (!citation && view?.getMode() === 'source' ? view.editor : null);
+    const source = editor ? editor.getValue() : await this.noteSource(file);
+    const full = heading.classList.contains('inline-title');
+    if (full) return { file, source, line: 0, full: true };
+    const sections = SearchPlugin.nativeTools.parseNote(source).filter(section => section.level);
+    const cm = editor?.cm;
+    if (cm?.posAtDOM && heading.closest('.cm-editor')) {
+      try {
+        const line = editor.offsetToPos(cm.posAtDOM(heading)).line;
+        const section = sections.find(section => section.line === line);
+        if (section) return { file, source, line, full: false };
+      } catch (_) {}
+    }
+    const level = /^H[1-6]$/.test(heading.tagName) ? Number(heading.tagName.slice(1)) : Number([...heading.classList].find(name => /^HyperMD-header-[1-6]$/.test(name))?.slice(-1));
+    const text = heading.getAttribute('data-heading') || heading.textContent;
+    const plain = value => value.replace(/<[^>]*>|[*_`]/g, '').replace(/^\s*#{1,6}\s*/, '').replace(/\s+/g, ' ').trim();
+    const matches = sections.filter(section => section.level === level && plain(section.title) === plain(text));
+    const exact = matches.find(section => section.line === marker?.line);
+    const section = exact || (matches.length === 1 ? matches[0] : null);
+    return section ? { file, source, line: section.line, full: false } : null;
+  }
+  async noteSource(file) {
+    const view = this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof ElementMarkdownView && view.file?.path === file.path);
+    return view ? view.getViewData() : this.app.vault.cachedRead(file);
+  }
+  copyAt(file, source, line, full = false) { return navigator.clipboard.writeText(elementCopyText(this.app, file, source, line, full)); }
+  enter() {
+    const leaf = this.app.workspace.activeLeaf, view = leaf?.view;
+    if (!(view instanceof ElementMarkdownView) || !view.file) { this.cancelPosition(); return; }
+    if (this.entry?.leaf === leaf && this.entry.path === view.file.path) return;
+    this.entry = { leaf, path: view.file.path }; this.cancelPosition();
+    if (this.position) this.beginPosition();
+  }
+  cancelPosition() { const task = this.positionTask; if (!task) return; task.cancelled = true; clearTimeout(task.timer); task.cleanup?.(); this.positionTask = null; }
+  beginPosition(explicit = false) {
+    const leaf = this.app.workspace.activeLeaf, view = leaf?.view;
+    if (!this.position || !(view instanceof ElementMarkdownView) || !view.file) return;
+    const task = { leaf, view, path: view.file.path, mode: view.getMode(), position: this.position, explicit, attempts: 0 };
+    this.positionTask = task;
+    const doc = view.containerEl.ownerDocument, cancel = () => this.cancelPosition();
+    for (const event of ['pointerdown','keydown','wheel','touchstart']) doc.addEventListener(event, cancel, true);
+    task.cleanup = () => { for (const event of ['pointerdown','keydown','wheel','touchstart']) doc.removeEventListener(event, cancel, true); };
+    task.timer = setTimeout(() => this.applyPosition(task), 40);
+  }
+  async applyPosition(task) {
+    const valid = () => this.running && !task.cancelled && this.positionTask === task && this.position === task.position && this.app.workspace.activeLeaf === task.leaf && task.leaf.view === task.view && task.view.file?.path === task.path && task.view.getMode() === task.mode;
+    if (!valid()) { task.cleanup(); return; }
+    try {
+      const source = task.view.getViewData();
+      const stored = await this.app.vault.cachedRead(task.view.file);
+      if (!valid()) { task.cleanup(); return; }
+      if (this.plugin.search.navigation.records?.get(task.leaf)?.loading || source !== stored && task.attempts < 3) {
+        if (++task.attempts < 50) { task.timer = setTimeout(() => this.applyPosition(task), 40); return; }
+        task.cleanup(); return;
+      }
+      if (!task.explicit) {
+        if (this.plugin.search.navigation.isDirected(task)) { task.cleanup(); return; }
+        const focus = await SearchPlugin.nativeTools.firstFocusTarget(this.plugin.search, source, task.path, task.mode);
+        if (focus || !valid()) { task.cleanup(); return; }
+      }
+      const lines = source.split(/\r?\n/);
+      const headings = SearchPlugin.nativeTools.parseNote(source).filter(section => section.level === 1);
+      const heading = task.position === 2 ? headings[0] : headings[headings.length - 1];
+      const line = task.position === 1 ? lines.length - 1 : heading?.line;
+      if (line === undefined) { task.cleanup(); return; }
+      this.plugin.search.autofocus.interaction();
+      this.plugin.search.navigation.mark(task.leaf, task.path);
+      if (task.mode === 'source') {
+        const editor = task.view.editor, position = { line, ch: lines[line].length };
+        editor.setCursor(position); editor.scrollIntoView({ from: position, to: position }, true); editor.focus();
+      } else task.view.setEphemeralState({ line });
+    } catch (_) {}
+    task.cleanup();
+  }
+  onunload() { this.running = false; this.cancelPosition(); this.hideAll(); this.documents.clear(); }
+}
+
+module.exports = class Prisma extends Plugin {
+  onload() {
+    this.search = new SearchPlugin(this.app, this.manifest);
+    this.clock = new ClockPlugin(this.app, this.manifest);
+    this.welcome = new WelcomePlugin(this.app, this.manifest);
+    this.controls = new ElementControls(this);
+    for (const component of [this.search, this.clock, this.welcome]) this.addChild(component);
+    this.addChild(this.controls);
+  }
+};
