@@ -1,5 +1,7 @@
 # Relógio Transparente
 
+**Repositório:** [pedromagnobr/prisma](https://github.com/pedromagnobr/prisma)
+
 O relógio não exibe descrições ao passar o mouse, inclusive dentro dos resultados da Pesquisa nativa. A descrição **Inserir o relógio transparente** permanece no botão de inserção da barra lateral.
 
 Relógio com segundos e data em português, fundo transparente e aparência adaptada às cores e à fonte do Obsidian. Pode aparecer dentro de notas e na barra lateral.
