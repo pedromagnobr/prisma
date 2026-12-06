@@ -4,7 +4,7 @@
 
 Pesquise e edite nesta nota com a experiência nativa do Obsidian.
 
-**Versão:** 1.1.1 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
+**Versão:** 1.1.2 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
 
 ## Instalação
 
@@ -17,13 +17,13 @@ A lupa da barra lateral e o comando **Inserir a pesquisa nativa** inserem:
 ````markdown
 ```pesquisa-nativa
 perfil: nenhum
-foco-escrita: verdadeiro
+foco-escrita: falso
 foco-leitura: falso
 texto: Pesquisar na nota
 elementos: todos
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
-favorito: [[.obsidian/plugins/prisma/README.md]]
-site: [pedromx.com](https://pedromx.com)
+favorito: [Prisma](https://community.obsidian.md/plugins/prisma)
+site: [Pedro Azevedo](https://pedromx.com)
 ```
 ````
 
@@ -39,10 +39,10 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 | `elementos` | Botões disponíveis e ordem | `todos` |
 | `pagina-inicial` | Destino interno ou externo da Página Inicial | Ao clicar: Página inicial não configurada |
 | `site` | Destino externo do botão Site | Ao clicar: Site não configurado |
-| `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | README deste plugin |
+| `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | Página do Prisma na comunidade Obsidian |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
 
-O comando de inserção preenche Página Inicial, Favorito e Site conforme o exemplo acima. Sem configuração, Favorito abre o README do plugin. Página Inicial e Site exigem seus destinos. Nota Diária é um acionamento nativo e não usa campo no bloco.
+O comando de inserção preenche Página Inicial, Favorito e Site conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial e Site exigem seus destinos. Nota Diária é um acionamento nativo e não usa campo no bloco.
 
 Sem configurações, a caixa se comporta como este bloco:
 
@@ -109,7 +109,7 @@ Use o nome ou o caminho da nota, como `!((Pasta/Minha nota))`. Havendo notas com
 
 As duas formas renderizam em leitura e na visualização ao vivo. Ao posicionar o cursor dentro da sintaxe na visualização ao vivo, o texto original fica disponível para edição. A caixa incorporada mantém a pesquisa, os filtros e a edição dos resultados na nota de origem. O botão de expandir leva ao trecho dessa nota. As preferências do Copiar Seção seguem o modo da nota em que a caixa está sendo exibida.
 
-O Favorito padrão abre o README instalado junto ao plugin, inclusive em outros cofres. O comando de inserção ajusta o caminho quando o cofre usa uma pasta de configuração diferente de `.obsidian`.
+O Favorito padrão abre https://community.obsidian.md/plugins/prisma no navegador, inclusive quando o plugin é instalado pelo catálogo do Obsidian apenas com os três arquivos da release. Não depende de um README local.
 
 ## Prisma
 
@@ -274,4 +274,4 @@ A lupa da faixa lateral mostra a dica **Inserir a pesquisa nativa**. Os controle
 
 O campo `favorito` define o destino do botão de estrela. Aceita `[[Minha nota]]`, links Markdown, endereços externos, protocolos de aplicativos e comandos nativos como `comando: switcher:open`. Um texto simples é tratado como nome de nota.
 
-O padrão é `[[.obsidian/plugins/prisma/README.md]]`. Como a pasta de plugins não é indexada como notas, esse destino abre o README em uma janela nativa de leitura dentro do Obsidian. O comando de inserção ajusta o caminho se a pasta de configuração do cofre for diferente. Não existe campo `nota` nem elemento `nota`: use o acionamento `nota-diaria` ou configure `favorito`.
+O padrão de inserção é `[Prisma](https://community.obsidian.md/plugins/prisma)`. O comando já preenche esse link; campo vazio ou omitido usa o mesmo destino. Referências ao antigo README padrão também abrem essa página, sem modificar o texto da nota. Favoritos personalizados continuam usando o destino configurado. Não existe campo `nota` nem elemento `nota`: use o acionamento `nota-diaria` ou configure `favorito`.

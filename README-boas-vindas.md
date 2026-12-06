@@ -4,7 +4,7 @@
 
 Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Sem divisórias, botões no elemento ou descrições ao passar o mouse.
 
-Versão 1.1.1 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
+Versão 1.1.2 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
 
 ## Instalação
 
@@ -17,11 +17,11 @@ O comando e o botão da barra lateral **Inserir boas-vindas** inserem:
 ````markdown
 ```boas-vindas
 perfil: nenhum
-frase: ***Boas-vindas***
-icone: cafe
-esquerda: nenhum
-direita: nenhum
-recuo: 1
+texto: ***Boas-vindas***
+icone: pagina-inicial
+png-esquerdo: nenhum
+png-direito: nenhum
+recuo: 0
 ```
 ````
 
@@ -32,19 +32,19 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | Campo | Função | Vazio ou ausente |
 | --- | --- | --- |
 | `perfil` | Nome do modelo, referência a outro bloco ou `nenhum` | Configuração local |
-| `frase` | Texto formatado e links abaixo do ícone; `nenhum` oculta | Sem frase |
-| `esquerda` | Imagem PNG do cofre ou `nenhum` | Sem imagem à esquerda |
+| `texto` | Texto formatado e links abaixo do ícone; `nenhum` oculta | Sem frase |
+| `png-esquerdo` | Imagem PNG do cofre ou `nenhum` | Sem imagem à esquerda |
 | `icone` | Um dos nomes da lista abaixo ou `nenhum` | `nenhum` |
-| `direita` | Imagem PNG do cofre ou `nenhum` | Sem imagem à direita |
-| `recuo` | `0`, `1`, `2` ou `3`: aproxima as imagens do ícone | `1` |
+| `png-direito` | Imagem PNG do cofre ou `nenhum` | Sem imagem à direita |
+| `recuo` | `0`, `1`, `2` ou `3`: aproxima as imagens do ícone | `0` |
 
-Os campos não podem se repetir. Para incluir dois-pontos, basta escrever normalmente depois de `frase:`.
+Os campos não podem se repetir. Blocos anteriores com `frase`, `esquerda` e `direita` continuam funcionando; nos novos blocos, use `texto`, `png-esquerdo` e `png-direito`. Não misture o nome antigo e o novo do mesmo campo no mesmo bloco. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
 
 ## Ícones
 
-Se `icone` estiver vazio ou ausente, não aparece ícone, como em `icone: nenhum`. O comando de inserção preenche explicitamente `icone: cafe`. `edicao` usa o lápis, `leitura` usa o ícone nativo do modo de leitura e `favorito` usa a estrela. O botão **Inserir boas-vindas** usa o ícone de edição. Os nomes antigos `obsidian` e `lapis` não são aceitos.
+Se `icone` estiver vazio ou ausente, não aparece ícone, como em `icone: nenhum`. O comando de inserção preenche explicitamente `icone: pagina-inicial`. `edicao` usa o lápis, `leitura` usa o ícone nativo do modo de leitura e `favorito` usa a estrela. O botão **Inserir boas-vindas** usa o ícone de edição. Os nomes antigos `obsidian` e `lapis` não são aceitos.
 
-Use `icone: nenhum` para ocultar o ícone sem reservar sua altura. `esquerda: nenhum` e `direita: nenhum` ocultam as respectivas imagens. Esses valores também são herdados do perfil.
+Use `icone: nenhum` para ocultar o ícone sem reservar sua altura. `png-esquerdo: nenhum` e `png-direito: nenhum` ocultam as respectivas imagens. Esses valores também são herdados do perfil.
 
 São aceitos todos os nomes dos ícones da Pesquisa nativa, exceto os níveis de títulos:
 
@@ -56,15 +56,15 @@ Também estão disponíveis `leitura`, `edicao`, `nota`, `cofre`, `data`, `hora`
 
 ## Frase formatada
 
-`frase: nenhum`, o campo vazio ou ausente não exibem texto nem reservam uma linha para a frase. Os estados somente ícone e somente frase usam a mesma altura de base, com o conteúdo centralizado; uma frase longa pode crescer para continuar legível. Com ícone e frase, a frase aparece abaixo. Sem frase, ícone ou imagens, o elemento fica oculto e não ocupa altura.
+`texto: nenhum`, o campo vazio ou ausente não exibem texto nem reservam uma linha para a frase. Os estados somente ícone e somente frase usam a mesma altura de base, com o conteúdo centralizado; uma frase longa pode crescer para continuar legível. Com ícone e frase, a frase aparece abaixo. Sem frase, ícone ou imagens, o elemento fica oculto e não ocupa altura.
 
 A frase usa o Markdown nativo do Obsidian, incluindo **negrito**, *itálico*, links internos e externos e links para anexos:
 
 ```text
-frase: **Boas-vindas** ao *meu cofre*
-frase: Voltar ao [[Sumário|início]]
-frase: Acessar o [Índice](https://p.pedromx.com/indice/)
-frase: Consultar [[Anexos/manual.pdf|o manual]]
+texto: **Boas-vindas** ao *meu cofre*
+texto: Voltar ao [[Sumário|início]]
+texto: Acessar o [Índice](https://p.pedromx.com/indice/)
+texto: Consultar [[Anexos/manual.pdf|o manual]]
 ```
 
 Cada linha é uma alternativa. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. HTML é exibido como texto. Não há descrições ao passar o mouse sobre o elemento ou os links.
@@ -77,15 +77,15 @@ As duas áreas laterais continuam com a mesma largura e nas mesmas posições. O
 
 O ícone mantém seu tamanho original, independentemente da largura da nota. O recuo move as áreas laterais iguais, preservando essa simetria.
 
-`recuo: 0` mantém a posição original das imagens, junto às laterais. `1`, `2` e `3` aproximam progressivamente as imagens do centro, sem deslocar o ícone ou a frase. O maior recuo preserva uma distância do ícone. Campo vazio ou omitido usa `1`. O recuo também é herdado do perfil.
+`recuo: 0` mantém a posição original das imagens, junto às laterais. `1`, `2` e `3` aproximam progressivamente as imagens do centro, sem deslocar o ícone ou a frase. O maior recuo preserva uma distância do ícone. Campo vazio ou omitido usa `0`. O recuo também é herdado do perfil.
 
 Você pode usar o nome sem extensão, o caminho do arquivo ou um link interno:
 
 ```text
-esquerda: imagem1
-esquerda: Anexos/logotipo.png
-esquerda: [[Anexos/logotipo.png]]
-direita: ![[Anexos/outra imagem.png]]
+png-esquerdo: imagem1
+png-esquerdo: Anexos/logotipo.png
+png-esquerdo: [[Anexos/logotipo.png]]
+png-direito: ![[Anexos/outra imagem.png]]
 ```
 
 Cada linha acima é uma alternativa. Use um único campo por lado. Nomes sem extensão precisam identificar um PNG do cofre; se houver arquivos com nomes iguais, informe o caminho completo. Links externos não carregam imagens. Arquivos ausentes ou inválidos ficam ocultos, sem texto de aviso nem imagem quebrada.
@@ -97,10 +97,10 @@ Um nome identifica o próprio bloco como modelo:
 ````markdown
 ```boas-vindas
 perfil: principal
-frase: Boas-vindas ao meu cofre
-esquerda: [[Anexos/logotipo.png]]
+texto: Boas-vindas ao meu cofre
+png-esquerdo: [[Anexos/logotipo.png]]
 icone: cafe
-direita: [[Anexos/simbolo.png]]
+png-direito: [[Anexos/simbolo.png]]
 ```
 ````
 
@@ -120,4 +120,4 @@ Uma referência válida herda toda a configuração do modelo, incluindo as imag
 
 ## Exemplo
 
-Copie `Exemplo.md` desta pasta para uma pasta visível do cofre. A pasta de plugins não aparece como uma pasta normal de notas. Substitua os nomes das imagens pelos seus PNGs.
+Copie `Exemplo Boas-vindas.md` desta pasta para uma pasta visível do cofre. A pasta de plugins não aparece como uma pasta normal de notas. Substitua os nomes das imagens pelos seus PNGs.

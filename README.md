@@ -4,13 +4,13 @@
 
 Elementos nativamente integrados.
 
-**Versão:** 1.1.1 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
+**Versão:** 1.1.2 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
 
 Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral.
 
 ## Installation / Instalação
 
-1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.1**. Não use os arquivos automáticos “Source code” para instalar.
+1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.2**. Não use os arquivos automáticos “Source code” para instalar.
 2. Crie a pasta `.obsidian/plugins/prisma/` dentro do cofre e coloque os três arquivos nela.
 3. No Obsidian, abra **Configurações → Plugins não oficiais** e ative **Prisma**.
 4. Para atualizar uma instalação existente, substitua os três arquivos e desative e reative o plugin.
@@ -19,7 +19,7 @@ Copie a pasta `prisma` para `.obsidian/plugins/` do cofre. Desative os plugins i
 
 O copiador integrado funciona sem **Copiar Seção** ou **Copy Section**. Se um deles estiver ativo, seus botões e preferências prevalecem; o Prisma não o desativa nem duplica seus controles. O posicionamento integrado é opcional: deixe em **Posicionamento desligado** quando preferir a Coordenada Inteligente ou outro plugin de cursor.
 
-Se o cofre usa outra pasta de configuração, instale em sua pasta `plugins`. O comando de inserir a pesquisa ajusta automaticamente o caminho do README para essa instalação. Para atualizar, substitua os arquivos e desative e reative Prisma.
+Se o cofre usa outra pasta de configuração, instale em sua pasta `plugins`. O Favorito padrão abre https://community.obsidian.md/plugins/prisma, sem depender de um README local. Para atualizar, substitua os arquivos e desative e reative Prisma.
 
 ## Usage / Como usar
 
@@ -37,7 +37,7 @@ O botão do copiador alterna entre **Exibindo copiadores** e **Ocultando copiado
 
 As preferências integradas são fixas: copia o conteúdo direto da seção, sem incluir seu título e encerrando antes da próxima subseção; remove comentários; preserva links, propriedades, linhas vazias e etiquetas. No título da nota, copia a nota inteira, incluindo suas seções, com as mesmas regras de limpeza.
 
-Quando Copy Section ou Copiar Seção está ativo, respeita a exibição e a cópia daquele plugin. O controle do copiador integrado não modifica as configurações externas.
+Quando Copy Section ou Copiar Seção está ativo, respeita a exibição e a cópia daquele plugin. O controle do copiador integrado não modifica as configurações externas. A escolha fica salva em `data.json`, junto ao posicionamento, sem criar menu de configurações. Para compartilhar as escolhas entre dispositivos, inclua esse arquivo na sincronização do cofre. Alterações recebidas atualizam os controles sem deslocar a nota aberta.
 
 ## Posicionamento simples
 
@@ -48,7 +48,7 @@ O botão usa o ícone **Número** das propriedades (01/10) em todos os estados. 
 3. **Posicionamento no primeiro título nível 1**.
 4. **Posicionamento no último título nível 1**.
 
-A escolha fica salva no cofre. Ao clicar no controle, o modo selecionado é aplicado à nota atual; depois atua ao entrar em outra nota ou reabrir o aplicativo. Em leitura, posiciona a visualização; em edição, posiciona o cursor. Se não houver título de nível 1, os dois últimos modos não deslocam a nota.
+A escolha fica salva fisicamente em `.obsidian/plugins/prisma/data.json`, junto à preferência dos copiadores. Ao clicar no controle, somente a definição, o nome e a cor do botão são atualizados, inclusive no Android; o cursor e a rolagem permanecem onde estão. O modo atua ao entrar em outra nota ou reabrir o aplicativo. Em leitura, posiciona a visualização; em edição, posiciona o cursor. Se não houver título de nível 1, os dois últimos modos não deslocam a nota.
 
 Na abertura comum, o foco habilitado da Pesquisa nativa tem prioridade. Destinos explícitos, como títulos, blocos e coordenadas, são preservados. Para usar outro plugin de posicionamento, mantenha **Posicionamento desligado**.
 
@@ -57,13 +57,13 @@ Na abertura comum, o foco habilitado da Pesquisa nativa tem prioridade. Destinos
 ````markdown
 ```pesquisa-nativa
 perfil: nenhum
-foco-escrita: verdadeiro
+foco-escrita: falso
 foco-leitura: falso
 texto: Pesquisar na nota
 elementos: todos
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
-favorito: [[.obsidian/plugins/prisma/README.md]]
-site: [pedromx.com](https://pedromx.com)
+favorito: [Prisma](https://community.obsidian.md/plugins/prisma)
+site: [Pedro Azevedo](https://pedromx.com)
 ```
 ````
 
@@ -87,11 +87,11 @@ Hora e data em português com fundo transparente. Veja [Relógio Transparente](R
 ````markdown
 ```boas-vindas
 perfil: nenhum
-frase: ***Boas-vindas***
-icone: cafe
-esquerda: nenhum
-direita: nenhum
-recuo: 1
+texto: ***Boas-vindas***
+icone: pagina-inicial
+png-esquerdo: nenhum
+png-direito: nenhum
+recuo: 0
 ```
 ````
 
@@ -138,14 +138,10 @@ Consulte `LICENSE` e `NOTICE`. O relógio deriva do Obsidian Widgets de Rafael V
 
 ## Build / Gerar os arquivos da release
 
-O código-fonte está em `src/main.js`. Com Node.js instalado, execute `npm run build` para gerar o `main.js` da distribuição, sem instalar dependências. O arquivo gerado na raiz é ignorado pelo Git; o código-fonte permanece no repositório.
+Nesta distribuição, o código está em `main.js`. Com Node.js instalado, execute `npm run build` para validar sua sintaxe, sem instalar dependências. Se houver `src/main.js`, o comando o copia para a raiz antes da validação.
 
-Para publicar esta versão, confirme `version: 1.1.1` em `manifest.json`, crie a tag **1.1.1** sem `v` e use o título **Prisma 1.1.1**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
+Para publicar esta versão, confirme `version: 1.1.2` em `manifest.json`, crie a tag **1.1.2** sem `v` e use o título **Prisma 1.1.2**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
 
-### Publicação automática dos anexos
+### Anexos da release
 
-O pacote do repositório inclui `.github/workflows/release.yml`. Envie essa pasta e todos os demais arquivos de `prisma-github` ao repositório **antes** de criar a tag ou a release. A automação precisa estar presente no código apontado pela tag.
-
-Ao publicar a tag ou release **1.1.1**, o fluxo **Publicar Prisma** verifica a versão, gera o plugin, define o título **Prisma 1.1.1** e envia os três anexos com seus nomes exatos. Também verifica se os anexos estão disponíveis. Aguarde o fluxo terminar com sucesso na aba **Actions** antes de solicitar outra revisão no diretório do Obsidian.
-
-Se a automação ainda não estiver instalada ou não puder executar, faça o envio manual dos três arquivos da pasta `prisma-release-1.1.1` para os anexos da release. Os arquivos automáticos “Source code” e os ZIPs completos não substituem esses anexos.
+Este pacote contém os arquivos do plugin, exemplos e documentação. Para publicar a release **Prisma 1.1.2**, envie `main.js`, `manifest.json` e `styles.css` diretamente aos anexos da release. Se houver uma automação de publicação instalada no repositório, confirme que ela usa esses arquivos e a versão 1.1.2. Os arquivos automáticos “Source code” e os ZIPs completos não substituem os três anexos.
