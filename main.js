@@ -1158,6 +1158,27 @@ class SearchBox extends MarkdownRenderChild {
     if (!this.renderComponent || !this.results || this.disposed) return;
     for (const embed of this.results.querySelectorAll('.internal-embed[src]')) {
       if (embed.closest('.pn-native-editor')) continue;
+      const embedTitle = embed.querySelector(':scope > .markdown-embed-title');
+      const embedContent = embed.querySelector(':scope > .markdown-embed-content');
+      if (embedTitle) {
+        const heading = Array.from(embedContent?.querySelectorAll('h1, h2, h3, h4, h5, h6') || []).find(element => element.closest('.internal-embed[src]') === embed);
+        const cleanTitle = element => {
+          const clone = element.cloneNode(true);
+          clone.querySelectorAll('.plugin-copy-section-buttons, .prisma-copier, .pn-sr-only, [hidden]').forEach(node => node.remove());
+          return clone.textContent.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+        };
+        this.duplicateCitationTitles ??= new WeakMap();
+        const previous = this.duplicateCitationTitles.get(embedTitle);
+        const duplicate = heading && cleanTitle(embedTitle) && cleanTitle(embedTitle) === cleanTitle(heading);
+        if (duplicate) {
+          if (!previous) this.duplicateCitationTitles.set(embedTitle, { value: embedTitle.style.getPropertyValue('display'), priority: embedTitle.style.getPropertyPriority('display') });
+          embedTitle.style.setProperty('display', 'none', 'important');
+        } else if (previous) {
+          if (previous.value) embedTitle.style.setProperty('display', previous.value, previous.priority);
+          else embedTitle.style.removeProperty('display');
+          this.duplicateCitationTitles.delete(embedTitle);
+        }
+      }
       const nativeOrigin = embed.querySelector(':scope > .markdown-embed-link:not(.pn-embed-open)');
       const addedOrigin = embed.querySelector(':scope > .pn-embed-open');
       if (nativeOrigin && addedOrigin) addedOrigin.remove();
@@ -1672,6 +1693,11 @@ function referenceAnchor(plugin, doc, target, sourcePath, owner) {
       if (typeof displayTooltip === 'function') displayTooltip(link, destination, { placement: 'top' });
       else setTooltip(link, destination, { placement: 'top' });
       return;
+    }
+    if (!link.closest('.markdown-source-view') && plugin.app.workspace.getLeavesOfType('markdown').some(leaf => leaf.view.getMode?.() === 'preview' && leaf.view.containerEl?.contains(link))) {
+      const destination = (note || sourcePath).replace(/\.md$/i, '');
+      if (typeof displayTooltip === 'function') displayTooltip(link, destination, { placement: 'top' });
+      else setTooltip(link, destination, { placement: 'top' });
     }
     plugin.app.workspace.trigger('hover-link', { event, source: 'pesquisa-nativa', hoverParent: owner, targetEl: link, linktext: note || sourcePath, sourcePath });
   });
