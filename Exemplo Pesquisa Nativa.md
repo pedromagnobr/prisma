@@ -57,22 +57,30 @@ Planejamento com títulos de nível seis.
 
 ## Pesquisa de outra nota
 
-Troque Sumário pelo nome de uma nota que contenha uma Pesquisa nativa. A incorporação abaixo pesquisa naquela nota:
+Troque Sumário pelo nome de uma nota existente. Esta incorporação usa a pesquisa genérica, somente com `tags`, `link-interno`, `link-externo`, `anexos` e `h1` a `h6`, mesmo que haja perfis na nota:
 
 !((Sumário))
 
-Este link abre a primeira pesquisa de Sumário, pronta para digitar:
-
-((Sumário))
-
-Para escolher um perfil, digite `#` após o nome da nota. O menu sugere os perfis existentes, sem listar títulos. Se Sumário tiver uma caixa com `perfil: principal`, use:
+Para usar uma pesquisa com perfil configurado, digite `#` após a nota e escolha o perfil:
 
 ```markdown
 !((Sumário#principal))
 ((Sumário#principal))
 ```
 
-A incorporação ou o link escolhe a primeira caixa com esse perfil. As sugestões e a prévia também funcionam no editor dos resultados.
+A incorporação usa a configuração indicada; o link sem `!` abre a pesquisa existente e focaliza o campo. Perfil inexistente gera um aviso, sem escolher outro perfil.
+
+É possível personalizar somente o texto exibido:
+
+```markdown
+!((Sumário|Menu principal))
+!((Sumário#principal|Menu principal))
+((Sumário#principal|Menu principal))
+```
+
+Essas formas mostram exatamente **Menu principal**. Sem `|Menu principal`, mostram **Pesquisando em Sumário**. `((Sumário))` e `((Sumário|Menu principal))` mostram um bloco de código nativo com **Prisma: Pesquisa citada com perfil inválido**, no lugar de um link. Nenhuma pesquisa ou cabeçalho é criado na nota.
+
+Links e incorporações válidos aparecem no filtro **Links internos**, inclusive com perfil e nome personalizado. As sugestões e a prévia também funcionam no editor dos resultados.
 
 Este trecho pertence a outra seção de primeiro nível e não faz parte
 do conteúdo da seção anterior.

@@ -40,6 +40,8 @@ Para usar o fuso local, remova a linha `fuso:`; uma linha vazia não é um fuso 
 
 ## Perfis
 
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
+
 Um nome identifica este bloco como modelo:
 
 ````markdown

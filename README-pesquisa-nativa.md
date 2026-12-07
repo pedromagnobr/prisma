@@ -4,7 +4,7 @@
 
 Pesquise e edite nesta nota com a experiência nativa do Obsidian.
 
-**Versão:** 1.1.2 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
+**Versão:** 1.1.3 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
 
 ## Instalação
 
@@ -79,37 +79,46 @@ No Prisma, o foco é tentado somente ao entrar na nota ou reabrir o aplicativo, 
 
 ## Incorporar a pesquisa de outra nota
 
-No Prisma, escreva:
+Use `!((Sumário))` para exibir uma pesquisa genérica vinculada ao conteúdo de Sumário. Sem `#perfil`, essa incorporação usa somente `tags`, `link-interno`, `link-externo`, `anexos` e `h1` a `h6`, nessa ordem. Não herda a primeira pesquisa nem qualquer perfil existente. A nota não precisa conter uma caixa de pesquisa. Sem nome personalizado, o campo mostra **Pesquisando em Sumário**.
 
 ```markdown
 !((Sumário))
+!((Sumário|Menu principal))
 ```
 
-Isso incorpora a primeira caixa `pesquisa-nativa` da nota Sumário, usando a configuração e o perfil dela. A busca percorre o conteúdo de Sumário, mesmo sendo exibida em outra nota. O texto do campo é obrigatoriamente **Pesquisando em Sumário**, independentemente do campo `texto` ou do perfil. O nome exibido acompanha o nome real da nota.
+A segunda forma mostra exatamente **Menu principal**, sem prefixo. O nome personalizado muda somente o texto exibido; o conteúdo pesquisado continua sendo o da nota citada.
 
-Ao digitar `!((`, o menu de sugestões do Obsidian lista as notas existentes. Depois do nome da nota, digite `#` para sugerir exclusivamente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Títulos e conteúdo da nota não aparecem nessa lista. Perfis repetidos aparecem uma única vez.
+Para incorporar a configuração de um perfil existente, informe-o após `#`:
 
 ```markdown
 !((Sumário#principal))
+!((Sumário#principal|Menu principal))
 ```
 
-Essa forma incorpora a primeira caixa com o perfil `principal`. Sem `#`, continua sendo a primeira caixa da nota. O nome do perfil diferencia maiúsculas e minúsculas; se ele não existir, aparece um aviso, sem selecionar outra caixa.
+Nesse caso, usa a primeira caixa com o perfil `principal`, na ordem do arquivo. O perfil diferencia maiúsculas e minúsculas. Se ele não existir, aparece um aviso, sem escolher outro perfil.
 
-Para abrir essa nota e chegar à primeira caixa já podendo digitar, use a forma sem exclamação:
+A forma sem exclamação abre a nota e focaliza uma pesquisa já existente. Ela exige um perfil válido:
 
 ```markdown
-((Sumário))
+((Sumário#principal))
+((Sumário#principal|Menu principal))
 ```
 
-Esse acesso direcionado funciona mesmo com `foco-escrita` e `foco-leitura` desativados. Ele prevalece sobre o posicionamento automático sem alterar as propriedades ou as configurações da nota. Ctrl+Clique ou o botão do meio abrem o destino em outra guia.
+`((Sumário))` e `((Sumário|Menu principal))` exibem, no lugar da citação, um bloco de código nativo com **Prisma: Pesquisa citada com perfil inválido** A mensagem é exibida sem ponto final e substitui também qualquer nome personalizado. Não há link nem aviso ao clicar, e nenhuma pesquisa ou cabeçalho é criado na nota. Essa exigência se mantém mesmo que a nota tenha apenas uma pesquisa ou um único perfil.
 
-Também aceita perfil: `((Sumário#principal))` abre a primeira caixa daquele perfil pronta para digitar. As sugestões funcionam na edição da nota e no editor nativo dos resultados. As incorporações renderizam na visualização ao vivo, na leitura, nas prévias nativas e nos resultados da pesquisa. Os links permitem a prévia nativa da nota conforme as preferências do Obsidian.
+Sem nome personalizado, links e incorporações mostram **Pesquisando em Sumário**, usando o nome da nota sem a pasta. Com `|texto`, mostram exatamente **texto**, sem prefixo. O nome é herdado da citação, independentemente do campo `texto` ou do perfil de origem.
 
-Use o nome ou o caminho da nota, como `!((Pasta/Minha nota))`. Havendo notas com nomes iguais, informe o caminho completo. O destino precisa conter uma caixa `pesquisa-nativa`; caso contrário, aparece um aviso. A primeira caixa é escolhida pela ordem no arquivo, não pela posição na tela. Exemplos dentro de blocos de código não são incorporados.
+Ao digitar `((` ou `!((`, o menu nativo sugere notas. Depois de `#`, sugere somente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Títulos e conteúdo não aparecem nessa lista. As sugestões preservam um nome personalizado já escrito após o cursor. Depois de `|`, o nome é editado livremente, sem sugestões de destinos.
 
-As duas formas renderizam em leitura e na visualização ao vivo. Ao posicionar o cursor dentro da sintaxe na visualização ao vivo, o texto original fica disponível para edição. A caixa incorporada mantém a pesquisa, os filtros e a edição dos resultados na nota de origem. O botão de expandir leva ao trecho dessa nota. As preferências do Copiar Seção seguem o modo da nota em que a caixa está sendo exibida.
+Use o caminho completo quando houver notas de mesmo nome, como `!((Pasta/Minha nota))`. Links e incorporações válidos são classificados como **Links internos** no filtro. O perfil após `#` faz parte do destino e não é classificado como etiqueta. Exemplos dentro de blocos de código não são incorporados.
 
-O Favorito padrão abre https://community.obsidian.md/plugins/prisma no navegador, inclusive quando o plugin é instalado pelo catálogo do Obsidian apenas com os três arquivos da release. Não depende de um README local.
+Na visualização ao vivo, ao avançar ou voltar com o cursor até o início, o interior ou o fim de uma referência, a sintaxe original reaparece para edição. Entrar por teclado em uma pesquisa incorporada não transfere o foco ao campo. Clicar no campo continua permitindo pesquisar normalmente.
+
+As duas formas renderizam em leitura, visualização ao vivo e resultados da pesquisa. As sugestões também funcionam no editor nativo dos resultados. A incorporação mantém os filtros e a edição dos resultados na nota de origem. O botão de expandir leva ao trecho dessa nota. As preferências do copiador seguem o modo da nota em que a caixa é exibida.
+
+O acesso por um link com perfil válido funciona mesmo com `foco-escrita` e `foco-leitura` desativados e preserva o destino em relação ao posicionamento automático. Ctrl+Clique ou o botão do meio abrem em outra guia. Nenhuma pesquisa ou cabeçalho é criado na nota durante essa navegação.
+
+O Favorito padrão abre https://community.obsidian.md/plugins/prisma no navegador, sem depender de um README local.
 
 ## Prisma
 
@@ -141,6 +150,8 @@ O X de limpar filtros aparece automaticamente quando há um filtro selecionado. 
 
 
 ## Perfis
+
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
 
 O comportamento segue o Relógio Transparente. Um nome identifica um bloco como modelo:
 
