@@ -264,7 +264,7 @@ body.prisma-copy-active .pn-box .prisma-copier { display: inline-flex; align-ite
 .prisma-copy-active .prisma-copier .plugin-copy-section-button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 @media (prefers-reduced-motion: reduce) { .prisma-copy-popover, .prisma-copy-active .prisma-copier { transition: none; } }
 
-body.prisma-elements .markdown-source-view.mod-cm6 .prisma-native-block, body.prisma-elements .markdown-preview-view .prisma-native-block, body.prisma-elements .prisma-native-block.prisma-native-block { border: 0; outline: none; box-shadow: none; scrollbar-width: none; }
-body.prisma-elements .prisma-native-block.prisma-native-block::before, body.prisma-elements .prisma-native-block.prisma-native-block::after { border-color: transparent; outline: none; box-shadow: none; }
-body.prisma-elements .prisma-native-block .prisma-edit-block-control.prisma-edit-block-control { display: none; opacity: 0; pointer-events: none; }
-body.prisma-elements .prisma-native-block::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body.prisma-elements .markdown-source-view.mod-cm6 .prisma-native-block, body.prisma-elements .markdown-preview-view .prisma-native-block, body.prisma-elements .prisma-native-block.prisma-native-block { border: 0 !important; outline: none !important; box-shadow: none !important; scrollbar-width: none !important; }
+body.prisma-elements .prisma-native-block.prisma-native-block::before, body.prisma-elements .prisma-native-block.prisma-native-block::after { border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; }
+body.prisma-elements .prisma-native-block .prisma-edit-block-control.prisma-edit-block-control { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+body.prisma-elements .prisma-native-block::-webkit-scrollbar { display: none !important; width: 0; height: 0; }

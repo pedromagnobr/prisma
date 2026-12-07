@@ -4,7 +4,7 @@
 
 Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Sem divisórias, botões no elemento ou descrições ao passar o mouse.
 
-Versão 1.1.3 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
+Versão 1.2.0 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
 
 ## Instalação
 
@@ -17,8 +17,8 @@ O comando e o botão da barra lateral **Inserir boas-vindas** inserem:
 ````markdown
 ```boas-vindas
 perfil: nenhum
-texto: ***Boas-vindas***
-icone: pagina-inicial
+texto: **Boas-vindas**
+icone: sol
 png-esquerdo: nenhum
 png-direito: nenhum
 recuo: 0
@@ -42,7 +42,9 @@ Os campos não podem se repetir. Use somente `texto`, `png-esquerdo` e `png-dire
 
 ## Ícones
 
-Se `icone` estiver vazio ou ausente, não aparece ícone, como em `icone: nenhum`. O comando de inserção preenche explicitamente `icone: pagina-inicial`. `edicao` usa o lápis, `leitura` usa o ícone nativo do modo de leitura e `favorito` usa a estrela. O botão **Inserir boas-vindas** usa o ícone de edição. Os nomes antigos `obsidian` e `lapis` não são aceitos.
+A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
+
+Se `icone` estiver vazio ou ausente, não aparece ícone, como em `icone: nenhum`. O comando de inserção preenche explicitamente `icone: sol`. `edicao` usa o lápis, `leitura` usa o ícone nativo do modo de leitura e `favorito` usa a estrela. O botão **Inserir boas-vindas** usa o ícone de sol. Os nomes antigos `obsidian` e `lapis` não são aceitos.
 
 Use `icone: nenhum` para ocultar o ícone sem reservar sua altura. `png-esquerdo: nenhum` e `png-direito: nenhum` ocultam as respectivas imagens. Esses valores também são herdados do perfil.
 
@@ -52,7 +54,11 @@ São aceitos todos os nomes dos ícones da Pesquisa nativa, exceto os níveis de
 pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, menu-recolhivel, configuracao, explorador de arquivo, procurar, marcadores, site
 ```
 
-Também estão disponíveis `leitura`, `edicao`, `nota`, `cofre`, `data`, `hora`, `limpar`, `cafe`, `cha`, `sol` e `lua`. `data` usa o calendário e `hora` usa o relógio. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema.
+Também estão disponíveis `prisma`, `leitura`, `edicao`, `nota`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol` e `lua`. `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
+
+```text
+icone: prisma
+```
 
 ## Frase formatada
 

@@ -1314,10 +1314,10 @@ function referenceTarget(target) {
   const separator = destination.indexOf('#');
   return { note: (separator < 0 ? destination : destination.slice(0, separator)).trim(), profileName: separator < 0 ? null : destination.slice(separator + 1).trim().normalize('NFC'), displayName: alias < 0 ? null : target.slice(alias + 1).trim() };
 }
-function referenceTitle(target, file = null) {
+function referenceTitle(target, file = null, embedded = false) {
   const { note, displayName } = referenceTarget(target);
   const title = file?.basename || file?.name?.replace(/\.md$/i, '') || (file?.path || note).replace(/^.*[\\/]/, '').replace(/\.md$/i, '');
-  return displayName || 'Pesquisando em ' + title;
+  return displayName || (embedded ? 'Pesquisando em ' : 'Pesquisar em ') + title;
 }
 function referenceProfile(source) {
   try { const profile = profileValue(configFields(source).perfil); return profile?.name || profile?.profileName || null; } catch (_) { return null; }
@@ -1381,7 +1381,7 @@ async function referenceData(plugin, target, sourcePath, trackedPath = '', embed
   const block = referenceBlock(source, profileName);
   if (profileName !== null && !block) throw Error('Perfil de pesquisa inválido.');
   const options = boxOptions(block?.source || 'elementos: tags, link-interno, link-externo, anexos, h1, h2, h3, h4, h5, h6', file.path);
-  return { file, source, options, profileName, block: block ? { ...block, line: block.line - 1 } : null, title: referenceTitle(target, file) };
+  return { file, source, options, profileName, block: block ? { ...block, line: block.line - 1 } : null, title: referenceTitle(target, file, embedded) };
 }
 function destinationState(state) {
   return !!state && typeof state === 'object' && ['line', 'startLoc', 'endLoc', 'cursor', 'selection', 'selections', 'subpath', 'heading', 'block'].some(key => state[key] !== undefined && state[key] !== null && state[key] !== '');
@@ -1561,7 +1561,7 @@ function referenceAnchor(plugin, doc, target, sourcePath, owner) {
 class ProfileReference extends MarkdownRenderChild {
   constructor(container, plugin, target, sourcePath, measure = null) {
     super(container); this.plugin = plugin; this.target = target; this.sourcePath = sourcePath; this.measure = measure; this.disposed = false;
-    try { this.targetPath = searchReferenceFile(plugin.app, referenceTarget(target).note || sourcePath, sourcePath).path; } catch (_) {}
+    try { this.targetFile = searchReferenceFile(plugin.app, referenceTarget(target).note || sourcePath, sourcePath); this.targetPath = this.targetFile.path; } catch (_) {}
   }
   onload() {
     const app = this.plugin.app;
@@ -1587,17 +1587,20 @@ class ProfileReference extends MarkdownRenderChild {
       const changed = this.anchor.textContent !== data.title || this.containerEl.firstChild !== this.anchor;
       if (this.anchor.textContent !== data.title) this.anchor.textContent = data.title;
       if (this.containerEl.firstChild !== this.anchor) this.containerEl.replaceChildren(this.anchor);
+      this.containerEl.removeAttribute('aria-busy');
       if (changed) this.measure?.();
     } catch (_) {
-      if (!this.disposed && this.request === request && this.plugin.running && this.containerEl.firstElementChild?.getAttribute('role') !== 'alert') { this.containerEl.replaceChildren(referenceError(this.containerEl.ownerDocument)); this.measure?.(); }
+      if (!this.disposed && this.request === request && this.plugin.running && this.containerEl.firstElementChild?.getAttribute('role') !== 'alert') { this.containerEl.replaceChildren(referenceError(this.containerEl.ownerDocument)); this.containerEl.removeAttribute('aria-busy'); this.measure?.(); }
     }
   }
   onunload() { this.disposed = true; this.request = null; }
 }
 function referenceLink(plugin, doc, target, sourcePath, owner, measure = null) {
   if (!referenceTarget(target).profileName) return referenceError(doc);
-  const host = doc.createElement('span'); host.appendChild(referenceError(doc));
-  owner.addChild(new ProfileReference(host, plugin, target, sourcePath, measure));
+  const host = doc.createElement('span'); host.setAttribute('aria-busy', 'true');
+  const reference = new ProfileReference(host, plugin, target, sourcePath, measure);
+  const pending = host.appendChild(doc.createElement('a')); pending.className = 'pn-search-link'; pending.textContent = referenceTitle(target, reference.targetFile); pending.setAttribute('aria-disabled', 'true');
+  owner.addChild(reference);
   return host;
 }
 function renderSearchReferences(plugin, element, context) {
@@ -2070,9 +2073,9 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\ntexto: ***Boas-vindas***\nicone: pagina-inicial\npng-esquerdo: nenhum\npng-direito: nenhum\nrecuo: 0\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\ntexto: **Boas-vindas**\nicone: sol\npng-esquerdo: nenhum\npng-direito: nenhum\nrecuo: 0\n```\n';
 const NATIVE_ICONS = {
-  leitura: ['book-open'], edicao: ['pencil'], favorito: ['star'], nota: ['file-text'], cofre: ['vault'], data: ['calendar-days'], hora: ['clock'],
+  prisma: ['pyramid'], leitura: ['book-open'], edicao: ['pencil'], favorito: ['star'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   'pagina-inicial': ['home'], 'nota-diaria': ['calendar-days'], tags: ['tags'],
   'link-interno': ['link'], 'link-externo': ['external-link'], anexos: ['paperclip'],
   'troca-rapida': ['arrow-left-right'], 'menu-recolhivel': ['panel-left'],
@@ -2091,7 +2094,7 @@ const profileValue = ProfileSettings.value;
 function options(source, configPath = '') {
   const raw = fields(source);
   const icon = (raw.icone || 'nenhum').toLowerCase();
-  if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, leitura, edicao, favorito, cafe, cha, sol, lua, nota, cofre, data, hora ou um nome de ícone da pesquisa nativa, exceto h1–h6.');
+  if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, prisma, sol, lua, leitura, edicao, favorito, cafe, cha, nota, cofre, relogio ou um nome de ícone da pesquisa nativa, exceto h1–h6.');
   const inset = raw.recuo || '0';
   if (!/^[0-3]$/.test(inset)) throw Error('Use recuo: 0, 1, 2 ou 3.');
   const phrase = raw.texto && raw.texto.toLocaleLowerCase('pt-BR') !== 'nenhum' ? raw.texto : '';
@@ -2272,8 +2275,8 @@ module.exports = class BoasVindas extends Plugin {
     }));
     this.registerEvent(this.app.metadataCache.on('resolved', () => { this.profileFiles.clear(); this.refreshAll(); }));
     const insert = editor => { editor.replaceSelection((editor.getCursor('from').ch ? '\n' : '') + INSERT); };
-    this.addCommand({ id: 'inserir-boas-vindas', name: 'Inserir boas-vindas', icon: 'pencil', editorCallback: insert });
-    this.addRibbonIcon('pencil', 'Inserir boas-vindas', () => {
+    this.addCommand({ id: 'inserir-boas-vindas', name: 'Inserir boas-vindas', icon: 'sun', editorCallback: insert });
+    this.addRibbonIcon('sun', 'Inserir boas-vindas', () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir as boas-vindas.'); return; }
       insert(view.editor);
@@ -2449,20 +2452,29 @@ class ElementControls extends ElementComponent {
     if (changed || refresh) for (const box of this.plugin.search.boxes) box.schedule(true);
   }
   watchDocument(doc) {
-    if (this.documents.has(doc) || !doc.body) return;
+    if (!doc.body) return;
+    if (!doc.body.classList.contains('prisma-elements')) doc.body.classList.add('prisma-elements');
+    this.markBlocks(doc.body);
+    if (this.documents.has(doc)) return;
     const button = doc.createElement('button'); button.className = 'prisma-copy-popover clickable-icon'; button.type = 'button';
     button.setAttribute('aria-label', 'Copiar seção'); elementIcon(button, 'copy'); doc.body.appendChild(button);
     const state = { doc, button, generation: 0 }; this.documents.set(doc, state);
-    doc.body.classList.add('prisma-elements'); this.markBlocks(doc.body); this.updateMobileRibbon(doc.body);
+    const ownerKey = Symbol.for('prisma-element-controls');
+    const owners = doc[ownerKey] ||= new Set(); owners.add(this);
+    this.updateMobileRibbon(doc.body);
     const Observer = doc.defaultView?.MutationObserver;
     if (Observer) {
       const observer = new Observer(records => {
         for (const record of records) {
+          if (record.type === 'attributes') {
+            if (record.target === doc.body && !doc.body.classList.contains('prisma-elements')) doc.body.classList.add('prisma-elements');
+            this.markBlocks(record.target);
+          }
           for (const node of record.addedNodes) if (node.nodeType === 1) { this.markBlocks(node); this.updateMobileRibbon(node); }
           if (record.target.nodeType === 1 && record.target.closest?.('.menu-item')) this.updateMobileRibbon(record.target);
         }
       });
-      observer.observe(doc.body, { subtree: true, childList: true }); this.register(() => observer.disconnect());
+      observer.observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); this.register(() => observer.disconnect());
     }
     this.registerDomEvent(doc, 'pointerover', event => this.over(state, event));
     this.registerDomEvent(doc, 'pointerout', event => {
@@ -2481,22 +2493,30 @@ class ElementControls extends ElementComponent {
         if (target) await this.copyAt(target.file, target.source, target.line, target.full);
       } catch (error) { new ElementNotice('Prisma: ' + error.message); }
     });
-    this.register(() => { clearTimeout(state.timer); button.remove(); doc.body.classList.remove('prisma-copy-active'); });
-    this.register(() => { doc.body.classList.remove('prisma-elements'); for (const node of doc.querySelectorAll('.prisma-native-block, .prisma-edit-block-control')) node.classList.remove('prisma-native-block', 'prisma-edit-block-control'); });
+    this.register(() => { clearTimeout(state.timer); button.remove(); });
+    this.register(() => {
+      owners.delete(this);
+      if (owners.size) return;
+      delete doc[ownerKey]; doc.body.classList.remove('prisma-elements', 'prisma-copy-active');
+      for (const node of doc.querySelectorAll('.prisma-native-block, .prisma-edit-block-control')) node.classList.remove('prisma-native-block', 'prisma-edit-block-control');
+    });
   }
   markBlocks(root) {
     const content = '.block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas';
-    const excluded = '.internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor';
+    const boundaries = '.markdown-source-view, .markdown-preview-view, .internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor';
+    const containers = '.cm-embed-block, .cm-preview-code-block, .el-pre, ' + content;
     const wrappers = new Set();
     const containing = root.closest?.('.prisma-native-block'); if (containing) wrappers.add(containing);
     const nodes = root.matches?.(content) ? [root, ...root.querySelectorAll(content)] : [...root.querySelectorAll(content)];
     for (const node of nodes) {
-      if (node.closest(excluded)) continue;
-      for (let wrapper = node; wrapper && !wrapper.matches('.markdown-source-view, .markdown-preview-view'); wrapper = wrapper.parentElement) {
-        if (wrapper.matches('.cm-embed-block, .cm-preview-code-block, .el-pre')) { wrapper.classList.add('prisma-native-block'); wrappers.add(wrapper); }
+      for (let wrapper = node; wrapper && !wrapper.matches(boundaries); wrapper = wrapper.parentElement) {
+        if (wrapper.matches(containers)) {
+          if (!wrapper.classList.contains('prisma-native-block')) wrapper.classList.add('prisma-native-block');
+          wrappers.add(wrapper);
+        }
       }
     }
-    for (const wrapper of wrappers) for (const control of wrapper.querySelectorAll('.edit-block-button, .code-block-flair')) if (!control.closest(excluded) && control.closest('.cm-embed-block, .cm-preview-code-block, .el-pre') === wrapper) control.classList.add('prisma-edit-block-control');
+    for (const wrapper of wrappers) for (const control of wrapper.querySelectorAll('.edit-block-button, .code-block-flair')) if (control.closest(containers) === wrapper && !control.classList.contains('prisma-edit-block-control')) control.classList.add('prisma-edit-block-control');
   }
   trackHeadings(element, context) {
     const doc = element.ownerDocument; if (doc) this.watchDocument(doc);
@@ -2620,13 +2640,14 @@ class ElementControls extends ElementComponent {
 
 module.exports = class Prisma extends Plugin {
   async onload() {
+    this.addRibbonIcon('pyramid', 'Prisma 1.2.0', () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer'));
     this.controlData = await this.loadData() || {};
     this.controlSave = Promise.resolve();
     this.search = new SearchPlugin(this.app, this.manifest);
     this.clock = new ClockPlugin(this.app, this.manifest);
     this.welcome = new WelcomePlugin(this.app, this.manifest);
     this.controls = new ElementControls(this);
-    for (const component of [this.search, this.clock, this.welcome]) this.addChild(component);
+    for (const component of [this.welcome, this.clock, this.search]) this.addChild(component);
     this.addChild(this.controls);
     if (!this.controlData.controls) await this.saveControls({ copyVisible: this.controls.copyVisible, position: this.controls.position });
   }

@@ -4,13 +4,13 @@
 
 Elementos nativamente integrados.
 
-**Versão:** 1.1.3 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
+**Versão:** 1.2.0 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
 
-Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral.
+Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral. O botão **Prisma 1.2.0**, com o ícone de pirâmide, abre https://community.obsidian.md/plugins/prisma no navegador. Os botões são adicionados nesta ordem: Prisma 1.2.0, Boas-vindas, Relógio transparente, Pesquisa nativa, Copiadores e Posicionamento.
 
 ## Installation / Instalação
 
-1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.3**. Não use os arquivos automáticos “Source code” para instalar.
+1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.2.0**. Não use os arquivos automáticos “Source code” para instalar.
 2. Crie a pasta `.obsidian/plugins/prisma/` dentro do cofre e coloque os três arquivos nela.
 3. No Obsidian, abra **Configurações → Plugins não oficiais** e ative **Prisma**.
 4. Para atualizar uma instalação existente, substitua os três arquivos e desative e reative o plugin.
@@ -87,15 +87,15 @@ Hora e data em português com fundo transparente. Veja [Relógio Transparente](R
 ````markdown
 ```boas-vindas
 perfil: nenhum
-texto: ***Boas-vindas***
-icone: pagina-inicial
+texto: **Boas-vindas**
+icone: sol
 png-esquerdo: nenhum
 png-direito: nenhum
 recuo: 0
 ```
 ````
 
-Frase formatada, links sem expansão, imagens PNG, ícones e recuo de 0 a 3. Ícone vazio ou omitido significa `nenhum`. Frase vazia, omitida ou `nenhum` não mostra texto nem reserva uma linha. Somente ícone e somente frase têm a mesma altura de base. Veja [Boas-vindas](README-boas-vindas.md).
+Frase formatada, links sem expansão, imagens PNG, ícones e recuo de 0 a 3. Use `icone: prisma` para o ícone nativo `pyramid`, com a cor de destaque do tema. Ícone vazio ou omitido significa `nenhum`. Frase vazia, omitida ou `nenhum` não mostra texto nem reserva uma linha. Somente ícone e somente frase têm a mesma altura de base. Veja [Boas-vindas](README-boas-vindas.md).
 
 ## Um padrão de perfil para os três elementos
 
@@ -124,11 +124,13 @@ Use `!((Sumário))` para incorporar uma pesquisa genérica com Etiquetas, Links 
 
 Use `!((Sumário#perfil))` para incorporar a configuração do perfil `perfil`, ou `((Sumário#perfil))` para abrir essa pesquisa na nota, pronta para digitar. A forma sem `!` exige um perfil válido: `((Sumário))` exibe no lugar da citação um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.**, sem escolher uma pesquisa e sem criar cabeçalhos na nota.
 
-As duas formas válidas são classificadas como **Links internos**. Sem nome personalizado, exibem **Pesquisando em Sumário**. Com `|Nome personalizado`, exibem exatamente **Nome personalizado**, sem prefixo. Por exemplo, `!((Pasta/Nota|Nome personalizado))` usa a pesquisa genérica, enquanto `((Pasta/Nota#perfil|Nome personalizado))` abre a pesquisa do perfil indicado.
+As duas formas válidas são classificadas como **Links internos**. Sem nome personalizado, `((Sumário#perfil))` exibe **Pesquisar em Sumário**, enquanto `!((Sumário#perfil))` exibe **Pesquisando em Sumário**. Com `|Nome personalizado`, exibem exatamente **Nome personalizado**, sem prefixo. Por exemplo, `!((Pasta/Nota|Nome personalizado))` usa a pesquisa genérica, enquanto `((Pasta/Nota#perfil|Nome personalizado))` abre a pesquisa do perfil indicado.
 
 Ao digitar a referência, o menu nativo sugere notas; depois de `#`, sugere somente perfis. Depois de `|`, oferece a interface de **Exibir texto**, com o texto digitado ou aliases da nota. Um perfil inexistente é mostrado imediatamente como erro nativo, sem link ativo. Funciona também no editor nativo dos resultados, em leitura e na visualização ao vivo.
 
 Na visualização ao vivo, a navegação com o cursor revela a sintaxe das referências para edição, inclusive nas pesquisas incorporadas, sem levar o foco ao campo de pesquisa.
+
+As citações de acesso rápido são exibidas na própria linha, sem um bloco de erro provisório que possa deixar espaço extra abaixo do link no Android. O mesmo fluxo é usado no desktop, preservando as linhas escritas na nota.
 
 O espaçamento dos resultados é o mesmo na pesquisa da própria nota e na pesquisa citada, inclusive em prévias e na visualização ao vivo.
 
@@ -138,7 +140,7 @@ Os quatro arquivos `Exemplo*.md` desta pasta podem ser copiados para uma pasta v
 
 No desktop, as setas dos filtros avançam um ícone por clique quando o menu ocupa menos de um terço da largura disponível da tela. Nas larguras maiores, mantêm o avanço até a extremidade. No celular, a navegação continua pelo gesto de arrastar.
 
-Todos os estilos necessários estão em `styles.css`. Os blocos renderizam em leitura e na visualização ao vivo, com o cursor fora do código. Relógio e Boas-vindas também renderizam nas prévias da Pesquisa nativa que incluem seus blocos. Os arquivos `SPSCOM.css` e `Pessoal.css` do kit oferecem as duas personalizações do cofre.
+Todos os estilos necessários estão em `styles.css`. A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados. Os blocos renderizam em leitura e na visualização ao vivo, com o cursor fora do código. Relógio e Boas-vindas também renderizam nas prévias da Pesquisa nativa que incluem seus blocos. Os arquivos `SPSCOM.css` e `Pessoal.css` do kit oferecem as duas personalizações do cofre.
 
 ## Licença
 
@@ -148,8 +150,8 @@ Consulte `LICENSE` e `NOTICE`. O relógio deriva do Obsidian Widgets de Rafael V
 
 Nesta distribuição, o código está em `main.js`. Com Node.js instalado, execute `npm run build` para validar sua sintaxe, sem instalar dependências. Se houver `src/main.js`, o comando o copia para a raiz antes da validação.
 
-Para publicar esta versão, confirme `version: 1.1.3` em `manifest.json`, crie a tag **1.1.3** sem `v` e use o título **Prisma 1.1.3**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
+Para publicar esta versão, confirme `version: 1.2.0` em `manifest.json`, crie a tag **1.2.0** sem `v` e use o título **Prisma 1.2.0**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
 
 ### Anexos da release
 
-Este pacote contém os arquivos do plugin, exemplos e documentação. Para publicar a release **Prisma 1.1.3**, envie `main.js`, `manifest.json` e `styles.css` diretamente aos anexos da release. Se houver uma automação de publicação instalada no repositório, confirme que ela usa esses arquivos e a versão 1.1.3. Os arquivos automáticos “Source code” e os ZIPs completos não substituem os três anexos.
+Este pacote contém os arquivos do plugin, exemplos e documentação. Para publicar a release **Prisma 1.2.0**, envie `main.js`, `manifest.json` e `styles.css` diretamente aos anexos da release. Se houver uma automação de publicação instalada no repositório, confirme que ela usa esses arquivos e a versão 1.2.0. Os arquivos automáticos “Source code” e os ZIPs completos não substituem os três anexos.
