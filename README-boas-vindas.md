@@ -4,7 +4,7 @@
 
 Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Sem divisórias, botões no elemento ou descrições ao passar o mouse.
 
-Versão 1.2.0 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
+[pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
 
 ## Instalação
 
@@ -51,7 +51,7 @@ Use `icone: nenhum` para ocultar o ícone sem reservar sua altura. `png-esquerdo
 São aceitos todos os nomes dos ícones da Pesquisa nativa, exceto os níveis de títulos:
 
 ```text
-pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, menu-recolhivel, configuracao, explorador de arquivo, procurar, marcadores, site
+pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracao, explorador-de-arquivos, procurar, marcadores, site
 ```
 
 Também estão disponíveis `prisma`, `leitura`, `edicao`, `nota`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol` e `lua`. `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.

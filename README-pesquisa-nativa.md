@@ -4,7 +4,7 @@
 
 Pesquise e edite nesta nota com a experiência nativa do Obsidian.
 
-**Versão:** 1.2.0 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
+**Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
 
 ## Instalação
 
@@ -73,9 +73,9 @@ Cada campo deve aparecer uma única vez. Nomes de campo não diferenciam maiúsc
 
 Use `foco-escrita: verdadeiro` para chegar à caixa já podendo digitar na visualização ao vivo, ou `foco-leitura: verdadeiro` para fazer o mesmo em leitura. Em cada modo, apenas a primeira caixa com o foco correspondente ativo, na ordem da nota, recebe o foco. Os campos vazios ou ausentes equivalem a `falso`.
 
-Esses campos fazem parte da configuração herdada do perfil. Eles atuam somente na abertura comum da nota. Links para títulos, blocos, posições específicas, coordenadas da nota e o acesso direto por `((Nota))` preservam o destino solicitado. Quando os campos estão desativados, não alteram a posição nem o foco escolhido por outro plugin. Uma interação do usuário encerra a tentativa automática, para preservar a escolha de onde clicar ou digitar.
+Esses campos fazem parte da configuração herdada do perfil. Eles atuam na abertura comum da nota e ao alternar entre leitura e edição, conforme o modo atual. Links para títulos, blocos, posições específicas, coordenadas da nota e o acesso direto por `((Nota))` preservam o destino solicitado. Quando os campos estão desativados, não alteram a posição nem o foco escolhido por outro plugin. Uma interação do usuário encerra a tentativa automática, para preservar a escolha de onde clicar ou digitar.
 
-No Prisma, o foco é tentado somente ao entrar na nota ou reabrir o aplicativo, conforme o modo daquela entrada. Trocar leitura por edição ou abrir e fechar menus e painéis laterais não dispara outra tentativa.
+O foco é reavaliado ao entrar na nota, reabrir o aplicativo e alternar leitura e edição. Abrir e fechar menus e painéis laterais não dispara outra tentativa. O retorno nativo ao primeiro caractere não é tratado como navegação direcionada.
 
 ## Incorporar a pesquisa de outra nota
 
@@ -135,7 +135,7 @@ Clicar no espaço vazio fora do campo não ativa a escrita; a entrada programada
 Ordem de `todos`:
 
 ```text
-pagina-inicial, favorito, nota-diaria, tags, h1, h2, h3, h4, h5, h6, link-interno, link-externo, anexos, troca-rapida, menu-recolhivel, configuracao, explorador de arquivo, procurar, marcadores, site
+pagina-inicial, favorito, nota-diaria, tags, h1, h2, h3, h4, h5, h6, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracao, explorador-de-arquivos, procurar, marcadores, site
 ```
 
 Para mudar a ordem ou escolher apenas alguns botões, liste cada um individualmente:
@@ -208,19 +208,21 @@ Os títulos e o conteúdo são renderizados pelo Markdown nativo. Por exemplo, `
 
 Blocos do Relógio Transparente são renderizados pelo próprio plugin nos resultados, quando ele está ativo. O Copiar Seção também disponibiliza seus botões nos títulos dos resultados, respeitando os níveis, o modo de exibição e as opções de cópia configurados nele. A cópia usa a seção original da nota, incluindo ou excluindo subseções conforme essas opções.
 
-Nos links `[[...]]` e `![[...]]`, o destino sem extensão ou com extensão `.md` pertence a Links internos. Qualquer outra extensão pertence a Anexos. A presença de `!` não muda essa classificação. Apelidos e referências a títulos não interferem nela.
+Nos links `[[...]]` e `![[...]]`, o destino sem extensão ou com extensão `.md` pertence a Links internos quando a nota existe. Destinos inexistentes são tratados como texto pelo filtro; sua aparência apagada permanece igual. Qualquer outra extensão pertence a Anexos. A presença de `!` não muda essa classificação. Apelidos e referências a títulos não interferem nela.
 
 Os filtros h1–h6 preservam a prévia completa da seção, incluindo subseções até o próximo título nomeado de nível igual ou superior. Buscar pelo próprio título também pode mostrar a seção completa. Títulos vazios, como `#` puro, e o conteúdo diretamente subordinado a eles ficam fora da busca e da prévia. Eles não bloqueiam subseções nomeadas seguintes.
 
-Os filtros de links, etiquetas e anexos mostram prévias compactas, com até três linhas ou blocos correspondentes e altura limitada. A busca pelo conteúdo, a partir de quatro caracteres, também prefere os trechos correspondentes. Os melhores resultados de título vêm primeiro. Links e formatação Markdown permanecem completos; o botão de expandir dá acesso à seção original.
+Os filtros de links, etiquetas e anexos mostram os trechos correspondentes de cada seção, sem limitar sua quantidade; prévias longas permitem rolar todo o conteúdo pela barra lateral. Na busca por texto, se o conteúdo direto da seção tiver até dez linhas e 800 caracteres, a prévia mostra esse conteúdo completo. Seções maiores mostram os trechos que comprovam a correspondência. Listas, tabelas, buscas por data e filtros de tipos mantêm a seleção específica. Resultados no título vêm primeiro, seguidos dos que reúnem as palavras na mesma linha e, depois, dos que as encontram em linhas diferentes. Links e formatação Markdown permanecem completos; o botão de expandir dá acesso à seção original.
 
-Buscas mais específicas consideram o início das palavras: `relat` encontra `relatório`, e `data` não encontra `metadados`. As palavras não são combinadas entre linhas independentes. Datas precisam aparecer de forma contínua: ao digitar `2026-12-02`, a prévia não inclui os outros dias daquele mês. A digitação parcial de uma data continua funcionando.
+Buscas mais específicas consideram o início das palavras: `relat` encontra `relatório`, e `data` não encontra `metadados`. As palavras podem aparecer em qualquer ordem, em linhas ou parágrafos diferentes do conteúdo direto da mesma seção. O título da própria seção participa da busca. Conteúdos de subseções distintas, linhas diferentes de uma tabela e itens diferentes de uma lista não são combinados. Números de itens de listas não contam como conteúdo pesquisado. Um número completo, como `2`, não corresponde a `20` ou `12`. Datas precisam aparecer de forma contínua: ao digitar `2026-12-02`, a prévia não inclui os outros dias daquele mês. A digitação parcial de uma data continua funcionando.
 
-Cada trecho é exibido uma única vez. Prévias completas não repetem suas subseções como resultados separados. Nos filtros de tipos, itens idênticos repetidos são reunidos; links com destinos diferentes continuam distintos.
+Cada trecho é exibido uma única vez. Prévias completas não repetem suas subseções como resultados separados. Itens repetidos na mesma seção são reunidos; ocorrências em seções diferentes e links com destinos diferentes permanecem disponíveis.
 
 Links para notas ainda não criadas usam o estilo de link não resolvido do tema. Notas existentes, mas vazias ou contendo somente propriedades e comentários, recebem a mesma aparência mais clara. Ao criar ou preencher a nota, o estilo é atualizado. Essa verificação é armazenada em cache para evitar releituras desnecessárias.
 
-Citações expandidas, como `![[Nota]]` e `![[Nota#Título]]`, preservam a apresentação nativa do Obsidian: moldura, identificação, controles, dicas e acesso à origem, conforme disponibilizados pelo aplicativo e pelo tema. A incorporação não é cortada pela altura das prévias compactas. Os controles próprios da caixa continuam sem dicas ao passar o mouse.
+As prévias com conteúdo além da altura visível têm uma barra própria à direita, mostrada ao passar o mouse pela seção e sempre disponível no celular, inclusive em links internos, links externos, anexos e filtros de títulos. Setas de subir e descer ficam abaixo dos controles de edição e expansão quando há rolagem. O conteúdo é renderizado antes de medir a rolagem; mover a barra não refaz a pesquisa nem o Markdown. Seções curtas permanecem inteiras. Todos os trechos correspondentes permanecem acessíveis pela rolagem. No computador, use a roda do mouse, arraste a barra, clique nas setas ou use o teclado ao focar a prévia. No celular, arrastar o texto rola a própria seção; arrastar o texto do título também rola essa seção quando há conteúdo escondido. Arrastar a área vazia move a lista de resultados. Se a seção couber na prévia, ou o gesto pelo título partir do limite do conteúdo naquela direção, o gesto move os resultados. Links, edição e expansão continuam disponíveis.
+
+Citações expandidas, como `![[Nota]]` e `![[Nota#Título]]`, preservam a moldura, identificação, controles e acesso à origem do Obsidian. Conteúdo incorporado maior que a prévia pode ser percorrido pela rolagem do resultado. As dicas ao passar o mouse ficam ocultas em toda a pesquisa e nos seus resultados. Os controles próprios da caixa continuam sem dicas ao passar o mouse.
 
 O botão de expandir seleciona o título e o conteúdo subordinado no corpo original da mesma nota, fora da busca. A mesma guia entra em edição quando necessário, sem abrir outra nota ou guia.
 
@@ -261,15 +263,15 @@ A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos t
 
 Fundo transparente, fonte e cores herdadas do tema e do CSS do Obsidian. A lupa e os ícones mantêm a cor normal. Apenas o contorno recebe a cor de destaque ao focar a caixa ou selecionar um filtro.
 
-Os botões ficam à esquerda e na mesma linha, alinhados à borda da caixa. Não há barra de rolagem: no celular, arraste; no PC, use as setas que aparecem ao passar o mouse quando necessário. A contagem de resultados mantém seu recuo próprio.
+Os botões ficam à esquerda e na mesma linha, alinhados à borda da caixa. A faixa de filtros não tem barra de rolagem: no celular, arraste; no PC, use as setas que aparecem ao passar o mouse quando necessário. A contagem de resultados mantém seu recuo próprio.
 
 Não há descrições ao passar o mouse. Os nomes acessíveis dos controles são mantidos para leitores de tela.
 
-Quando a navegação direciona o foco ao próprio bloco, ele é transferido para a escrita. Abrir a nota ou passar o mouse não captura o foco. Botões e links escolhidos continuam sendo os alvos da navegação.
+Quando a navegação direciona o foco ao próprio bloco, ele é transferido para a escrita. Sem foco automático habilitado, abrir a nota ou passar o mouse não captura o foco. Botões e links escolhidos continuam sendo os alvos da navegação.
 
 ## Exemplos
 
-Copie `Exemplo.md` para o cofre para experimentar os filtros e definir o perfil chamado `perfil`. `Exemplo Perfil.md` mostra uma caixa que usa esse modelo.
+Copie `Exemplo Pesquisa Nativa.md` para o cofre para experimentar os filtros e definir o perfil chamado `perfil`. `Exemplo Perfil Pesquisa Nativa.md` mostra uma caixa que usa esse modelo.
 
 A busca é local, não altera a nota e não coleta dados. Destinos externos são abertos apenas quando seus botões são acionados. O código em `main.js` é legível, sem comentários, e não exige compilação.
 
@@ -277,11 +279,11 @@ Licença MIT. Veja `LICENSE`.
 
 ## Atalhos nativos
 
-`menu-recolhivel` alterna a barra lateral esquerda e vem antes do Explorador de arquivos. O explorador usa o ícone de pasta simples. Etiquetas fica antes de h1 na ordem de `todos`.
+**Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda e vem antes do Explorador de Arquivos. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples. Etiquetas fica antes de h1 na ordem de `todos`.
 
 Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco.
 
-`explorador de arquivo`, `procurar`, `marcadores` e `configuracao` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
+`explorador-de-arquivos`, `procurar`, `marcadores` e `configuracao` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
 
 A lupa da faixa lateral mostra a dica **Inserir a pesquisa nativa**. Os controles da caixa continuam sem dicas ao passar o mouse.
 
