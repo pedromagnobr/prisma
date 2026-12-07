@@ -92,13 +92,13 @@ Cada linha acima é uma alternativa. Use um único campo por lado. Nomes sem ext
 
 ## Perfis
 
-`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.perfil` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
 
 Um nome identifica o próprio bloco como modelo:
 
 ````markdown
 ```boas-vindas
-perfil: principal
+perfil: perfil
 texto: Boas-vindas ao meu cofre
 png-esquerdo: [[Anexos/logotipo.png]]
 icone: cafe
@@ -109,7 +109,7 @@ png-direito: [[Anexos/simbolo.png]]
 Para usar esse modelo em outra nota:
 
 ```text
-perfil: [[Sumário]].perfil.principal
+perfil: [[Sumário]].perfil.perfil
 ```
 
 Também é possível indicar a linha de abertura do bloco, contando a partir de 1 e incluindo propriedades e linhas vazias:

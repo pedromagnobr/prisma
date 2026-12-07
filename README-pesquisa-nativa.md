@@ -83,32 +83,32 @@ Use `!((Sumário))` para exibir uma pesquisa genérica vinculada ao conteúdo de
 
 ```markdown
 !((Sumário))
-!((Sumário|Menu principal))
+!((Sumário|Texto personalizado))
 ```
 
-A segunda forma mostra exatamente **Menu principal**, sem prefixo. O nome personalizado muda somente o texto exibido; o conteúdo pesquisado continua sendo o da nota citada.
+A segunda forma mostra exatamente **Texto personalizado**, sem prefixo. O nome personalizado muda somente o texto exibido; o conteúdo pesquisado continua sendo o da nota citada.
 
 Para incorporar a configuração de um perfil existente, informe-o após `#`:
 
 ```markdown
-!((Sumário#principal))
-!((Sumário#principal|Menu principal))
+!((Sumário#perfil))
+!((Sumário#perfil|Texto personalizado))
 ```
 
-Nesse caso, usa a primeira caixa com o perfil `principal`, na ordem do arquivo. O perfil diferencia maiúsculas e minúsculas. Se ele não existir, aparece um aviso, sem escolher outro perfil.
+Nesse caso, usa a primeira caixa com o perfil `perfil`, na ordem do arquivo. O perfil diferencia maiúsculas e minúsculas. Se ele não existir, a incorporação mostra o bloco nativo **Prisma: Perfil de pesquisa inválido.**, sem escolher outro perfil.
 
-A forma sem exclamação abre a nota e focaliza uma pesquisa já existente. Ela exige um perfil válido:
+A forma sem exclamação abre a nota e focaliza uma pesquisa já existente. Ela exige um perfil válido. O perfil é validado ao renderizar a citação, e alterações na nota de origem atualizam a validação. Um perfil ausente ou inexistente exibe o bloco nativo **Prisma: Perfil de pesquisa inválido.**, sem link ativo.
 
 ```markdown
-((Sumário#principal))
-((Sumário#principal|Menu principal))
+((Sumário#perfil))
+((Sumário#perfil|Texto personalizado))
 ```
 
-`((Sumário))` e `((Sumário|Menu principal))` exibem, no lugar da citação, um bloco de código nativo com **Prisma: Pesquisa citada com perfil inválido** A mensagem é exibida sem ponto final e substitui também qualquer nome personalizado. Não há link nem aviso ao clicar, e nenhuma pesquisa ou cabeçalho é criado na nota. Essa exigência se mantém mesmo que a nota tenha apenas uma pesquisa ou um único perfil.
+`((Sumário))` e `((Sumário|Texto personalizado))` exibem, no lugar da citação, um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.** A mensagem termina com ponto final e substitui também qualquer nome personalizado. Não há link nem aviso ao clicar, e nenhuma pesquisa ou cabeçalho é criado na nota. Essa exigência se mantém mesmo que a nota tenha apenas uma pesquisa ou um único perfil.
 
-Sem nome personalizado, links e incorporações mostram **Pesquisando em Sumário**, usando o nome da nota sem a pasta. Com `|texto`, mostram exatamente **texto**, sem prefixo. O nome é herdado da citação, independentemente do campo `texto` ou do perfil de origem.
+Links com perfil válido e incorporações sem nome personalizado mostram **Pesquisando em Sumário**, usando o nome da nota sem a pasta. Com `|texto`, mostram exatamente **texto**, sem prefixo. O nome é herdado da citação, independentemente do campo `texto` ou do perfil de origem.
 
-Ao digitar `((` ou `!((`, o menu nativo sugere notas. Depois de `#`, sugere somente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Títulos e conteúdo não aparecem nessa lista. As sugestões preservam um nome personalizado já escrito após o cursor. Depois de `|`, o nome é editado livremente, sem sugestões de destinos.
+Ao digitar `((` ou `!((`, o menu nativo sugere notas. Depois de `#`, sugere somente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Títulos e conteúdo não aparecem nessa lista. As sugestões preservam um nome personalizado já escrito após o cursor. Depois de `|`, a lista continua aberta usando a renderização nativa de **Exibir texto** do Obsidian. Ela mostra o nome digitado, permite confirmá-lo com Enter e oferece aliases da nota quando disponíveis. Tab confirma e seleciona o texto para edição. A nota e o perfil escolhidos são preservados.
 
 Use o caminho completo quando houver notas de mesmo nome, como `!((Pasta/Minha nota))`. Links e incorporações válidos são classificados como **Links internos** no filtro. O perfil após `#` faz parte do destino e não é classificado como etiqueta. Exemplos dentro de blocos de código não são incorporados.
 
@@ -151,7 +151,7 @@ O X de limpar filtros aparece automaticamente quando há um filtro selecionado. 
 
 ## Perfis
 
-`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.perfil` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
 
 O comportamento segue o Relógio Transparente. Um nome identifica um bloco como modelo:
 
@@ -162,7 +162,7 @@ elementos: todos
 pagina-inicial: [[Página Inicial]]
 site: https://pedromx.com
 favorito: [[Minha Nota]]
-perfil: principal
+perfil: perfil
 ```
 ````
 
@@ -177,7 +177,7 @@ elementos: tags, link-interno
 pagina-inicial:
 site: https://pedromx.com
 favorito:
-perfil: [[Sumário]].perfil.principal
+perfil: [[Sumário]].perfil.perfil
 ```
 ````
 
@@ -265,7 +265,7 @@ Quando a navegação direciona o foco ao próprio bloco, ele é transferido para
 
 ## Exemplos
 
-Copie `Exemplo.md` para o cofre para experimentar os filtros e definir o perfil principal. `Exemplo Perfil.md` mostra uma caixa que usa esse modelo.
+Copie `Exemplo.md` para o cofre para experimentar os filtros e definir o perfil chamado `perfil`. `Exemplo Perfil.md` mostra uma caixa que usa esse modelo.
 
 A busca é local, não altera a nota e não coleta dados. Destinos externos são abertos apenas quando seus botões são acionados. O código em `main.js` é legível, sem comentários, e não exige compilação.
 

@@ -18,7 +18,7 @@ recuo: 0
 ## Com imagens
 
 ```boas-vindas
-perfil: principal
+perfil: perfil
 texto: **Boas-vindas** ao *meu cofre*
 png-esquerdo: [[Anexos/imagem1.png]]
 icone: leitura
@@ -62,10 +62,10 @@ Se o campo `icone` estiver vazio ou ausente, não aparece ícone. Para testar a 
 
 ## Usar o modelo de outra nota
 
-O exemplo abaixo usa o perfil principal de uma nota chamada Sumário. Se ele não existir, usa a frase e o ícone locais.
+O exemplo abaixo usa o perfil chamado `perfil` de uma nota chamada Sumário. Se ele não existir, usa a frase e o ícone locais.
 
 ```boas-vindas
-perfil: [[Sumário]].perfil.principal
+perfil: [[Sumário]].perfil.perfil
 texto: Boas-vindas
 png-esquerdo:
 icone: sol

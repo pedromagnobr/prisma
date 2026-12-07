@@ -99,20 +99,20 @@ Frase formatada, links sem expansão, imagens PNG, ícones e recuo de 0 a 3. Íc
 
 ## Um padrão de perfil para os três elementos
 
-`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.perfil` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
 
 O comportamento é o mesmo da Pesquisa nativa:
 
 | Valor de `perfil` | Comportamento |
 | --- | --- |
 | `nenhum`, vazio ou omitido | Usa somente os valores locais. |
-| `principal` | Identifica o próprio bloco como modelo com esse nome. |
-| `[[Sumário]].perfil.principal` | Usa o modelo desse nome na nota indicada. |
+| `perfil` | Identifica o próprio bloco como modelo com esse nome. |
+| `[[Sumário]].perfil.perfil` | Usa o modelo desse nome na nota indicada. |
 | `[[Sumário]].linha.13` | Usa o bloco que começa na linha 13 da nota indicada. |
 
 A linha é contada a partir de 1, incluindo propriedades e linhas vazias, e deve apontar para a abertura do bloco. Uma referência válida herda a configuração inteira do modelo, sem misturar valores locais. Links e imagens herdados são resolvidos a partir da nota do modelo. A pesquisa continua limitada à nota que contém a caixa.
 
-Cada tipo procura somente modelos do mesmo tipo. Uma nota pode conter um modelo `principal` de cada elemento. Nomes de perfil diferenciam maiúsculas de minúsculas; use `_` no lugar de espaços. Um nome sozinho não procura um modelo pelo cofre.
+Cada tipo procura somente modelos do mesmo tipo. Uma nota pode conter um modelo `perfil` de cada elemento. Nomes de perfil diferenciam maiúsculas de minúsculas; use `_` no lugar de espaços. Um nome sozinho não procura um modelo pelo cofre.
 
 Referências inexistentes, incoerentes, em ciclo ou apontando para configurações inválidas usam silenciosamente a configuração local. Os campos não podem se repetir. Não existem parâmetros alternativos de perfil nem mensagens de sincronização.
 
@@ -122,11 +122,11 @@ Os erros de sintaxe têm apenas o prefixo **Prisma:**, sem repetir o nome do com
 
 Use `!((Sumário))` para incorporar uma pesquisa genérica com Etiquetas, Links internos, Links externos, Anexos e h1–h6. Sem `#perfil`, essa incorporação não herda nenhuma caixa ou perfil da nota. Ela também funciona se a nota não tiver pesquisa configurada.
 
-Use `!((Sumário#principal))` para incorporar a configuração do perfil `principal`, ou `((Sumário#principal))` para abrir essa pesquisa na nota, pronta para digitar. A forma sem `!` exige um perfil válido: `((Sumário))` exibe no lugar da citação um bloco de código nativo com **Prisma: Pesquisa citada com perfil inválido**, sem escolher uma pesquisa e sem criar cabeçalhos na nota.
+Use `!((Sumário#perfil))` para incorporar a configuração do perfil `perfil`, ou `((Sumário#perfil))` para abrir essa pesquisa na nota, pronta para digitar. A forma sem `!` exige um perfil válido: `((Sumário))` exibe no lugar da citação um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.**, sem escolher uma pesquisa e sem criar cabeçalhos na nota.
 
-As duas formas válidas são classificadas como **Links internos**. Sem nome personalizado, exibem **Pesquisando em Sumário**. Com `|Nome personalizado`, exibem exatamente **Nome personalizado**, sem prefixo. Por exemplo, `!((Pasta/Nota|Nome personalizado))` usa a pesquisa genérica, enquanto `((Pasta/Nota#principal|Nome personalizado))` abre a pesquisa do perfil indicado.
+As duas formas válidas são classificadas como **Links internos**. Sem nome personalizado, exibem **Pesquisando em Sumário**. Com `|Nome personalizado`, exibem exatamente **Nome personalizado**, sem prefixo. Por exemplo, `!((Pasta/Nota|Nome personalizado))` usa a pesquisa genérica, enquanto `((Pasta/Nota#perfil|Nome personalizado))` abre a pesquisa do perfil indicado.
 
-Ao digitar a referência, o menu nativo sugere notas; depois de `#`, sugere somente perfis. Funciona também no editor nativo dos resultados, em leitura e na visualização ao vivo.
+Ao digitar a referência, o menu nativo sugere notas; depois de `#`, sugere somente perfis. Depois de `|`, oferece a interface de **Exibir texto**, com o texto digitado ou aliases da nota. Um perfil inexistente é mostrado imediatamente como erro nativo, sem link ativo. Funciona também no editor nativo dos resultados, em leitura e na visualização ao vivo.
 
 Na visualização ao vivo, a navegação com o cursor revela a sintaxe das referências para edição, inclusive nas pesquisas incorporadas, sem levar o foco ao campo de pesquisa.
 

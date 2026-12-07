@@ -1,11 +1,11 @@
-# Relógio principal
+# Modelo do relógio
 
 Copie esta nota para uma pasta visível do cofre e renomeie a cópia para **Exemplo Relógio Transparente.md**. Essa será a nota usada pela referência abaixo.
 
 O relógio não mostra descrições ao passar o mouse. A identificação do botão de inserir permanece na barra lateral.
 
 ```relogio-transparente
-perfil: principal
+perfil: perfil
 ajuste: 0ms
 formato: 24h
 fuso: UTC-03:00
@@ -13,10 +13,10 @@ fuso: UTC-03:00
 
 ## Mesmo perfil
 
-O relógio abaixo usa a configuração do principal. Mude o formato do modelo para `12h` para observar os dois acompanharem a alteração.
+O relógio abaixo usa a configuração do perfil `perfil`. Mude o formato do modelo para `12h` para observar os dois acompanharem a alteração.
 
 ```relogio-transparente
-perfil: [[Exemplo Relógio Transparente]].perfil.principal
+perfil: [[Exemplo Relógio Transparente]].perfil.perfil
 ajuste: 0ms
 formato: 24h
 fuso: UTC-03:00

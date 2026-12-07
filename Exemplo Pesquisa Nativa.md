@@ -6,7 +6,7 @@ pagina-inicial: [[Exemplo Pesquisa Nativa#Projetos]]
 favorito: [[Exemplo Pesquisa Nativa#Referências]]
 site: https://obsidian.md
 elementos: todos
-perfil: principal
+perfil: perfil
 ```
 
 # *Projetos*
@@ -64,21 +64,21 @@ Troque Sumário pelo nome de uma nota existente. Esta incorporação usa a pesqu
 Para usar uma pesquisa com perfil configurado, digite `#` após a nota e escolha o perfil:
 
 ```markdown
-!((Sumário#principal))
-((Sumário#principal))
+!((Sumário#perfil))
+((Sumário#perfil))
 ```
 
-A incorporação usa a configuração indicada; o link sem `!` abre a pesquisa existente e focaliza o campo. Perfil inexistente gera um aviso, sem escolher outro perfil.
+A incorporação usa a configuração indicada; o link sem `!` abre a pesquisa existente e focaliza o campo. Perfil inexistente mostra o bloco nativo **Prisma: Perfil de pesquisa inválido.**, sem escolher outro perfil.
 
 É possível personalizar somente o texto exibido:
 
 ```markdown
-!((Sumário|Menu principal))
-!((Sumário#principal|Menu principal))
-((Sumário#principal|Menu principal))
+!((Sumário|Texto personalizado))
+!((Sumário#perfil|Texto personalizado))
+((Sumário#perfil|Texto personalizado))
 ```
 
-Essas formas mostram exatamente **Menu principal**. Sem `|Menu principal`, mostram **Pesquisando em Sumário**. `((Sumário))` e `((Sumário|Menu principal))` mostram um bloco de código nativo com **Prisma: Pesquisa citada com perfil inválido**, no lugar de um link. Nenhuma pesquisa ou cabeçalho é criado na nota.
+Essas formas mostram exatamente **Texto personalizado**. Sem `|Texto personalizado`, mostram **Pesquisando em Sumário**. `((Sumário))` e `((Sumário|Texto personalizado))` mostram um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.**, no lugar de um link. Nenhuma pesquisa ou cabeçalho é criado na nota.
 
 Links e incorporações válidos aparecem no filtro **Links internos**, inclusive com perfil e nome personalizado. As sugestões e a prévia também funcionam no editor dos resultados.
 
