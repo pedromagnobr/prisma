@@ -1665,6 +1665,7 @@ function referenceAnchor(plugin, doc, target, sourcePath, owner) {
   };
   owner.registerDomEvent(link, 'click', open); owner.registerDomEvent(link, 'auxclick', event => { if (event.button === 1) open(event); });
   owner.registerDomEvent(link, 'mouseover', event => {
+    if (Platform.isMobile) return;
     const { note } = referenceTarget(target);
     if (link.closest('.internal-embed, .markdown-embed')) {
       const destination = (note || sourcePath).replace(/\.md$/i, '');
@@ -2952,3 +2953,5 @@ module.exports = class Prisma extends Plugin {
     this.controls?.applySaved(this.controlData.controls);
   }
 };
+
+/* nosourcemap */
