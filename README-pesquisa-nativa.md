@@ -4,7 +4,7 @@
 
 Pesquise e edite nesta nota com a experiência nativa do Obsidian.
 
-**Versão:** 1.1.3 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
+**Versão:** 1.2.0 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e mobile.
 
 ## Instalação
 
@@ -106,13 +106,15 @@ A forma sem exclamação abre a nota e focaliza uma pesquisa já existente. Ela 
 
 `((Sumário))` e `((Sumário|Texto personalizado))` exibem, no lugar da citação, um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.** A mensagem termina com ponto final e substitui também qualquer nome personalizado. Não há link nem aviso ao clicar, e nenhuma pesquisa ou cabeçalho é criado na nota. Essa exigência se mantém mesmo que a nota tenha apenas uma pesquisa ou um único perfil.
 
-Links com perfil válido e incorporações sem nome personalizado mostram **Pesquisando em Sumário**, usando o nome da nota sem a pasta. Com `|texto`, mostram exatamente **texto**, sem prefixo. O nome é herdado da citação, independentemente do campo `texto` ou do perfil de origem.
+Sem nome personalizado, `((Sumário#perfil))` mostra **Pesquisar em Sumário** e `!((Sumário#perfil))` mostra **Pesquisando em Sumário**, usando o nome da nota sem a pasta. Com `|texto`, mostram exatamente **texto**, sem prefixo. O nome é herdado da citação, independentemente do campo `texto` ou do perfil de origem.
 
 Ao digitar `((` ou `!((`, o menu nativo sugere notas. Depois de `#`, sugere somente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Títulos e conteúdo não aparecem nessa lista. As sugestões preservam um nome personalizado já escrito após o cursor. Depois de `|`, a lista continua aberta usando a renderização nativa de **Exibir texto** do Obsidian. Ela mostra o nome digitado, permite confirmá-lo com Enter e oferece aliases da nota quando disponíveis. Tab confirma e seleciona o texto para edição. A nota e o perfil escolhidos são preservados.
 
 Use o caminho completo quando houver notas de mesmo nome, como `!((Pasta/Minha nota))`. Links e incorporações válidos são classificados como **Links internos** no filtro. O perfil após `#` faz parte do destino e não é classificado como etiqueta. Exemplos dentro de blocos de código não são incorporados.
 
 Na visualização ao vivo, ao avançar ou voltar com o cursor até o início, o interior ou o fim de uma referência, a sintaxe original reaparece para edição. Entrar por teclado em uma pesquisa incorporada não transfere o foco ao campo. Clicar no campo continua permitindo pesquisar normalmente.
+
+A citação de acesso rápido mantém uma representação em linha enquanto valida o perfil. A caixa de erro nativa só é criada se a validação falhar, evitando reservar altura de bloco para um link válido e deixar uma linha extra abaixo dele no Android. Esse comportamento é o mesmo no desktop e não remove linhas do conteúdo da nota.
 
 As duas formas renderizam em leitura, visualização ao vivo e resultados da pesquisa. As sugestões também funcionam no editor nativo dos resultados. A incorporação mantém os filtros e a edição dos resultados na nota de origem. O botão de expandir leva ao trecho dessa nota. As preferências do copiador seguem o modo da nota em que a caixa é exibida.
 
@@ -254,6 +256,8 @@ Os resultados aparecem em grupos de 40, com **Mostrar mais** quando necessário.
 - Marcadores abre a guia nativa Marcadores, que deve estar ativada no Obsidian.
 
 ## Aparência e foco
+
+A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
 
 Fundo transparente, fonte e cores herdadas do tema e do CSS do Obsidian. A lupa e os ícones mantêm a cor normal. Apenas o contorno recebe a cor de destaque ao focar a caixa ou selecionar um filtro.
 

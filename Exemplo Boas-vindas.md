@@ -8,8 +8,21 @@ Para comparar proporções, use uma imagem 5:1 à esquerda e uma 1:1 à direita.
 
 ```boas-vindas
 perfil: nenhum
-texto: ***Boas-vindas***
-icone: pagina-inicial
+texto: **Boas-vindas**
+icone: sol
+png-esquerdo: nenhum
+png-direito: nenhum
+recuo: 0
+```
+
+## Ícone Prisma
+
+O nome `prisma` usa o ícone nativo `pyramid`, com o contorno e a cor de destaque do tema.
+
+```boas-vindas
+perfil: nenhum
+texto: **Boas-vindas**
+icone: prisma
 png-esquerdo: nenhum
 png-direito: nenhum
 recuo: 0
@@ -39,7 +52,7 @@ png-direito:
 
 ```boas-vindas
 perfil: nenhum
-texto: ***Boas-vindas***
+texto: **Boas-vindas**
 png-esquerdo: nenhum
 icone: nenhum
 png-direito: nenhum
@@ -58,7 +71,7 @@ recuo: 0
 
 Somente ícone e somente frase usam a mesma altura de base. Frase vazia, omitida ou `nenhum` não reserva uma linha adicional.
 
-Se o campo `icone` estiver vazio ou ausente, não aparece ícone. Para testar a posição das imagens, use `recuo: 0`, `1`, `2` ou `3` em um bloco com imagens: quanto maior o número, mais perto do centro elas ficam. Sem esse campo, o recuo é `0`. Os ícones `data` e `hora` mostram o calendário e o relógio.
+Se o campo `icone` estiver vazio ou ausente, não aparece ícone. Para testar a posição das imagens, use `recuo: 0`, `1`, `2` ou `3` em um bloco com imagens: quanto maior o número, mais perto do centro elas ficam. Sem esse campo, o recuo é `0`. Os ícones `nota-diaria` e `relogio` mostram o calendário e o relógio. Os nomes `data` e `hora` não são aceitos em Boas-vindas.
 
 ## Usar o modelo de outra nota
 

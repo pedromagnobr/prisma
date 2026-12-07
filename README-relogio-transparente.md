@@ -75,6 +75,8 @@ A referência aplica a configuração completa do modelo; não mescla campo a ca
 
 ## Aparência
 
+A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
+
 A hora se adapta à largura disponível. Os divisores usam a cor de destaque; o texto acompanha as cores e a fonte do Obsidian. SPSCOM.css mantém o destaque laranja e Pessoal.css usa amarelo `#FFD700`. Ative somente uma dessas variantes por vez.
 
 ## Exemplo

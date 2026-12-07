@@ -78,7 +78,7 @@ A incorporação usa a configuração indicada; o link sem `!` abre a pesquisa e
 ((Sumário#perfil|Texto personalizado))
 ```
 
-Essas formas mostram exatamente **Texto personalizado**. Sem `|Texto personalizado`, mostram **Pesquisando em Sumário**. `((Sumário))` e `((Sumário|Texto personalizado))` mostram um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.**, no lugar de um link. Nenhuma pesquisa ou cabeçalho é criado na nota.
+Essas formas mostram exatamente **Texto personalizado**. Sem `|Texto personalizado`, o link mostra **Pesquisar em Sumário** e a incorporação mostra **Pesquisando em Sumário**. `((Sumário))` e `((Sumário|Texto personalizado))` mostram um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.**, no lugar de um link. Nenhuma pesquisa ou cabeçalho é criado na nota.
 
 Links e incorporações válidos aparecem no filtro **Links internos**, inclusive com perfil e nome personalizado. As sugestões e a prévia também funcionam no editor dos resultados.
 
