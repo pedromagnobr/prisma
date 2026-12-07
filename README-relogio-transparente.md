@@ -40,13 +40,13 @@ Para usar o fuso local, remova a linha `fuso:`; uma linha vazia não é um fuso 
 
 ## Perfis
 
-`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.perfil` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
 
 Um nome identifica este bloco como modelo:
 
 ````markdown
 ```relogio-transparente
-perfil: principal
+perfil: perfil
 ajuste: 0ms
 formato: 24h
 fuso: UTC-03:00
@@ -57,7 +57,7 @@ Em outra caixa, referencie o modelo pelo nome:
 
 ````markdown
 ```relogio-transparente
-perfil: [[Minha nota]].perfil.principal
+perfil: [[Minha nota]].perfil.perfil
 ```
 ````
 
@@ -69,7 +69,7 @@ perfil: [[Minha nota]].linha.13
 
 Esse número é a linha real do arquivo, começando em 1 e incluindo YAML e linhas vazias. A linha deve ser a abertura do bloco de relógio e o bloco de destino deve ter um perfil configurado. A referência por nome evita depender do número da linha.
 
-Nomes de perfil não aceitam espaços: use `principal_celular`. Referências de nomes diferenciam maiúsculas de minúsculas. `perfil: nenhum`, vazio ou ausente desativa a referência a outro modelo. Um nome sozinho identifica o próprio bloco; não procura automaticamente outro modelo pelo cofre.
+Nomes de perfil não aceitam espaços: use `perfil_celular`. Referências de nomes diferenciam maiúsculas de minúsculas. `perfil: nenhum`, vazio ou ausente desativa a referência a outro modelo. Um nome sozinho identifica o próprio bloco; não procura automaticamente outro modelo pelo cofre.
 
 A referência aplica a configuração completa do modelo; não mescla campo a campo com os valores locais. Ela pode encadear referências. Quando uma referência não é encontrada, é incoerente ou forma um ciclo, o relógio mantém sua configuração local. Valores locais inválidos ainda precisam ser corrigidos.
 

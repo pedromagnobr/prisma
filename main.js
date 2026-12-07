@@ -16,7 +16,7 @@ function fields(source, allowed) {
 }
 function value(value) {
   if (!value || value.toLocaleLowerCase('pt-BR') === 'nenhum') return null;
-  if (/^\[\[[^\]\r\n]+\]\]$/.test(value.trim())) throw Error('Informe uma referência de perfil completa, como [[Nota]].perfil.principal ou [[Nota]].linha.13.');
+  if (/^\[\[[^\]\r\n]+\]\]$/.test(value.trim())) throw Error('Informe uma referência de perfil completa, como [[Nota]].perfil.perfil ou [[Nota]].linha.13.');
   const reference = /^\[\[([^\]\r\n]+)\]\]\.(?:linha\.(\d+)|perfil\.(.+))$/.exec(value);
   if (reference) {
     const profile = { target: reference[1].split('|')[0].trim() };
@@ -1300,7 +1300,7 @@ module.exports = class PesquisaNativa extends Plugin {
   }
 };
 
-const { WorkspaceLeaf, EditorSuggest, prepareFuzzySearch, editorLivePreviewField, editorInfoField } = require('obsidian');
+const { WorkspaceLeaf, EditorSuggest, prepareFuzzySearch, parseFrontMatterAliases, editorLivePreviewField, editorInfoField } = require('obsidian');
 function nativeCopyProvider(app) {
   for (const id of ['copiar-secao', 'copy-section']) {
     const plugin = app.plugins?.getPlugin?.(id);
@@ -1375,11 +1375,11 @@ function searchReferenceFile(app, target, sourcePath, trackedPath = '') {
 }
 async function referenceData(plugin, target, sourcePath, trackedPath = '', embedded = false) {
   const { note, profileName } = referenceTarget(target);
-  if (profileName === null && !embedded) throw Error('Falta indicar um perfil válido. Use ((Nota#principal)).');
+  if (profileName === null && !embedded) throw Error('Perfil de pesquisa inválido.');
   const file = searchReferenceFile(plugin.app, note || sourcePath, sourcePath, trackedPath);
   const source = await referenceSource(plugin, file);
   const block = referenceBlock(source, profileName);
-  if (profileName !== null && !block) throw Error('Cite uma pesquisa com perfil válido da nota, como ((Nota#principal)).');
+  if (profileName !== null && !block) throw Error('Perfil de pesquisa inválido.');
   const options = boxOptions(block?.source || 'elementos: tags, link-interno, link-externo, anexos, h1, h2, h3, h4, h5, h6', file.path);
   return { file, source, options, profileName, block: block ? { ...block, line: block.line - 1 } : null, title: referenceTitle(target, file) };
 }
@@ -1525,7 +1525,10 @@ class RemoteSearch extends MarkdownRenderChild {
     } catch (error) {
       if (this.disposed || request !== this.request) return;
       if (this.box) { this.removeChild(this.box); this.box = null; }
-      this.containerEl.empty(); this.containerEl.createSpan({ cls: 'pn-config-error', text: 'Prisma: ' + error.message }); this.measure?.();
+      this.containerEl.empty();
+      if (referenceTarget(this.target).profileName !== null) this.containerEl.appendChild(referenceError(this.containerEl.ownerDocument));
+      else this.containerEl.createSpan({ cls: 'pn-config-error', text: 'Prisma: ' + error.message });
+      this.measure?.();
     }
   }
   onunload() { this.disposed = true; this.request = null; this.plugin.remoteSearches.delete(this); }
@@ -1533,10 +1536,10 @@ class RemoteSearch extends MarkdownRenderChild {
 function referenceError(doc) {
   const error = doc.createElement('div'); error.className = 'markdown-rendered'; error.setAttribute('role', 'alert');
   const block = error.appendChild(doc.createElement('pre'));
-  const code = block.appendChild(doc.createElement('code')); code.textContent = 'Prisma: Pesquisa citada com perfil inválido';
+  const code = block.appendChild(doc.createElement('code')); code.textContent = 'Prisma: Perfil de pesquisa inválido.';
   return error;
 }
-function referenceLink(plugin, doc, target, sourcePath, owner) {
+function referenceAnchor(plugin, doc, target, sourcePath, owner) {
   const { note, profileName } = referenceTarget(target);
   if (!profileName) return referenceError(doc);
   let file = null;
@@ -1554,6 +1557,48 @@ function referenceLink(plugin, doc, target, sourcePath, owner) {
     plugin.app.workspace.trigger('hover-link', { event, source: 'pesquisa-nativa', hoverParent: owner, targetEl: link, linktext: note || sourcePath, sourcePath });
   });
   return link;
+}
+class ProfileReference extends MarkdownRenderChild {
+  constructor(container, plugin, target, sourcePath, measure = null) {
+    super(container); this.plugin = plugin; this.target = target; this.sourcePath = sourcePath; this.measure = measure; this.disposed = false;
+    try { this.targetPath = searchReferenceFile(plugin.app, referenceTarget(target).note || sourcePath, sourcePath).path; } catch (_) {}
+  }
+  onload() {
+    const app = this.plugin.app;
+    if (app.vault?.on) {
+      this.registerEvent(app.vault.on('modify', file => { if (!this.targetPath || file.path === this.targetPath) this.refresh(); }));
+      for (const event of ['create', 'delete', 'rename']) this.registerEvent(app.vault.on(event, (file, oldPath) => {
+        if (event === 'rename' && oldPath === this.targetPath) this.targetPath = file.path;
+        if (event === 'rename' && oldPath === this.sourcePath) { this.sourcePath = file.path; this.anchor = null; }
+        this.refresh();
+      }));
+    }
+    if (app.workspace?.on) this.registerEvent(app.workspace.on('editor-change', (_editor, view) => { if (!this.targetPath || view.file?.path === this.targetPath) this.refresh(); }));
+    if (app.metadataCache?.on) this.registerEvent(app.metadataCache.on('resolved', () => this.refresh()));
+    this.refresh();
+  }
+  async refresh() {
+    const request = Symbol(); this.request = request;
+    try {
+      const data = await referenceData(this.plugin, this.target, this.sourcePath, this.targetPath);
+      if (this.disposed || this.request !== request || !this.plugin.running) return;
+      this.targetPath = data.file.path;
+      this.anchor ||= referenceAnchor(this.plugin, this.containerEl.ownerDocument, this.target, this.sourcePath, this);
+      const changed = this.anchor.textContent !== data.title || this.containerEl.firstChild !== this.anchor;
+      if (this.anchor.textContent !== data.title) this.anchor.textContent = data.title;
+      if (this.containerEl.firstChild !== this.anchor) this.containerEl.replaceChildren(this.anchor);
+      if (changed) this.measure?.();
+    } catch (_) {
+      if (!this.disposed && this.request === request && this.plugin.running && this.containerEl.firstElementChild?.getAttribute('role') !== 'alert') { this.containerEl.replaceChildren(referenceError(this.containerEl.ownerDocument)); this.measure?.(); }
+    }
+  }
+  onunload() { this.disposed = true; this.request = null; }
+}
+function referenceLink(plugin, doc, target, sourcePath, owner, measure = null) {
+  if (!referenceTarget(target).profileName) return referenceError(doc);
+  const host = doc.createElement('span'); host.appendChild(referenceError(doc));
+  owner.addChild(new ProfileReference(host, plugin, target, sourcePath, measure));
+  return host;
 }
 function renderSearchReferences(plugin, element, context) {
   if (element.closest('pre, code, .pn-search-reference')) return;
@@ -1581,7 +1626,7 @@ function referenceTrigger(cursor, editor) {
   const opening = [...before.matchAll(/!?\(\(/g)].pop();
   if (!opening) return null;
   const match = { index: opening.index, 1: before.slice(opening.index + opening[0].length) };
-  if (match[1].includes('))') || match[1].includes('((') || match[1].includes('|')) return null;
+  if (match[1].includes('))') || match[1].includes('((')) return null;
   const start = { line: cursor.line, ch: match.index };
   const from = editor.posToOffset(start), to = editor.posToOffset(cursor);
   const token = referenceTokens(editor.getValue().slice(0, to) + '))').find(token => token.from === from && token.to === to + 2);
@@ -1597,9 +1642,41 @@ function referenceTrigger(cursor, editor) {
 function installReferenceSuggestions(plugin) {
   if (!EditorSuggest || !plugin.registerEditorSuggest) return;
   class ReferenceSuggest extends EditorSuggest {
+    constructor(app) {
+      super(app);
+      const native = app.workspace?.editorSuggest?.suggests?.find(suggest => typeof suggest.suggestManager?.getDisplaySuggestions === 'function' && typeof suggest.renderSuggestion === 'function');
+      if (native) {
+        try { this.displayManager = new native.suggestManager.constructor(app, () => this.referenceContext?.file?.path || ''); this.displayRenderer = native.renderSuggestion; } catch (_) {}
+      }
+      this.scope?.register([], 'Tab', event => { if (!event.isComposing && this.suggestions?.useSelectedItem?.(event)) return false; });
+    }
     onTrigger(cursor, editor) { return referenceTrigger(cursor, editor); }
     async getSuggestions(context) {
-      const { note, profileName } = referenceTarget(context.query);
+      this.referenceContext = context;
+      const { note, profileName, displayName } = referenceTarget(context.query);
+      if (displayName === null && this.displayManager) this.displayManager.mode = 'file';
+      const displayInstruction = this.displayManager?.getInstructions?.().find(instruction => instruction.command === '|') || { command: '|', purpose: 'Exibir texto' };
+      this.setInstructions?.(displayName === null ? [{ command: '#', purpose: 'Selecionar perfil' }, displayInstruction] : []);
+      if (displayName !== null) {
+        const target = context.query.slice(0, context.query.indexOf('|')).trim();
+        if (this.displayManager && this.displayRenderer) {
+          this.displayManager.mode = 'display';
+          const values = await this.displayManager.getDisplaySuggestions(null, note || context.file?.path || '', profileName === null ? '' : '#' + profileName, displayName);
+          return values.slice(0, this.limit).map(value => ({ name: value.alias, path: value.path, target, display: true, native: value, score: value.score }));
+        }
+        let aliases = [], path = note;
+        try {
+          const file = searchReferenceFile(this.app, note || context.file?.path || '', context.file?.path || '');
+          path = file.path;
+          if (typeof parseFrontMatterAliases === 'function') aliases = parseFrontMatterAliases(this.app.metadataCache.getFileCache(file)?.frontmatter) || [];
+        } catch (_) {}
+        const fuzzy = prepareFuzzySearch?.(displayName);
+        const matches = [...new Set(aliases)].map(name => {
+          const match = displayName ? fuzzy ? fuzzy(name) : normalize(name).includes(normalize(displayName)) ? { score: 0 } : null : { score: 0 };
+          return match ? { name, path, target, display: true, score: match.score } : null;
+        }).filter(Boolean).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'pt-BR')).slice(0, this.limit);
+        return matches.length ? matches : [{ name: displayName, path, target, display: true, score: 0 }];
+      }
       let values;
       if (profileName !== null) {
         try {
@@ -1617,6 +1694,18 @@ function installReferenceSuggestions(plugin) {
       }).filter(Boolean).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'pt-BR')).slice(0, this.limit);
     }
     renderSuggestion(value, element) {
+      if (value.display) {
+        if (value.native && this.displayRenderer) { this.displayRenderer.call({ suggestManager: this.displayManager }, value.native, element); return; }
+        element.addClass('mod-complex');
+        const content = element.createDiv({ cls: 'suggestion-content' });
+        const title = content.createDiv({ cls: 'suggestion-title' });
+        if (value.name) title.textContent = value.name;
+        else title.createSpan({ cls: 'suggestion-empty-suggestion', text: 'Exibir texto' });
+        content.createDiv({ cls: 'suggestion-note', text: value.target });
+        const auxiliary = element.createDiv({ cls: 'suggestion-aux' });
+        setIcon(auxiliary.createSpan({ cls: 'suggestion-flair' }), 'forward');
+        return;
+      }
       element.addClass('mod-complex', 'pn-reference-suggestion');
       const folder = value.path.includes('/') ? value.path.slice(0, value.path.lastIndexOf('/') + 1) : '';
       if (value.profile || folder) {
@@ -1626,11 +1715,26 @@ function installReferenceSuggestions(plugin) {
       content.createDiv({ cls: 'suggestion-title', text: value.name });
       if (value.profile || folder) content.createDiv({ cls: 'suggestion-note', text: value.profile ? 'Perfil' : folder });
     }
-    selectSuggestion(value) {
+    selectSuggestion(value, event) {
       const context = this.context; if (!context) return;
       const { editor, start, end } = context;
       const marker = editor.getRange(start, end).startsWith('!') ? '!((' : '((';
       const parsed = referenceTarget(context.query);
+      if (value.display) {
+        const target = value.target || context.query.slice(0, context.query.indexOf('|')).trim();
+        const tail = editor.getLine(end.line).slice(end.ch);
+        const complete = referenceTokens(marker + context.query + tail)[0];
+        const closing = complete ? complete.to - marker.length - context.query.length : 0;
+        const text = marker + target + '|' + value.name + '))';
+        editor.replaceRange(text, start, { line: end.line, ch: end.ch + closing });
+        if (event?.key === 'Tab' && editor.setSelection) {
+          const from = { line: start.line, ch: start.ch + marker.length + target.length + 1 };
+          editor.setSelection(from, { line: from.line, ch: from.ch + value.name.length });
+        } else editor.setCursor({ line: start.line, ch: start.ch + text.length });
+        this.close();
+        setTimeout(() => editor.focus?.(), 0);
+        return;
+      }
       let target;
       if (value.profile) target = (parsed.note || '') + '#' + value.name;
       else target = this.app.metadataCache.fileToLinktext(this.app.vault.getAbstractFileByPath(value.path), context.file?.path || '', true);
@@ -1662,7 +1766,7 @@ function installReferenceEditor(plugin) {
       const doc = view.dom.ownerDocument, host = doc.createElement(this.token.embed || !referenceTarget(this.token.target).profileName ? 'div' : 'span'); host.className = this.token.embed ? 'pn-remote-embed' : 'pn-search-reference';
       host.setAttribute('contenteditable', 'false');
       const child = this.token.embed ? new RemoteSearch(host, plugin, this.token.target, this.sourcePath, () => view.requestMeasure()) : new MarkdownRenderChild(host);
-      if (!this.token.embed) host.appendChild(referenceLink(plugin, doc, this.token.target, this.sourcePath, child));
+      if (!this.token.embed) host.appendChild(referenceLink(plugin, doc, this.token.target, this.sourcePath, child, () => view.requestMeasure()));
       plugin.addChild(child); children.set(host, child); return host;
     }
     ignoreEvent() { return true; }
