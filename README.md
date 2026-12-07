@@ -4,13 +4,13 @@
 
 Elementos nativamente integrados.
 
-**Versão:** 1.2.0 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
+**Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
 
-Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral. O botão **Prisma 1.2.0**, com o ícone de pirâmide, abre https://community.obsidian.md/plugins/prisma no navegador. Os botões são adicionados nesta ordem: Prisma 1.2.0, Boas-vindas, Relógio transparente, Pesquisa nativa, Copiadores e Posicionamento.
+Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral. O botão **Prisma**, com o ícone de pirâmide, abre https://community.obsidian.md/plugins/prisma no navegador. Os botões são adicionados nesta ordem: Prisma, Boas-vindas, Relógio transparente, Pesquisa nativa, Copiadores e Posicionamento.
 
 ## Installation / Instalação
 
-1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.2.0**. Não use os arquivos automáticos “Source code” para instalar.
+1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma**. Não use os arquivos automáticos “Source code” para instalar.
 2. Crie a pasta `.obsidian/plugins/prisma/` dentro do cofre e coloque os três arquivos nela.
 3. No Obsidian, abra **Configurações → Plugins não oficiais** e ative **Prisma**.
 4. Para atualizar uma instalação existente, substitua os três arquivos e desative e reative o plugin.
@@ -29,13 +29,13 @@ Os três comandos e botões de inserção mantêm os nomes:
 
 - **Inserir a pesquisa nativa** — lupa.
 - **Inserir o relógio transparente** — relógio.
-- **Inserir boas-vindas** — edição.
+- **Inserir boas-vindas** — sol.
 
 ## Copiador
 
 O botão do copiador alterna entre **Exibindo copiadores** e **Ocultando copiadores**. O padrão é Exibindo copiadores, com ícone de copiar; quando oculto, usa #. O botão não recebe cor de destaque. Quando habilitado, o botão de cópia aparece suavemente somente ao passar o mouse sobre o título da nota ou um título de nível 1 a 6, em leitura, edição e visualização ao vivo. Funciona também nos resultados e no editor nativo da pesquisa. As descrições ficam somente nos controles da barra lateral.
 
-As preferências integradas são fixas: copia o conteúdo direto da seção, sem incluir seu título e encerrando antes da próxima subseção; remove comentários; preserva links, propriedades, linhas vazias e etiquetas. No título da nota, copia a nota inteira, incluindo suas seções, com as mesmas regras de limpeza.
+As preferências integradas são fixas: copia o conteúdo direto da seção, sem incluir seu título e encerrando antes da próxima subseção; remove comentários; preserva links, propriedades, linhas vazias e etiquetas. No título da nota, copia a nota inteira, incluindo suas seções, com as mesmas regras de limpeza. Se não houver conteúdo copiável, copia o próprio título da seção, preservando sua escrita e formatação; em uma nota vazia, copia o nome da nota.
 
 Quando Copy Section ou Copiar Seção está ativo, respeita a exibição e a cópia daquele plugin. O controle do copiador integrado não modifica as configurações externas. A escolha fica salva em `data.json`, junto ao posicionamento, sem criar menu de configurações. Para compartilhar as escolhas entre dispositivos, inclua esse arquivo na sincronização do cofre. Alterações recebidas atualizam os controles sem deslocar a nota aberta.
 
@@ -48,9 +48,9 @@ O botão usa o ícone **Número** das propriedades (01/10) em todos os estados. 
 3. **Posicionamento no primeiro título nível 1**.
 4. **Posicionamento no último título nível 1**.
 
-A escolha fica salva fisicamente em `.obsidian/plugins/prisma/data.json`, junto à preferência dos copiadores. Ao clicar no controle, somente a definição, o nome e a cor do botão são atualizados, inclusive no Android; o cursor e a rolagem permanecem onde estão. O modo atua ao entrar em outra nota ou reabrir o aplicativo. Em leitura, posiciona a visualização; em edição, posiciona o cursor. Se não houver título de nível 1, os dois últimos modos não deslocam a nota.
+A escolha fica salva fisicamente em `.obsidian/plugins/prisma/data.json`, junto à preferência dos copiadores. Ao clicar no controle, somente a definição, o nome e a cor do botão são atualizados, inclusive no Android; o cursor e a rolagem permanecem onde estão. O modo atua ao entrar em outra nota, reabrir o aplicativo ou alternar entre leitura e edição. Em leitura, posiciona a visualização; em edição, posiciona o cursor. Se não houver título de nível 1, os dois últimos modos usam o final da nota.
 
-Na abertura comum, o foco habilitado da Pesquisa nativa tem prioridade. Destinos explícitos, como títulos, blocos e coordenadas, são preservados. Para usar outro plugin de posicionamento, mantenha **Posicionamento desligado**.
+Na abertura comum, o foco habilitado da Pesquisa nativa tem prioridade. Destinos explícitos, como títulos, blocos e coordenadas, são preservados. Para usar outro plugin de posicionamento, mantenha **Posicionamento desligado**. O retorno automático do Obsidian ao primeiro caractere não bloqueia o posicionamento ou o foco habilitado. Um clique do usuário encerra a tentativa automática e permite escolher qualquer ponto da nota.
 
 ### Pesquisa nativa
 
@@ -67,7 +67,7 @@ site: [Pedro Azevedo](https://pedromx.com)
 ```
 ````
 
-Pesquisa e edição nativa nos resultados, foco por modo e botões de navegação. Veja [Pesquisa nativa](README-pesquisa-nativa.md).
+Pesquisa por palavras em qualquer ordem, inclusive em campos de linhas diferentes da mesma seção, com prioridade para correspondências no título e na mesma linha. Seções curtas aparecem completas; nas maiores, a prévia destaca os trechos encontrados. Prévias longas, inclusive nos filtros e nas seções completas, têm barra própria à direita e setas sob os controles de edição e expansão, sem mensagens ao passar o mouse; no celular, texto e título rolam o conteúdo cortado, enquanto a área vazia move os resultados. A busca preserva os limites entre subseções, linhas de tabela e itens de lista, além de datas e números. Edição nativa nos resultados, foco por modo e botões de navegação. Veja [Pesquisa nativa](README-pesquisa-nativa.md).
 
 ### Relógio Transparente
 
@@ -134,13 +134,13 @@ As citações de acesso rápido são exibidas na própria linha, sem um bloco de
 
 O espaçamento dos resultados é o mesmo na pesquisa da própria nota e na pesquisa citada, inclusive em prévias e na visualização ao vivo.
 
-Os focos automáticos por `foco-escrita` e `foco-leitura` atuam somente ao entrar na nota ou reabrir o aplicativo, conforme o modo daquela entrada. Alternar leitura e edição, abrir ou fechar menus e usar os painéis laterais não dispara o foco novamente. Acessos direcionados a títulos, blocos, coordenadas ou por `((Nota))` preservam seu destino.
+Os focos automáticos por `foco-escrita` e `foco-leitura` atuam ao entrar na nota, reabrir o aplicativo e alternar entre leitura e edição, conforme o modo atual. Abrir ou fechar menus e usar os painéis laterais não dispara o foco novamente. Acessos direcionados a títulos, blocos, coordenadas ou por `((Nota))` preservam seu destino.
 
 Os quatro arquivos `Exemplo*.md` desta pasta podem ser copiados para uma pasta visível do cofre. A pasta de plugins não aparece como uma pasta normal de notas.
 
 No desktop, as setas dos filtros avançam um ícone por clique quando o menu ocupa menos de um terço da largura disponível da tela. Nas larguras maiores, mantêm o avanço até a extremidade. No celular, a navegação continua pelo gesto de arrastar.
 
-Todos os estilos necessários estão em `styles.css`. A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados. Os blocos renderizam em leitura e na visualização ao vivo, com o cursor fora do código. Relógio e Boas-vindas também renderizam nas prévias da Pesquisa nativa que incluem seus blocos. Os arquivos `SPSCOM.css` e `Pessoal.css` do kit oferecem as duas personalizações do cofre.
+Todos os estilos necessários estão em `styles.css`. A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados. Os blocos renderizam em leitura e na visualização ao vivo, com o cursor fora do código. Relógio e Boas-vindas também renderizam nas prévias da Pesquisa nativa que incluem seus blocos.
 
 ## Licença
 
@@ -150,8 +150,8 @@ Consulte `LICENSE` e `NOTICE`. O relógio deriva do Obsidian Widgets de Rafael V
 
 Nesta distribuição, o código está em `main.js`. Com Node.js instalado, execute `npm run build` para validar sua sintaxe, sem instalar dependências. Se houver `src/main.js`, o comando o copia para a raiz antes da validação.
 
-Para publicar esta versão, confirme `version: 1.2.0` em `manifest.json`, crie a tag **1.2.0** sem `v` e use o título **Prisma 1.2.0**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
+Para publicar uma versão, atualize `version` em `manifest.json` e `package.json`, crie uma tag com o mesmo número, sem `v`, e use o título Prisma seguido desse número. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
 
 ### Anexos da release
 
-Este pacote contém os arquivos do plugin, exemplos e documentação. Para publicar a release **Prisma 1.2.0**, envie `main.js`, `manifest.json` e `styles.css` diretamente aos anexos da release. Se houver uma automação de publicação instalada no repositório, confirme que ela usa esses arquivos e a versão 1.2.0. Os arquivos automáticos “Source code” e os ZIPs completos não substituem os três anexos.
+Este pacote contém os arquivos do plugin, exemplos e documentação. Para publicar uma release do **Prisma**, envie `main.js`, `manifest.json` e `styles.css` diretamente aos anexos da release. Se houver uma automação de publicação instalada no repositório, confirme que ela usa esses arquivos e a versão definida no manifesto. Os arquivos automáticos “Source code” e os ZIPs completos não substituem os três anexos.

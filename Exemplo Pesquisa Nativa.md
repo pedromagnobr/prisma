@@ -16,9 +16,11 @@ Planejamento da próxima semana. #planejamento
 Digite “planejamento” ou selecione um filtro. Experimente também “ágil”,
 “referências” e os níveis de títulos. Troque material.pdf por um anexo do seu cofre.
 Para usar somente a pesquisa, troque `elementos: todos` por `elementos: nenhum`.
+Para mostrar apenas Barra Lateral e Explorador de Arquivos, use `elementos: barra-lateral, explorador-de-arquivos`.
 Para começar a digitar ao abrir esta nota, use `foco-escrita: verdadeiro`
 na visualização ao vivo ou `foco-leitura: verdadeiro` em leitura.
 Somente a primeira caixa com o foco daquele modo ativo será escolhida.
+A escolha é reavaliada ao alternar entre leitura e edição.
 
 ## Referências
 
@@ -93,6 +95,16 @@ Conteúdo oculto da busca por estar subordinado a um título vazio.
 
 Este conteúdo volta a aparecer na busca, pois tem seu próprio título.
 
+# Busca por campos
+
+## Equipamento de demonstração
+
+Site: Unidade 2
+Departamento: Operações
+Setor: Manutenção
+
+Pesquise `unidade 2 manutencao` ou `manutenção unidade 2`. As palavras pertencem ao mesmo registro e podem estar em linhas diferentes. Uma seção curta aparece com seu conteúdo direto completo. Outros títulos, linhas de tabela e itens de lista não fornecem partes de uma mesma correspondência.
+
 # Diárias de demonstração
 
 - [[2099-12-01]]
@@ -103,10 +115,11 @@ Pesquise o segundo dia da lista: a prévia deve mostrar somente o link dessa dat
 
 ## Nota futura
 
-[[PMX - Nota futura de demonstração]]
+[[Nota futura de demonstração]]
 
 Deixe a nota de destino sem criar para conferir o estilo mais claro.
-Se criar a nota vazia, o link continua claro; ao preenchê-la, volta ao estilo normal.
+Enquanto o destino não existir, esse trecho aparece na busca por texto, mas fica fora do filtro Links internos.
+Se criar a nota vazia, o link continua claro e passa a ser filtrado como link interno; ao preenchê-la, volta ao estilo normal.
 
 # Citação editável
 
