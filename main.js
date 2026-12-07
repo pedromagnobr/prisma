@@ -16,6 +16,7 @@ function fields(source, allowed) {
 }
 function value(value) {
   if (!value || value.toLocaleLowerCase('pt-BR') === 'nenhum') return null;
+  if (/^\[\[[^\]\r\n]+\]\]$/.test(value.trim())) throw Error('Informe uma referência de perfil completa, como [[Nota]].perfil.principal ou [[Nota]].linha.13.');
   const reference = /^\[\[([^\]\r\n]+)\]\]\.(?:linha\.(\d+)|perfil\.(.+))$/.exec(value);
   if (reference) {
     const profile = { target: reference[1].split('|')[0].trim() };
@@ -655,7 +656,7 @@ function plainText(markdown) {
 function categories(markdown, references = new Map()) {
   const found = new Set();
   let fence = null;
-  const text = markdown.split('\n').filter(line => {
+  let text = markdown.split('\n').filter(line => {
     if (fence) {
       if (new RegExp('^ {0,3}' + fence.char + '{' + fence.length + ',}\\s*$').test(line)) fence = null;
       return false;
@@ -664,6 +665,9 @@ function categories(markdown, references = new Map()) {
     if (opening) { fence = { char: opening[1][0], length: opening[1].length }; return false; }
     return !/^(?: {4}|\t)/.test(line);
   }).join('\n').replace(/`+[^`]*`+/g, '').replace(/<!--[^]*?-->/g, '');
+  const citations = referenceTokens(text);
+  if (citations.length) found.add('internal');
+  for (const token of citations.reverse()) text = text.slice(0, token.from) + ' '.repeat(token.to - token.from) + text.slice(token.to);
   const attachment = target => /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|pdf|mp3|mp4|wav|ogg|webm|mov|m4a|zip|docx?|xlsx?|pptx?|canvas)(?:[?#]|$)/i.test(target);
   for (const match of text.matchAll(/(!?)\[\[([^\]]+)\]\]/g)) {
     const target = match[2].split('|')[0].split('#')[0].split('?')[0].split(/[\\/]/).pop();
@@ -839,7 +843,7 @@ class SearchBox extends MarkdownRenderChild {
       if (event.target === search || icon.contains(event.target)) this.input.focus({ preventScroll: true });
     });
     this.registerDomEvent(this.containerEl, 'focusin', event => {
-      if (!this.pointerFocusOutsideSearch && [this.containerEl, root, search, controls, filters].includes(event.target)) this.input.focus({ preventScroll: true });
+      if (!this.remoteReference && !this.pointerFocusOutsideSearch && [this.containerEl, root, search, controls, filters].includes(event.target)) this.input.focus({ preventScroll: true });
     });
     this.registerDomEvent(this.input, 'keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); this.input.value = ''; this.update(); }
@@ -994,7 +998,7 @@ class SearchBox extends MarkdownRenderChild {
   syncResultAppearance() {
     if (!this.results?.querySelectorAll) return;
     this.results.classList.toggle('pn-has-editing', !!this.results.querySelector('.pn-result-editing'));
-    for (const body of this.results.querySelectorAll('.pn-result-body')) body.classList.toggle('pn-has-native-content', !!body.querySelector('.internal-embed, .markdown-embed, .file-embed, .media-embed, .block-language-relogio-transparente, .relogio-transparente'));
+    for (const body of this.results.querySelectorAll('.pn-result-body')) body.classList.toggle('pn-has-native-content', !!body.querySelector('.internal-embed, .markdown-embed, .file-embed, .media-embed, .block-language-relogio-transparente, .relogio-transparente, .pn-remote-embed'));
   }
   decorateCopySections(article, result, source, owner) {
     const copy = nativeCopyProvider(this.app);
@@ -1305,14 +1309,21 @@ function nativeCopyProvider(app) {
   return app.plugins?.getPlugin?.('prisma')?.controls?.copyProvider || null;
 }
 function referenceTarget(target) {
-  const separator = target.indexOf('#');
-  return { note: (separator < 0 ? target : target.slice(0, separator)).trim(), profileName: separator < 0 ? null : target.slice(separator + 1).trim().normalize('NFC') };
+  const alias = target.indexOf('|');
+  const destination = alias < 0 ? target : target.slice(0, alias);
+  const separator = destination.indexOf('#');
+  return { note: (separator < 0 ? destination : destination.slice(0, separator)).trim(), profileName: separator < 0 ? null : destination.slice(separator + 1).trim().normalize('NFC'), displayName: alias < 0 ? null : target.slice(alias + 1).trim() };
+}
+function referenceTitle(target, file = null) {
+  const { note, displayName } = referenceTarget(target);
+  const title = file?.basename || file?.name?.replace(/\.md$/i, '') || (file?.path || note).replace(/^.*[\\/]/, '').replace(/\.md$/i, '');
+  return displayName || 'Pesquisando em ' + title;
 }
 function referenceProfile(source) {
   try { const profile = profileValue(configFields(source).perfil); return profile?.name || profile?.profileName || null; } catch (_) { return null; }
 }
 function referenceBlock(source, profileName = null) {
-  return profileBlocks(source).find(block => profileName === null || referenceProfile(block.source) === profileName);
+  return profileName === null ? null : profileBlocks(source).find(block => referenceProfile(block.source) === profileName);
 }
 async function referenceSource(plugin, file) {
   const view = plugin.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.file?.path === file.path);
@@ -1362,14 +1373,15 @@ function searchReferenceFile(app, target, sourcePath, trackedPath = '') {
   if (!file || file.extension !== 'md') throw Error('Nota não encontrada: ' + target + '.');
   return file;
 }
-async function referenceData(plugin, target, sourcePath, trackedPath = '') {
+async function referenceData(plugin, target, sourcePath, trackedPath = '', embedded = false) {
   const { note, profileName } = referenceTarget(target);
+  if (profileName === null && !embedded) throw Error('Falta indicar um perfil válido. Use ((Nota#principal)).');
   const file = searchReferenceFile(plugin.app, note || sourcePath, sourcePath, trackedPath);
   const source = await referenceSource(plugin, file);
   const block = referenceBlock(source, profileName);
-  if (!block) throw Error(profileName !== null ? 'Informe um perfil válido da pesquisa nativa presente na nota, após o #.' : 'A nota ' + (file.basename || file.path) + ' não contém pesquisa nativa.');
-  const options = boxOptions(block.source, file.path);
-  return { file, source, options, profileName, block: { ...block, line: block.line - 1 }, title: file.basename || file.name?.replace(/\.md$/i, '') || file.path.replace(/^.*\//, '').replace(/\.md$/i, '') };
+  if (profileName !== null && !block) throw Error('Cite uma pesquisa com perfil válido da nota, como ((Nota#principal)).');
+  const options = boxOptions(block?.source || 'elementos: tags, link-interno, link-externo, anexos, h1, h2, h3, h4, h5, h6', file.path);
+  return { file, source, options, profileName, block: block ? { ...block, line: block.line - 1 } : null, title: referenceTitle(target, file) };
 }
 function destinationState(state) {
   return !!state && typeof state === 'object' && ['line', 'startLoc', 'endLoc', 'cursor', 'selection', 'selections', 'subpath', 'heading', 'block'].some(key => state[key] !== undefined && state[key] !== null && state[key] !== '');
@@ -1495,10 +1507,10 @@ class RemoteSearch extends MarkdownRenderChild {
   async refresh() {
     const request = Symbol(); this.request = request;
     try {
-      const data = await referenceData(this.plugin, this.target, this.sourcePath, this.targetPath);
+      const data = await referenceData(this.plugin, this.target, this.sourcePath, this.targetPath, true);
       if (this.disposed || request !== this.request || !this.plugin.running) return;
       this.targetPath = data.file.path;
-      const placeholder = 'Pesquisando em ' + data.title;
+      const placeholder = data.title;
       if (this.box && this.box.sourcePath === data.file.path) {
         this.box.localOptions = data.options; this.box.forcedPlaceholder = placeholder; this.box.refreshProfile();
       } else {
@@ -1518,8 +1530,19 @@ class RemoteSearch extends MarkdownRenderChild {
   }
   onunload() { this.disposed = true; this.request = null; this.plugin.remoteSearches.delete(this); }
 }
+function referenceError(doc) {
+  const error = doc.createElement('div'); error.className = 'markdown-rendered'; error.setAttribute('role', 'alert');
+  const block = error.appendChild(doc.createElement('pre'));
+  const code = block.appendChild(doc.createElement('code')); code.textContent = 'Prisma: Pesquisa citada com perfil inválido';
+  return error;
+}
 function referenceLink(plugin, doc, target, sourcePath, owner) {
-  const link = doc.createElement('a'); link.className = 'pn-search-link'; link.textContent = target; link.setAttribute('href', target);
+  const { note, profileName } = referenceTarget(target);
+  if (!profileName) return referenceError(doc);
+  let file = null;
+  try { file = searchReferenceFile(plugin.app, note || sourcePath, sourcePath); } catch (_) {}
+  const link = doc.createElement('a'); link.className = 'pn-search-link'; link.textContent = referenceTitle(target, file);
+  link.setAttribute('href', (note || sourcePath) + (profileName === null ? '' : '#' + profileName));
   const open = event => {
     if (event.button !== undefined && ![0, 1].includes(event.button)) return;
     event.preventDefault(); event.stopPropagation();
@@ -1545,7 +1568,7 @@ function renderSearchReferences(plugin, element, context) {
         const host = doc.createElement('span'); host.className = 'pn-remote-embed';
         fragment.appendChild(host); context.addChild(new RemoteSearch(host, plugin, token.target, context.sourcePath));
       } else {
-        const host = doc.createElement('span'), owner = new MarkdownRenderChild(host); host.className = 'pn-search-reference';
+        const host = doc.createElement(referenceTarget(token.target).profileName ? 'span' : 'div'), owner = new MarkdownRenderChild(host); host.className = 'pn-search-reference';
         host.appendChild(referenceLink(plugin, doc, token.target, context.sourcePath, owner)); fragment.appendChild(host); context.addChild(owner);
       }
       offset = token.to;
@@ -1558,7 +1581,7 @@ function referenceTrigger(cursor, editor) {
   const opening = [...before.matchAll(/!?\(\(/g)].pop();
   if (!opening) return null;
   const match = { index: opening.index, 1: before.slice(opening.index + opening[0].length) };
-  if (match[1].includes('))') || match[1].includes('((')) return null;
+  if (match[1].includes('))') || match[1].includes('((') || match[1].includes('|')) return null;
   const start = { line: cursor.line, ch: match.index };
   const from = editor.posToOffset(start), to = editor.posToOffset(cursor);
   const token = referenceTokens(editor.getValue().slice(0, to) + '))').find(token => token.from === from && token.to === to + 2);
@@ -1607,14 +1630,19 @@ function installReferenceSuggestions(plugin) {
       const context = this.context; if (!context) return;
       const { editor, start, end } = context;
       const marker = editor.getRange(start, end).startsWith('!') ? '!((' : '((';
+      const parsed = referenceTarget(context.query);
       let target;
-      if (value.profile) target = (referenceTarget(context.query).note || '') + '#' + value.name;
+      if (value.profile) target = (parsed.note || '') + '#' + value.name;
       else target = this.app.metadataCache.fileToLinktext(this.app.vault.getAbstractFileByPath(value.path), context.file?.path || '', true);
       const tail = editor.getLine(end.line).slice(end.ch);
-      const closing = tail.startsWith('))') ? 2 : tail.startsWith(')') ? 1 : 0;
-      const text = marker + target + '))';
+      const prefix = '((Nota';
+      const suffix = tail.startsWith('|') ? referenceTokens(prefix + tail)[0] : null;
+      const suffixLength = suffix ? suffix.to - prefix.length : 0;
+      const alias = parsed.displayName !== null ? '|' + parsed.displayName : suffix ? tail.slice(0, suffixLength - 2) : '';
+      const closing = suffix ? suffixLength : tail.startsWith('))') ? 2 : tail.startsWith(')') ? 1 : 0;
+      const text = marker + target + alias + '))';
       editor.replaceRange(text, start, { line: end.line, ch: end.ch + closing });
-      editor.setCursor({ line: start.line, ch: start.ch + text.length - (value.profile ? 0 : 2) });
+      editor.setCursor({ line: start.line, ch: start.ch + marker.length + target.length + (value.profile ? alias.length + 2 : 0) });
       this.close();
     }
   }
@@ -1631,7 +1659,7 @@ function installReferenceEditor(plugin) {
     constructor(token, sourcePath) { super(); this.token = token; this.sourcePath = sourcePath; }
     eq(other) { return this.token.target === other.token.target && this.token.embed === other.token.embed && this.sourcePath === other.sourcePath; }
     toDOM(view) {
-      const doc = view.dom.ownerDocument, host = doc.createElement(this.token.embed ? 'div' : 'span'); host.className = this.token.embed ? 'pn-remote-embed' : 'pn-search-reference';
+      const doc = view.dom.ownerDocument, host = doc.createElement(this.token.embed || !referenceTarget(this.token.target).profileName ? 'div' : 'span'); host.className = this.token.embed ? 'pn-remote-embed' : 'pn-search-reference';
       host.setAttribute('contenteditable', 'false');
       const child = this.token.embed ? new RemoteSearch(host, plugin, this.token.target, this.sourcePath, () => view.requestMeasure()) : new MarkdownRenderChild(host);
       if (!this.token.embed) host.appendChild(referenceLink(plugin, doc, this.token.target, this.sourcePath, child));
@@ -1648,10 +1676,10 @@ function installReferenceEditor(plugin) {
     const sourcePath = state.field(editorInfoField, false)?.file?.path || '';
     const ranges = [], tree = syntaxTree(state);
     for (const token of tokens) {
-      if (state.selection.ranges.some(range => range.empty ? range.head > token.from && range.head < token.to : range.from < token.to && range.to > token.from)) continue;
+      if (state.selection.ranges.some(range => range.empty ? range.head >= token.from && range.head <= token.to : range.from < token.to && range.to > token.from)) continue;
       let skipped = false;
       for (let node = tree.resolveInner(token.from, 1); node; node = node.parent) if (/code|math|link|url|comment|frontmatter/i.test(node.name)) { skipped = true; break; }
-      if (!skipped) ranges.push(Decoration.replace({ widget: new ReferenceWidget(token, sourcePath), block: token.embed }).range(token.from, token.to));
+      if (!skipped) ranges.push(Decoration.replace({ widget: new ReferenceWidget(token, sourcePath), block: token.embed || !referenceTarget(token.target).profileName }).range(token.from, token.to));
     }
     return Decoration.set(ranges, true);
   };
@@ -1954,14 +1982,7 @@ const DRAWINGS = {
   lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
 };
 
-function fields(source) {
-  const raw = ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'recuo', 'frase', 'esquerda', 'direita']);
-  for (const [name, previous] of [['texto', 'frase'], ['png-esquerdo', 'esquerda'], ['png-direito', 'direita']]) {
-    if (Object.hasOwn(raw, name) && Object.hasOwn(raw, previous)) throw Error('Campo repetido: ' + name + '.');
-    if (!Object.hasOwn(raw, name) && Object.hasOwn(raw, previous)) raw[name] = raw[previous];
-  }
-  return raw;
-}
+function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'recuo']); }
 const profileValue = ProfileSettings.value;
 function options(source, configPath = '') {
   const raw = fields(source);

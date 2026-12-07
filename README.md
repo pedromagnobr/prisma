@@ -4,13 +4,13 @@
 
 Elementos nativamente integrados.
 
-**Versão:** 1.1.2 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
+**Versão:** 1.1.3 · **Autor:** [pedromagnobr](https://pedromx.com) · **Obsidian:** 1.7.2 ou posterior, desktop e celular.
 
 Reúne Pesquisa nativa, Relógio Transparente e Boas-vindas, com copiador de seções e posicionamento simples de notas. Mantém os nomes dos blocos e dos comandos, as cores e fontes do tema. Não cria aba de configurações; os controles ficam na barra lateral.
 
 ## Installation / Instalação
 
-1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.2**. Não use os arquivos automáticos “Source code” para instalar.
+1. Baixe `main.js`, `manifest.json` e `styles.css` nos anexos da release **Prisma 1.1.3**. Não use os arquivos automáticos “Source code” para instalar.
 2. Crie a pasta `.obsidian/plugins/prisma/` dentro do cofre e coloque os três arquivos nela.
 3. No Obsidian, abra **Configurações → Plugins não oficiais** e ative **Prisma**.
 4. Para atualizar uma instalação existente, substitua os três arquivos e desative e reative o plugin.
@@ -99,6 +99,8 @@ Frase formatada, links sem expansão, imagens PNG, ícones e recuo de 0 a 3. Íc
 
 ## Um padrão de perfil para os três elementos
 
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
+
 O comportamento é o mesmo da Pesquisa nativa:
 
 | Valor de `perfil` | Comportamento |
@@ -118,9 +120,15 @@ Os erros de sintaxe têm apenas o prefixo **Prisma:**, sem repetir o nome do com
 
 ## Exemplos e aparência
 
-Para incorporar a primeira Pesquisa nativa de outra nota, use `!((Sumário))`. Ela pesquisa no conteúdo da nota de origem e exibe obrigatoriamente **Pesquisando em Sumário**. Para abrir essa nota na primeira pesquisa e já digitar, use `((Sumário))`.
+Use `!((Sumário))` para incorporar uma pesquisa genérica com Etiquetas, Links internos, Links externos, Anexos e h1–h6. Sem `#perfil`, essa incorporação não herda nenhuma caixa ou perfil da nota. Ela também funciona se a nota não tiver pesquisa configurada.
 
-Use `!((Sumário#principal))` para incorporar a primeira caixa com o perfil `principal`, ou `((Sumário#principal))` para abri-la com foco na escrita. Ao digitar a referência, o menu nativo sugere notas; depois de `#`, sugere apenas os perfis das caixas de pesquisa daquela nota, identificados como **Perfil**. Funciona também no editor nativo dos resultados. As incorporações aparecem em leitura, visualização ao vivo e prévias dos resultados.
+Use `!((Sumário#principal))` para incorporar a configuração do perfil `principal`, ou `((Sumário#principal))` para abrir essa pesquisa na nota, pronta para digitar. A forma sem `!` exige um perfil válido: `((Sumário))` exibe no lugar da citação um bloco de código nativo com **Prisma: Pesquisa citada com perfil inválido**, sem escolher uma pesquisa e sem criar cabeçalhos na nota.
+
+As duas formas válidas são classificadas como **Links internos**. Sem nome personalizado, exibem **Pesquisando em Sumário**. Com `|Nome personalizado`, exibem exatamente **Nome personalizado**, sem prefixo. Por exemplo, `!((Pasta/Nota|Nome personalizado))` usa a pesquisa genérica, enquanto `((Pasta/Nota#principal|Nome personalizado))` abre a pesquisa do perfil indicado.
+
+Ao digitar a referência, o menu nativo sugere notas; depois de `#`, sugere somente perfis. Funciona também no editor nativo dos resultados, em leitura e na visualização ao vivo.
+
+Na visualização ao vivo, a navegação com o cursor revela a sintaxe das referências para edição, inclusive nas pesquisas incorporadas, sem levar o foco ao campo de pesquisa.
 
 O espaçamento dos resultados é o mesmo na pesquisa da própria nota e na pesquisa citada, inclusive em prévias e na visualização ao vivo.
 
@@ -140,8 +148,8 @@ Consulte `LICENSE` e `NOTICE`. O relógio deriva do Obsidian Widgets de Rafael V
 
 Nesta distribuição, o código está em `main.js`. Com Node.js instalado, execute `npm run build` para validar sua sintaxe, sem instalar dependências. Se houver `src/main.js`, o comando o copia para a raiz antes da validação.
 
-Para publicar esta versão, confirme `version: 1.1.2` em `manifest.json`, crie a tag **1.1.2** sem `v` e use o título **Prisma 1.1.2**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
+Para publicar esta versão, confirme `version: 1.1.3` em `manifest.json`, crie a tag **1.1.3** sem `v` e use o título **Prisma 1.1.3**. Anexe **main.js**, **manifest.json** e **styles.css** diretamente à release. Enviar os arquivos apenas ao repositório ou anexar somente um ZIP não substitui esses três anexos.
 
 ### Anexos da release
 
-Este pacote contém os arquivos do plugin, exemplos e documentação. Para publicar a release **Prisma 1.1.2**, envie `main.js`, `manifest.json` e `styles.css` diretamente aos anexos da release. Se houver uma automação de publicação instalada no repositório, confirme que ela usa esses arquivos e a versão 1.1.2. Os arquivos automáticos “Source code” e os ZIPs completos não substituem os três anexos.
+Este pacote contém os arquivos do plugin, exemplos e documentação. Para publicar a release **Prisma 1.1.3**, envie `main.js`, `manifest.json` e `styles.css` diretamente aos anexos da release. Se houver uma automação de publicação instalada no repositório, confirme que ela usa esses arquivos e a versão 1.1.3. Os arquivos automáticos “Source code” e os ZIPs completos não substituem os três anexos.

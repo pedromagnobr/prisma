@@ -4,7 +4,7 @@
 
 Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Sem divisórias, botões no elemento ou descrições ao passar o mouse.
 
-Versão 1.1.2 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
+Versão 1.1.3 · [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
 
 ## Instalação
 
@@ -38,7 +38,7 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `png-direito` | Imagem PNG do cofre ou `nenhum` | Sem imagem à direita |
 | `recuo` | `0`, `1`, `2` ou `3`: aproxima as imagens do ícone | `0` |
 
-Os campos não podem se repetir. Blocos anteriores com `frase`, `esquerda` e `direita` continuam funcionando; nos novos blocos, use `texto`, `png-esquerdo` e `png-direito`. Não misture o nome antigo e o novo do mesmo campo no mesmo bloco. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
+Os campos não podem se repetir. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
 
 ## Ícones
 
@@ -91,6 +91,8 @@ png-direito: ![[Anexos/outra imagem.png]]
 Cada linha acima é uma alternativa. Use um único campo por lado. Nomes sem extensão precisam identificar um PNG do cofre; se houver arquivos com nomes iguais, informe o caminho completo. Links externos não carregam imagens. Arquivos ausentes ou inválidos ficam ocultos, sem texto de aviso nem imagem quebrada.
 
 ## Perfis
+
+`perfil: [[Nota]]` é inválido e gera um aviso. Para herdar outro bloco, informe a referência completa: `perfil: [[Nota]].perfil.principal` ou `perfil: [[Nota]].linha.13`. Nomes locais de modelo, `perfil: nenhum` e campo vazio continuam válidos.
 
 Um nome identifica o próprio bloco como modelo:
 
