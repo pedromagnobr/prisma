@@ -850,6 +850,7 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
   return precise ? results.sort((a, b) => a.rank - b.rank || a.line - b.line) : results;
 }
 
+const resultArrowUpdates = new WeakMap();
 function addResultArrows(article, body, owner, compact) {
   body.style.maxHeight = compact ? '8em' : 'min(24em, 50vh)';
   body.style.overflow = 'hidden';
@@ -881,6 +882,7 @@ function addResultArrows(article, body, owner, compact) {
   owner.registerDomEvent(body, 'load', refresh, true);
   owner.registerDomEvent(controls, 'pointerover', refresh);
   owner.registerDomEvent(body.ownerDocument.defaultView, 'resize', refresh, { passive: true });
+  resultArrowUpdates.set(article, refresh);
   refresh(); return refresh;
 }
 
@@ -1113,6 +1115,7 @@ class SearchBox extends MarkdownRenderChild {
   syncResultAppearance() {
     if (!this.results?.querySelectorAll) return;
     this.results.classList.toggle('pn-has-editing', !!this.results.querySelector('.pn-result-editing'));
+    for (const article of this.results.querySelectorAll('.pn-result-with-arrows')) resultArrowUpdates.get(article)?.();
     for (const body of this.results.querySelectorAll('.pn-result-body')) body.classList.toggle('pn-has-native-content', !!body.querySelector('.internal-embed, .markdown-embed, .file-embed, .media-embed, .block-language-relogio-transparente, .relogio-transparente, .pn-remote-embed'));
   }
   decorateCopySections(article, result, source, owner) {
@@ -1318,11 +1321,9 @@ class SearchBox extends MarkdownRenderChild {
         component.registerDomEvent(expand, 'click', () => { this.plugin.autofocus?.interaction(); openResult(this.app, this.sourcePath, result.line, this.containerEl, !!this.remoteReference).catch(error => new Notice(error.message)); });
         const edit = this.button(article, 'Editar resultado', 'pencil', () => this.editSession?.article === article ? this.finishEdit(true) : this.beginEdit(result, article, edit), component);
         edit.classList.add('pn-result-edit');
-        if (result.markdown) {
-          const body = article.createDiv({ cls: 'pn-result-body markdown-rendered' });
-          await MarkdownRenderer.render(this.app, result.markdown, body, this.sourcePath, component);
-          refreshArrows.push(addResultArrows(article, body, component, result.compact && !result.filtered && !result.multiline && !result.shortSection));
-        }
+        const body = article.createDiv({ cls: 'pn-result-body markdown-rendered' });
+        if (result.markdown) await MarkdownRenderer.render(this.app, result.markdown, body, this.sourcePath, component);
+        refreshArrows.push(addResultArrows(article, body, component, result.compact && !result.filtered && !result.multiline && !result.shortSection));
         this.decorateCopySections(article, result, source, component);
         if (stale()) { this.removeChild(component); return; }
       }

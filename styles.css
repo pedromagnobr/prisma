@@ -109,7 +109,7 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 .pn-box .internal-embed.pn-result-editing > .pn-edit-cancel { top: 4px; right: 36px; }
 .pn-box .internal-embed.pn-result-editing { position: relative; padding-top: 44px; }
 .pn-box .pn-result-citation-only > :is(.pn-result-edit, .pn-result-open) { display: none; }
-.pn-box .pn-result-citation-only > .pn-result-title { padding-right: 0; }
+.pn-box .pn-result-citation-only > .pn-result-title { padding-right: 80px; }
 .pn-box .internal-embed > .markdown-embed-link { display: flex; align-items: center; justify-content: center; top: 4px; right: 4px; width: 28px; height: 32px; opacity: 1; }
 .pn-box .internal-embed > .pn-embed-open { position: absolute; padding: 6px; border: 0; border-radius: 6px; box-shadow: none; background: transparent; color: var(--text-muted); }
 .pn-box .pn-result-edit:hover, .pn-box .pn-edit-cancel:hover { color: var(--text-normal); background: var(--background-modifier-hover); border: 0; }
@@ -281,7 +281,7 @@ body.prisma-elements .prisma-native-block::-webkit-scrollbar { display: none !im
 
 .pn-box .pn-result-arrow:disabled { opacity: .3; cursor: default; background: transparent; }
 
-.pn-box .pn-result:not(.pn-result-editing):not(.pn-result-citation-only) { min-height: 92px; }
+.pn-box .pn-result:not(.pn-result-editing) { min-height: 92px; }
 
 .pn-search-link::after { content: ""; display: inline-block; width: .85em; height: .85em; margin-inline-start: 3px; vertical-align: -.1em; background-color: var(--icon-color, var(--text-muted)); opacity: var(--icon-opacity, .85); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") center / contain no-repeat; }
 
@@ -295,5 +295,6 @@ body.prisma-copy-active :is(h1,h2,h3,h4,h5,h6):hover > .prisma-copier { opacity:
 
 body .prisma-copier { display: none; }
 
-.pn-box .pn-result .markdown-embed:not(.pn-native-editor *) .markdown-embed-content:not(.pn-native-editor *),
-.pn-box .pn-result .markdown-embed .markdown-preview-view:not(.pn-native-editor *) { max-height: none; overflow: visible; }
+body.prisma-elements .markdown-embed:not(.pn-native-editor, .pn-native-editor *),
+body.prisma-elements .markdown-embed .markdown-embed-content:not(.pn-native-editor, .pn-native-editor *),
+body.prisma-elements .markdown-embed .markdown-preview-view:not(.pn-native-editor, .pn-native-editor *) { height: auto !important; max-height: none !important; overflow: visible !important; }
