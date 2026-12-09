@@ -75,12 +75,12 @@ return { fields, value, blocks, resolve };
 })();
 const SearchPlugin = (() => {
 const module = { exports: {} }; const exports = module.exports;
-const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, Modal, Notice, Platform, Scope, setIcon, setTooltip } = require('obsidian');
+const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, Notice, Platform, Scope, setIcon, setTooltip } = require('obsidian');
 
 const LANGUAGE = 'pesquisa-nativa';
 const DEFAULT_FAVORITE = 'https://community.obsidian.md/plugins/prisma';
 const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
-const INSERT = '```pesquisa-nativa\nperfil: nenhum\nfoco-escrita: falso\nfoco-leitura: falso\ntexto: Pesquisar na nota\nelementos: todos\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
+const INSERT = '```pesquisa-nativa\nperfil: nenhum\nfoco-escrita: falso\nfoco-leitura: falso\ntexto: Pesquisar na nota\nelementos: todos\ninvertido: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const DEFAULT_TEXT = 'Pesquisar na nota';
 const linkContentCache = new WeakMap();
 const nativeEditorClasses = new WeakMap();
@@ -131,7 +131,7 @@ function silenceHoverHints(root) {
     element.removeAttribute('aria-label');
   }
 }
-function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'elementos', 'pagina-inicial', 'favorito', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'elementos', 'pagina-inicial', 'favorito', 'n1-6', 's1-6']); }
+function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'inverter', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'n1-6', 's1-6']); }
 function boxText(source) {
   return configFields(source).texto || DEFAULT_TEXT;
 }
@@ -151,11 +151,67 @@ const SEARCH_OPTIONS = [
   { name: 'procurar', action: 'search', label: 'Procurar', icon: 'search' },
   { name: 'marcadores', action: 'bookmarks', label: 'Marcadores', icon: 'bookmark' },
   { name: 'prisma', action: 'prisma', label: 'Prisma', icon: 'pyramid' },
+  { name: 'voltar', action: 'previous', label: 'Voltar', icon: 'chevron-left', optional: true },
+  { name: 'avancar', action: 'next', label: 'Avançar', icon: 'chevron-right', optional: true },
   ...[1, 2, 3, 4, 5, 6].flatMap(number => [
     { name: 'n' + number, action: 'n' + number, label: 'Nota ' + number, icon: 'file-text', optional: true },
     { name: 's' + number, action: 's' + number, label: 'Site ' + number, icon: 'globe', optional: true }
   ])
 ];
+const textCanvases = new WeakMap(), fittedTextNodes = new WeakMap();
+function textMeasure(element) {
+  const doc = element.ownerDocument;
+  let context = textCanvases.get(doc);
+  if (!context) { context = doc.createElement('canvas').getContext('2d'); textCanvases.set(doc, context); }
+  const style = doc.defaultView.getComputedStyle(element);
+  context.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+  return text => context.measureText(text).width;
+}
+function plainEllipsis(text, width, measure) {
+  if (measure(text) <= width) return text;
+  const chars = Array.from(text); let low = 0, high = chars.length;
+  while (low < high) { const middle = Math.ceil((low + high) / 2); if (measure(chars.slice(0, middle).join('') + '...') <= width) low = middle; else high = middle - 1; }
+  return chars.slice(0, low).join('') + '...';
+}
+function fitWelcomeLabels(root) {
+  if (root.querySelector('.pn-box')) return;
+  const available = Number.parseFloat(root.closest('.boas-vindas')?.style.getPropertyValue('--bv-search-width'));
+  const width = Math.min(root.clientWidth, available > 0 ? available : root.clientWidth);
+  if (!(width > 0)) return;
+  for (const label of root.querySelectorAll('a, p, h1, h2, h3, h4, h5, h6')) {
+    if (label.closest('.pn-sr-only, .bv-sr-only, [hidden]') || !label.matches('a') && label.querySelector('a')) continue;
+    const icon = label.matches('a.pn-search-link, a.external-link') ? (Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(label).fontSize) || 16) * .85 + 3 : 0;
+    const maximum = Math.max(0, width - 2 * icon);
+    label.style.maxWidth = maximum + 'px';
+    const walker = root.ownerDocument.createTreeWalker(label, 4), parts = [];
+    for (let node; (node = walker.nextNode());) {
+      if (node.parentElement.closest('.pn-sr-only, .bv-sr-only, [hidden], .bv-trailing-dots')) continue;
+      const saved = fittedTextNodes.get(node);
+      const original = saved && saved.rendered === node.nodeValue ? saved.original : node.nodeValue;
+      parts.push({ node, original, measure: textMeasure(node.parentElement) });
+    }
+    const full = parts.reduce((sum, part) => sum + part.measure(part.original), 0);
+    let remaining = Math.max(0, maximum - textMeasure(label)('...')), ended = false, last = null;
+    for (const part of parts) {
+      let value = part.original;
+      if (full > maximum) {
+        if (ended) value = '';
+        else if (part.measure(value) > remaining) { value = plainEllipsis(value, remaining + part.measure('...'), part.measure).slice(0, -3); ended = true; last = part.node; }
+        else { remaining -= part.measure(value); last = part.node; }
+      }
+      fittedTextNodes.set(part.node, { original: part.original, rendered: value });
+      if (part.node.nodeValue !== value) part.node.nodeValue = value;
+    }
+    let dots = label.querySelector('.bv-trailing-dots');
+    if (full > maximum && last) {
+      if (!dots) { dots = root.ownerDocument.createElement('span'); dots.className = 'bv-trailing-dots'; dots.textContent = '...'; }
+      if (last.nextSibling !== dots) last.parentNode.insertBefore(dots, last.nextSibling);
+    } else dots?.remove();
+  }
+}
+function miniSearchOption(name) {
+  return SEARCH_OPTIONS.find(option => option.name === name && !['home', 'favorite'].includes(option.action) && !/^[ns][1-6]$/.test(option.action || '')) || null;
+}
 function optionNames(value) {
   const names = value.split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   const seen = new Set();
@@ -182,7 +238,7 @@ const profileValue = ProfileSettings.value;
 function boxOptions(source, configPath = '') {
   const fields = configFields(source);
   for (const element of boxElements(source)) if (/^[ns][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
-  return { source, configPath, fields, placeholder: fields.texto || DEFAULT_TEXT, elements: boxElements(source), profile: profileValue(fields.perfil), focusWriting: focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focusValue(fields['foco-leitura'], 'foco-leitura') };
+  return { source, configPath, fields, placeholder: fields.texto || DEFAULT_TEXT, elements: boxElements(source), inverted: focusValue(fields.invertido ?? fields.inverter, 'invertido'), profile: profileValue(fields.perfil), focusWriting: focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focusValue(fields['foco-leitura'], 'foco-leitura') };
 }
 function focusValue(value, field) {
   const text = (value || '').trim().toLocaleLowerCase('pt-BR');
@@ -340,7 +396,13 @@ function copySourceMetadata(source, existing = {}) {
   });
   return { ...existing, headings, sections: [{ type: 'paragraph', position: { start: point(0, 0), end: point(lines.length - 1, lines[lines.length - 1].length) } }] };
 }
+function resultFile(app, path) {
+  const direct = app.vault.getAbstractFileByPath(path);
+  return direct?.extension === 'md' ? direct : app.metadataCache.getFirstLinkpathDest(path, path);
+}
 function runCopySectionCommand(app, file, source, line) {
+  const controls = app.plugins?.getPlugin?.('prisma')?.controls;
+  if (controls?.copyAt) return controls.copyAt(file, source, line);
   const provider = nativeCopyProvider(app);
   if (provider?.copyAt) return provider.copyAt(file, source, line);
   const command = app.commands?.commands?.[(provider?.manifest?.id || 'copiar-secao') + ':copy-section-copy-current'];
@@ -429,10 +491,12 @@ function toggleSearchOption(selected, key) {
   if (!active) selected.add(key);
 }
 async function openResult(app, sourcePath, line, container, remote = false) {
+  const file = resultFile(app, sourcePath);
+  if (!file || file.extension !== 'md') return;
+  sourcePath = file.path;
   const leaves = app.workspace.getLeavesOfType('markdown').filter(leaf => leaf.view.file?.path === sourcePath);
   let leaf = leaves.find(leaf => container && leaf.view.containerEl.contains(container)) || leaves.find(leaf => leaf === app.workspace.activeLeaf) || leaves[0];
-  if (!leaf && remote) {
-    const file = app.vault.getAbstractFileByPath(sourcePath);
+  if (!leaf) {
     if (file?.extension === 'md') { leaf = app.workspace.getLeaf(false); await leaf.openFile(file, { active: true, eState: { line } }); }
   }
   if (leaf) app.plugins?.getPlugin?.('prisma')?.search?.navigation?.mark(leaf, sourcePath);
@@ -458,6 +522,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
   const navigate = async target => {
     activate(); await app.workspace.openLinkText(target, sourcePath, false);
   };
+  if (action === 'previous' || action === 'next') { await navigateSibling(app, action === 'next' ? 1 : 0, origin, sourcePath); return; }
   if (action === 'daily') {
     activate();
     if (!app.commands.executeCommandById('daily-notes')) throw new Error('Ative o plugin nativo Notas diárias nas configurações do Obsidian.');
@@ -652,32 +717,6 @@ function createResultEditor(app, container, file, value, changed, component, sub
     }
   };
 }
-function recoverResultDraft(plugin) {
-  const draft = [...plugin.resultDrafts.values()].pop();
-  if (!draft) { new Notice('Nenhuma edição pendente.'); return; }
-  const file = plugin.app.vault.getAbstractFileByPath(draft.path);
-  if (!file) { new Notice('A nota de origem não está disponível.'); return; }
-  class Recovery extends Modal {
-    onOpen() {
-      this.setTitle('Edição pendente — ' + draft.path);
-      const owner = new Component(); owner.load(); this.owner = owner;
-      const actions = this.contentEl.createDiv({ cls: 'pn-edit-actions' });
-      const host = this.contentEl.createDiv({ cls: 'pn-native-editor markdown-source-view mod-cm6' });
-      this.input = createResultEditor(plugin.app, host, file, draft.value, value => { draft.value = value; plugin.scheduleDraftSave(); }, owner);
-      const save = actions.createEl('button', { text: 'Aplicar edição' });
-      owner.registerDomEvent(save, 'click', async () => {
-        save.disabled = true;
-        try { await saveResultDraft(plugin.app, draft, this.input.value()); plugin.resultDrafts.delete(draft.path); plugin.persistResultDrafts(); this.close(); }
-        catch (error) { new Notice(error.message); save.disabled = false; }
-      });
-      const copy = actions.createEl('button', { text: 'Copiar rascunho' });
-      owner.registerDomEvent(copy, 'click', () => navigator.clipboard.writeText(this.input.value()));
-      this.input.focus();
-    }
-    onClose() { this.input?.destroy(); this.owner?.unload(); this.contentEl.empty(); }
-  }
-  new Recovery(plugin.app).open();
-}
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 
 function parseNote(source) {
@@ -760,26 +799,26 @@ function categories(markdown, references = new Map(), resolveLink = null) {
     return !/^(?: {4}|\t)/.test(line);
   }).join('\n').replace(/`+[^`]*`+/g, '').replace(/<!--[^]*?-->/g, '');
   const citations = referenceTokens(text);
-  const internal = target => {
+  const linkedFile = target => {
     let path = target.split('|')[0].split('#')[0];
     try { path = decodeURIComponent(path); } catch (_) {}
-    return !resolveLink || !!resolveLink(path);
+    try { return resolveLink?.(path); } catch (_) { return null; }
   };
-  if (citations.some(token => internal(referenceTarget(token.target).note))) found.add('internal');
+  if (citations.some(token => { const { note } = referenceTarget(token.target); return linkedFile(note === '.aqui' ? '' : note)?.extension === 'md'; })) found.add('internal');
   for (const token of citations.reverse()) text = text.slice(0, token.from) + ' '.repeat(token.to - token.from) + text.slice(token.to);
   const attachment = target => /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|pdf|mp3|mp4|wav|ogg|webm|mov|m4a|zip|docx?|xlsx?|pptx?|canvas)(?:[?#]|$)/i.test(target);
   for (const match of text.matchAll(/(!?)\[\[([^\]]+)\]\]/g)) {
-    const target = match[2].split('|')[0].split('#')[0].split('?')[0].split(/[\\/]/).pop();
-    const extension = /^.+\.([^.]+)$/.exec(target)?.[1].toLowerCase();
-    if (extension && extension !== 'md') found.add('attachment');
-    else if (internal(match[2])) found.add('internal');
+    const target = match[2].split('|')[0];
+    const file = linkedFile(target);
+    if (file?.extension ? file.extension !== 'md' : attachment(target)) found.add('attachment');
+    else if (file?.extension === 'md') found.add('internal');
   }
   const classify = (target, embed) => {
     if (embed || attachment(target)) found.add('attachment');
     else if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) found.add('external');
-    else if (internal(target)) found.add('internal');
+    else { const file = linkedFile(target); if (file?.extension) found.add(file.extension !== 'md' ? 'attachment' : 'internal'); }
   };
-  for (const match of text.matchAll(/(!?)\[[^\]\n]*\]\(\s*<?([^\s)>]+)/g)) classify(match[2], !!match[1]);
+  for (const match of text.matchAll(/(!?)\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)>]+))/g)) classify(match[2] || match[3], !!match[1]);
   for (const match of text.matchAll(/(!?)\[([^\]\n]+)\](?:\[([^\]\n]*)\])?(?!\(|\[)/g)) {
     const target = references.get(normalize(match[3] || match[2]));
     if (target) classify(target, !!match[1]);
@@ -865,24 +904,26 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
     if (mode === 'section' && section.line <= coveredUntil) continue;
     if (levels.length && !levels.includes('h' + section.level)) continue;
     const monthMatch = monthQuery && section.blocks.some(block => matchesText(section.title + '\n' + block.markdown));
-    const compact = mode === 'section' && !levels.length && !monthMatch && (types.length || (precise && !matchesText(section.title)));
+    const compact = mode === 'section' && !levels.length && (types.length || (!monthMatch && precise && !matchesText(section.title)));
     if (compact) {
       const titleKinds = categories(section.title, references, resolveLink);
       const titleType = types.some(type => titleKinds.has(type));
       const titleMatch = terms.length && matchesText(section.title);
-      const contextMatch = titleMatch;
+      const filterContext = types.length && terms.length ? searchUnits(section.blocks).filter(unit => !/^ {0,3}(`{3,}|~{3,})/.test(unit)).map(unit => unit.replace(/!?\[\[[^\]\n]+\]\]|!?\[[^\]\n]+\](?:\([^\n)]*\)|\[[^\]\n]*\])|!?\(\([^\n]*?\)\)|(?:https?:\/\/|mailto:)[^\s<>]+|(?:^|[\s(])#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*/gu, ' ')).join('\n') : '';
+      const contextMatch = titleMatch || (types.length && terms.length && (monthMatch || matchesText(section.title + '\n' + filterContext)));
       const excerpts = [];
       for (const block of section.blocks) {
         const rows = block.markdown.split('\n');
         const fenced = /^ {0,3}(`{3,}|~{3,})/.test(rows[0]);
         const table = rows.length > 1 && /\|/.test(rows[0]) && /^\s*\|?[\s:|-]+\|/.test(rows[1]);
         const candidates = fenced ? [block.markdown] : table ? rows.slice(2) : rows;
+        const list = /^ {0,3}(?:[-+*]|\d+[.)])\s+/.test(rows[0]);
         const excerptStart = excerpts.length;
         for (const candidate of candidates) {
           if (!candidate.trim() || /^ {0,3}\[[^\]]+\]:\s*/.test(candidate)) continue;
-          const candidateKinds = categories(candidate, references, resolveLink);
+          const candidateKinds = categories(list && !fenced ? candidate.trimStart() : candidate, references, resolveLink);
           if (types.length && !types.some(type => candidateKinds.has(type))) continue;
-          if (terms.length && !contextMatch && !matchesText(section.title + '\n' + candidate)) continue;
+          if (terms.length && !contextMatch && !matchesText(section.title + '\n' + (filterContext ? filterContext + '\n' : '') + candidate)) continue;
           if (!excerpts.includes(candidate)) excerpts.push(candidate);
           if (!types.length && excerpts.length === 3) break;
         }
@@ -898,7 +939,14 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
           if (!matchesText(section.title + '\n' + unit)) continue;
           const kinds = categories(unit, references, resolveLink);
           if (types.length && !titleType && !types.some(type => kinds.has(type))) continue;
-          excerpts.push(excerptUnit(unit, section.title)); multiline = true;
+          if (types.length) {
+            const rows = unit.split('\n');
+            const table = rows.length > 1 && /\|/.test(rows[0]) && /^\s*\|?[\s:|-]+\|/.test(rows[1]);
+            const valid = (table ? rows.slice(2) : rows).filter(row => types.some(type => categories(row.trimStart(), references, resolveLink).has(type)));
+            if (!valid.length || !matchesText(section.title + '\n' + filterContext + '\n' + valid.join('\n'))) continue;
+            excerpts.push((table ? rows.slice(0, 2).concat(valid) : valid).join('\n'));
+          } else excerpts.push(excerptUnit(unit, section.title));
+          multiline = true;
         }
       }
       if (!excerpts.length && !(titleType && (!terms.length || contextMatch))) continue;
@@ -930,9 +978,9 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
 }
 
 const resultArrowUpdates = new WeakMap();
-function addResultArrows(article, body, owner, compact) {
-  body.style.maxHeight = compact ? '8em' : 'min(24em, 50vh)';
-  body.style.overflow = 'hidden';
+function addResultArrows(article, body, owner, compact, filtered = false) {
+  body.style.maxHeight = filtered ? 'none' : compact ? '12em' : 'min(36em, 75vh)';
+  body.style.overflow = filtered ? 'visible' : 'hidden';
   article.classList.add('pn-result-with-arrows');
   const controls = body.ownerDocument.createElement('div'); controls.className = 'pn-result-arrows';
   const buttons = [];
@@ -968,7 +1016,7 @@ function addResultArrows(article, body, owner, compact) {
 function hasNoteContent(source) {
   return !!source.replace(/^\uFEFF?---[^\S\r\n]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[^\S\r\n]*(?:\r?\n|$)/, '').replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g, '').replace(/^ {0,3}#{1,6}\s*$/gm, '').trim();
 }
-async function refreshInternalLinks(root, app, sourcePath) {
+async function refreshInternalLinks(root, app, sourcePath, filterInternal = false) {
   if (!root || !app.metadataCache?.getFirstLinkpathDest) return;
   let cache = linkContentCache.get(app);
   if (!cache) { cache = new Map(); linkContentCache.set(app, cache); }
@@ -978,6 +1026,10 @@ async function refreshInternalLinks(root, app, sourcePath) {
     const path = target.split('#')[0];
     const file = app.metadataCache.getFirstLinkpathDest(path || sourcePath, sourcePath);
     link.classList.toggle('is-unresolved', !file);
+    if (filterInternal && !link.closest('.pn-native-editor')) {
+      if (!file && !link.hidden) { link.hidden = true; link.dataset.prismaFilteredLink = 'true'; }
+      else if (file && link.dataset.prismaFilteredLink === 'true') { link.hidden = false; delete link.dataset.prismaFilteredLink; }
+    }
     link.classList.remove('pn-link-empty');
     if (!file || file.extension !== 'md' || !app.vault?.cachedRead) return;
     const stamp = `${file.stat?.mtime || 0}:${file.stat?.size ?? ''}`;
@@ -1015,8 +1067,15 @@ class SearchBox extends MarkdownRenderChild {
     this.registerDomEvent(icon, 'click', event => { event.preventDefault(); event.stopPropagation(); this.reverseResults = !this.reverseResults; this.visibleLimit = 40; confirmIcon(glyph, 'arrow-left-right', 'search', this); this.update(); });
     this.input = search.createEl('input', { type: 'search', placeholder: this.placeholder, attr: { autocomplete: 'off', spellcheck: 'false' } });
     accessibleName(this.input, this.placeholder);
-    this.clear = this.button(search, 'Limpar busca', 'x', () => { this.input.value = ''; this.update(); this.input.focus(); });
+    this.clear = this.button(search, 'Limpar busca', 'x', () => { this.input.value = ''; if (this.miniOption) { this.selected.delete(this.miniOption.key); } this.syncMiniOption(); this.update(); this.input.focus({ preventScroll: true }); });
     this.clear.classList.add('pn-clear'); this.clear.hidden = true;
+    this.miniOption = this.remoteReference?.filterName && referenceTarget(this.remoteReference.target).profileName === null ? miniSearchOption(this.remoteReference.filterName) : null;
+    if (this.miniOption) {
+      this.miniSlot = search.createSpan({ cls: 'pn-mini-slot' });
+      this.miniButton = this.button(this.miniSlot, this.miniOption.label, this.miniOption.icon, event => this.activateMiniOption(event));
+      this.miniButton.classList.add('pn-mini-option'); this.syncMiniOption();
+      this.registerDomEvent(root, 'focusout', event => { if (!root.contains(event.relatedTarget)) this.deactivateMiniOption(); });
+    }
     const win = root.ownerDocument.defaultView;
     const desktopMenu = !Platform?.isMobile && win.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
     const menu = desktopMenu ? toolbar.createDiv({ cls: 'pn-menu' }) : toolbar;
@@ -1029,7 +1088,12 @@ class SearchBox extends MarkdownRenderChild {
     this.results = root.createDiv({ cls: 'pn-results' });
     this.results.hidden = true;
     this.status = root.createDiv({ cls: 'pn-status', attr: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' } });
-    this.registerDomEvent(this.input, 'input', () => this.schedule());
+    this.syncResultPlacement();
+    this.registerDomEvent(this.input, 'input', () => { this.fitSearchText(); this.schedule(); });
+    this.registerDomEvent(this.input, 'focus', () => this.fitSearchText());
+    this.registerDomEvent(this.input, 'blur', () => { clearTimeout(this.fitTimer); this.fitTimer = setTimeout(() => this.fitSearchText(), 0); });
+    if (win.ResizeObserver) { const observer = new win.ResizeObserver(() => this.fitSearchText()); observer.observe(this.input); this.register(() => observer.disconnect()); }
+    this.register(() => clearTimeout(this.fitTimer));
     this.registerDomEvent(this.containerEl, 'pointerdown', event => {
       this.pointerFocusOutsideSearch = !search.contains(event.target);
       if ([this.containerEl, root, toolbar, controls, filters].includes(event.target)) event.preventDefault();
@@ -1075,19 +1139,83 @@ class SearchBox extends MarkdownRenderChild {
     this.refreshProfile();
     this.plugin.autofocus?.refresh();
   }
+  preserveSearchPosition(change) {
+    const toolbar = this.input?.closest('.pn-search-tools');
+    if (!toolbar?.isConnected) { change(); return; }
+    const win = toolbar.ownerDocument.defaultView;
+    let scroller = toolbar.parentElement;
+    while (scroller && !/^(auto|scroll|overlay)$/.test(win.getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    scroller ||= toolbar.ownerDocument.scrollingElement;
+    const before = toolbar.getBoundingClientRect();
+    const bounds = scroller?.getBoundingClientRect();
+    const visible = before.bottom > Math.max(0, bounds?.top || 0) && before.top < Math.min(win.innerHeight, bounds?.bottom ?? win.innerHeight);
+    change();
+    if (visible && scroller && toolbar.isConnected) {
+      const delta = toolbar.getBoundingClientRect().top - before.top;
+      if (Math.abs(delta) > .5) scroller.scrollTop += delta;
+    }
+  }
+  syncResultPlacement() {
+    const root = this.copyRoot, toolbar = root.querySelector(':scope > .pn-search-tools');
+    const inverted = !!this.effectiveOptions.inverted && !root.classList.contains('pn-generic-search');
+    this.preserveSearchPosition(() => {
+      root.classList.toggle('pn-results-above', inverted);
+      const ordered = inverted ? [this.results, toolbar, this.status] : [toolbar, this.results, this.status];
+      ordered.forEach((node, index) => { if (root.children[index] !== node) root.insertBefore(node, root.children[index] || null); });
+    });
+  }
+  fitSearchText() {
+    if (this.disposed || !this.input?.isConnected || !this.input.clientWidth) return;
+    const input = this.input, win = input.ownerDocument.defaultView, style = win.getComputedStyle(input);
+    const width = input.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0);
+    const measure = textMeasure(input);
+    input.style.setProperty('--pn-placeholder-width', Math.ceil(measure(this.placeholder)) + 'px');
+    const placeholder = plainEllipsis(this.placeholder, width, measure);
+    if (input.placeholder !== placeholder) input.placeholder = placeholder;
+    const value = plainEllipsis(input.value, width, measure), truncated = value !== input.value && input.ownerDocument.activeElement !== input;
+    if (!this.inputDisplay && truncated) this.inputDisplay = input.parentElement.createSpan({ cls: 'pn-input-display', attr: { 'aria-hidden': 'true' } });
+    if (this.inputDisplay) {
+      this.inputDisplay.hidden = !truncated;
+      if (truncated) { this.inputDisplay.textContent = value; Object.assign(this.inputDisplay.style, { left: input.offsetLeft + 'px', top: input.offsetTop + 'px', width: input.clientWidth + 'px', height: input.clientHeight + 'px', justifyContent: style.textAlign === 'center' ? 'center' : 'flex-start' }); }
+    }
+    input.classList.toggle('pn-input-truncated', truncated);
+  }
+  syncMiniOption() {
+    if (!this.miniButton) return;
+    this.miniButton.hidden = !!this.input.value && !['internal', 'external', 'attachment', 'tag'].includes(this.miniOption.key);
+    if (this.miniSlot) this.miniSlot.hidden = this.miniButton.hidden;
+    if (this.miniOption.key) this.miniButton.setAttribute('aria-pressed', String(this.selected.has(this.miniOption.key)));
+  }
+  deactivateMiniOption() {
+    if (!this.miniOption?.key || !this.selected.delete(this.miniOption.key)) return;
+    this.syncMiniOption();
+    if (this.editSession || this.startingEdit) { this.refreshAfterEdit = true; return; }
+    this.update();
+  }
+  activateMiniOption(event) {
+    event.preventDefault(); event.stopPropagation();
+    const { key, action } = this.miniOption;
+    if (action) {
+      const popup = this.containerEl.closest('.hover-popover');
+      const route = popup && this.plugin.floatingNavigation.action(popup, action, this.config, ['previous', 'next'].includes(action) ? this.sourcePath : this.configPath);
+      Promise.resolve(route || openAction(this.app, action, this.config, this.configPath, undefined, this.containerEl)).catch(error => new Notice('Prisma: ' + error.message));
+      return;
+    }
+    toggleSearchOption(this.selected, key); this.syncMiniOption(); this.update();
+  }
   renderSearchOptions() {
     this.controls.hidden = !this.elements.length;
     if (this.filterComponent) this.removeChild(this.filterComponent);
     const owner = new Component(); this.addChild(owner); this.filterComponent = owner;
     this.filters.empty(); this.optionButtons = [];
-    for (const key of [...this.selected]) if (!this.elements.some(element => element.key === key)) this.selected.delete(key);
+    for (const key of [...this.selected]) if (this.miniOption?.key !== key && !this.elements.some(element => element.key === key)) this.selected.delete(key);
     for (const { key, label, icon, action } of this.elements) {
       if (internalActionTarget(this.app, action, this.config, this.configPath)) { this.actionLink(this.filters, label, icon, action, owner); continue; }
       const button = this.button(this.filters, label, icon, event => {
         if (action) {
           event.preventDefault(); event.stopPropagation();
           const popup = this.containerEl.closest('.hover-popover');
-          const route = popup && this.plugin.floatingNavigation.action(popup, action, this.config, this.configPath);
+          const route = popup && this.plugin.floatingNavigation.action(popup, action, this.config, ['previous', 'next'].includes(action) ? this.sourcePath : this.configPath);
           if (route) { route.catch(error => new Notice('Prisma: ' + error.message)); return; }
           openAction(this.app, action, this.config, this.configPath, undefined, this.containerEl).catch(error => new Notice(error.message));
           return;
@@ -1161,11 +1289,12 @@ class SearchBox extends MarkdownRenderChild {
     const changed = this.elements.map(element => element.name).join(',') !== options.elements.map(element => element.name).join(',');
     this.effectiveOptions = options; this.config = options.source; this.configPath = options.configPath || this.sourcePath;
     this.elements = options.elements; this.placeholder = options.placeholder;
+    this.syncResultPlacement();
     this.input.placeholder = options.placeholder;
     const label = this.input.ownerDocument.getElementById(this.input.getAttribute('aria-labelledby'));
     if (label) label.textContent = options.placeholder;
     if (changed) this.renderSearchOptions();
-    this.schedule(true);
+    this.fitSearchText(); this.schedule(true);
   }
   async refreshProfile() {
     const request = Symbol(); this.profileRequest = request;
@@ -1182,8 +1311,10 @@ class SearchBox extends MarkdownRenderChild {
       frame?.setAttribute('rx', '3'); frame?.setAttribute('ry', '3');
       if (panel) { panel.setAttribute('d', 'M6 3H9V21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3Z'); panel.setAttribute('fill', 'currentColor'); panel.setAttribute('stroke', 'none'); }
     }
+    if (label === 'Avançar' || label === 'Voltar') button.setAttribute('data-prisma-folder-step', label === 'Avançar' ? '1' : '0');
     accessibleName(button, label);
-    owner.registerDomEvent(button, 'click', action); return button;
+    for (const type of ['pointerdown', 'mousedown']) owner.registerDomEvent(button, type, event => { event.preventDefault(); event.stopPropagation(); });
+    owner.registerDomEvent(button, 'click', event => { event.preventDefault(); event.stopPropagation(); action(event); }); return button;
   }
   actionLink(parent, label, icon, action, owner) {
     const target = internalActionTarget(this.app, action, this.config, this.configPath);
@@ -1208,18 +1339,18 @@ class SearchBox extends MarkdownRenderChild {
     return link;
   }
   schedule(external = false) {
-    if (this.editSession && external) { this.refreshAfterEdit = true; return; }
+    if (this.startingEdit || this.editSession && external) { this.refreshAfterEdit = true; return; }
     this.revision++;
     clearTimeout(this.timer);
     if (!this.input.value.trim()) { this.update(); return; }
-    this.clear.hidden = false;
+    this.clear.hidden = false; this.syncMiniOption();
     this.timer = setTimeout(() => this.update(), 140);
   }
   async source() {
     const views = this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).filter(view => view instanceof MarkdownView && view.file?.path === this.sourcePath);
     const view = views.find(view => view.containerEl.contains(this.containerEl)) || views[0];
     if (view) return view.getViewData();
-    const file = this.app.vault.getAbstractFileByPath(this.sourcePath);
+    const file = resultFile(this.app, this.sourcePath);
     if (!file || file.extension !== 'md') throw new Error('Nota indisponível');
     return this.app.vault.cachedRead(file);
   }
@@ -1268,13 +1399,14 @@ class SearchBox extends MarkdownRenderChild {
         try {
           const current = await this.source();
           const draft = resultDraft(current, section, this.sourcePath);
-          const file = this.app.vault.getAbstractFileByPath(this.sourcePath);
+          const file = resultFile(this.app, this.sourcePath);
           if (!file) throw new Error('A nota da seção não está disponível.');
           await runCopySectionCommand(this.app, file, current, draft.line);
           confirmIcon(icon, 'check', 'copy', owner);
         } catch (error) { new Notice(error.message); }
         finally { locked = false; }
       };
+      for (const type of ['pointerdown', 'mousedown']) owner.registerDomEvent(button, type, event => { event.preventDefault(); event.stopPropagation(); });
       owner.registerDomEvent(button, 'click', execute); owner.registerDomEvent(button, 'keydown', execute);
     }
   }
@@ -1329,13 +1461,13 @@ class SearchBox extends MarkdownRenderChild {
       const path = target?.path || this.sourcePath;
       const saved = this.plugin.resultDrafts.get(path);
       if (saved && !target && saved.headingMarkdown !== result.headingMarkdown) {
-        new Notice('Há uma edição pendente nesta nota. Use Recuperar edição de resultado para retomá-la.'); return;
+        new Notice('Há uma edição pendente nesta nota. Reabra o resultado em que a edição foi iniciada.'); return;
       }
       const source = target ? await editableNoteSource(this.app, path, this.containerEl) : await this.source();
       if (this.disposed || !article.isConnected) return;
       const currentDraft = target ? citationDraft(this.app, source, target) : resultDraft(source, result, path);
       if (saved && saved.headingMarkdown !== currentDraft.headingMarkdown) {
-        new Notice('Há uma edição pendente nesta nota. Use Recuperar edição de resultado para retomá-la.'); return;
+        new Notice('Há uma edição pendente nesta nota. Reabra o resultado em que a edição foi iniciada.'); return;
       }
       const draft = saved || currentDraft;
       const file = this.app.vault.getAbstractFileByPath(path);
@@ -1392,7 +1524,7 @@ class SearchBox extends MarkdownRenderChild {
         const request = JSON.stringify([this.input.value.trim(), [...this.selected].sort()]);
         if (session.draft.path === this.sourcePath || this.refreshAfterEdit || request !== this.lastRequest) await this.update();
         else {
-          await refreshInternalLinks(this.results, this.app, this.sourcePath); this.prepareCitationEditors();
+          await refreshInternalLinks(this.results, this.app, this.sourcePath, this.selected.has('internal')); this.prepareCitationEditors();
           clearTimeout(this.citationTimer);
           this.citationTimer = setTimeout(() => { if (!this.disposed) this.schedule(true); }, 200);
         }
@@ -1405,14 +1537,13 @@ class SearchBox extends MarkdownRenderChild {
     }
   }
   async update() {
-    if (this.editSession) { await this.finishEdit(true); return; }
+    if (this.editSession || this.startingEdit) { this.refreshAfterEdit = true; return; }
     const revision = ++this.revision;
     const query = this.input.value.trim();
     const request = JSON.stringify([query, [...this.selected].sort()]);
     if (request !== this.lastRequest) { this.visibleLimit = 40; this.lastRequest = request; }
-    this.clear.hidden = !this.input.value;
-    if (!query && !this.selected.size) { this.clearRender(); this.results.hidden = true; this.status.textContent = ''; return; }
-    this.results.hidden = false;
+    this.clear.hidden = !this.input.value; this.syncMiniOption();
+    if (!query && !this.selected.size) { this.preserveSearchPosition(() => { this.clearRender(); this.results.hidden = true; this.status.textContent = ''; }); return; }
     this.status.textContent = 'Pesquisando…';
     const component = new Component(); this.addChild(component);
     const stale = () => this.disposed || revision !== this.revision;
@@ -1436,34 +1567,37 @@ class SearchBox extends MarkdownRenderChild {
         const expand = article.createEl('button', { cls: 'pn-result-open', attr: { type: 'button' } });
         setIcon(expand, 'maximize-2');
         accessibleName(expand, 'Selecionar conteúdo na nota: ' + plainText(result.title));
-        component.registerDomEvent(expand, 'click', () => { this.plugin.autofocus?.interaction(); openResult(this.app, this.sourcePath, result.line, this.containerEl, !!this.remoteReference).catch(error => new Notice(error.message)); });
+        for (const type of ['pointerdown', 'mousedown']) component.registerDomEvent(expand, type, event => { event.preventDefault(); event.stopPropagation(); });
+        component.registerDomEvent(expand, 'click', event => { event.preventDefault(); event.stopPropagation(); this.plugin.autofocus?.interaction(); openResult(this.app, this.sourcePath, result.line, this.containerEl, !!this.remoteReference).catch(error => new Notice(error.message)); });
         const edit = this.button(article, 'Editar resultado', 'pencil', () => this.editSession?.article === article ? this.finishEdit(true) : this.beginEdit(result, article, edit), component);
         edit.classList.add('pn-result-edit');
         const body = article.createDiv({ cls: 'pn-result-body markdown-rendered' });
         if (result.markdown) await MarkdownRenderer.render(this.app, result.markdown, body, this.sourcePath, component);
-        refreshArrows.push(addResultArrows(article, body, component, matches.length > 1));
+        refreshArrows.push(addResultArrows(article, body, component, matches.length > 1, result.filtered));
         this.decorateCopySections(article, result, source, component);
         if (stale()) { this.removeChild(component); return; }
       }
       if (!matches.length) staging.createDiv({ cls: 'pn-empty', text: 'Nenhum resultado nesta nota.' });
       if (matches.length > limit) {
-        const more = staging.createEl('button', { cls: 'pn-button pn-more', text: `Mostrar mais (${matches.length - limit})`, attr: { type: 'button' } });
-        component.registerDomEvent(more, 'click', () => { this.visibleLimit = limit + 40; this.update(); });
+        const more = this.button(staging, `Mostrar mais (${matches.length - limit})`, null, () => { this.visibleLimit = limit + 40; this.update(); }, component);
+        more.classList.add('pn-more');
       }
       if (stale()) { this.removeChild(component); return; }
-      await refreshInternalLinks(staging, this.app, this.sourcePath);
+      await refreshInternalLinks(staging, this.app, this.sourcePath, this.selected.has('internal'));
       if (stale()) { this.removeChild(component); return; }
       silenceHoverHints(staging);
-      this.clearRender(); this.renderComponent = component; this.results.appendChild(staging);
-      this.prepareCitationEditors();
-      this.syncResultAppearance();
-      refreshArrows.forEach(refresh => refresh());
-      this.status.textContent = `${matches.length} ${matches.length === 1 ? 'resultado' : 'resultados'} nesta nota`;
+      this.preserveSearchPosition(() => {
+        this.clearRender(); this.renderComponent = component; this.results.appendChild(staging); this.results.hidden = false;
+        this.prepareCitationEditors();
+        this.syncResultAppearance();
+        refreshArrows.forEach(refresh => refresh());
+        this.status.textContent = `${matches.length} ${matches.length === 1 ? 'resultado' : 'resultados'} nesta nota`;
+      });
     } catch (error) {
       this.removeChild(component);
       if (stale()) return;
-      this.clearRender(); this.results.createDiv({ cls: 'pn-empty', text: 'Não foi possível ler esta nota.' });
-      this.status.textContent = 'Busca indisponível'; console.error('Pesquisa nativa:', error);
+      this.preserveSearchPosition(() => { this.clearRender(); this.results.createDiv({ cls: 'pn-empty', text: 'Não foi possível ler esta nota.' }); this.results.hidden = false; this.status.textContent = 'Busca indisponível'; });
+      console.error('Pesquisa nativa:', error);
     }
   }
   onunload() {
@@ -1491,12 +1625,15 @@ module.exports = class PesquisaNativa extends Plugin {
     this.registerEvent(this.app.vault.on('modify', file => {
       this.profileFiles.delete(file.path); linkContentCache.get(this.app)?.delete(file.path);
       this.refreshProfiles();
-      for (const box of this.boxes) refreshInternalLinks(box.results, this.app, box.sourcePath);
+      for (const box of this.boxes) refreshInternalLinks(box.results, this.app, box.sourcePath, box.selected.has('internal'));
     }));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => { this.profileFiles.clear(); linkContentCache.get(this.app)?.clear(); this.refreshProfiles(); }));
     this.registerEvent(this.app.metadataCache.on('resolved', () => {
       this.refreshProfiles();
-      for (const box of this.boxes) refreshInternalLinks(box.results, this.app, box.sourcePath);
+      for (const box of this.boxes) {
+        if (box.selected.has('internal')) box.schedule(true);
+        else refreshInternalLinks(box.results, this.app, box.sourcePath);
+      }
     }));
     this.registerMarkdownCodeBlockProcessor(LANGUAGE, (source, element, context) => {
       if (element.closest('.pn-results, .pn-result-list')) return;
@@ -1508,8 +1645,7 @@ module.exports = class PesquisaNativa extends Plugin {
       }
     });
     this.addCommand({ id: 'inserir-pesquisa-nativa', name: 'Inserir a pesquisa nativa', icon: 'search', editorCallback: editor => editor.replaceSelection(insertionText(this.app, editor)) });
-    this.addCommand({ id: 'recuperar-edicao-de-resultado', name: 'Recuperar edição de resultado', callback: () => recoverResultDraft(this) });
-    this.addRibbonIcon('search', 'Inserir a pesquisa nativa', () => {
+    this.insertRibbon = this.addRibbonIcon('search', 'Inserir a pesquisa nativa', () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir a pesquisa nativa.'); return; }
       view.editor.replaceSelection(insertionText(this.app, view.editor));
@@ -1593,8 +1729,14 @@ function referenceTokens(text) {
       }
       if (end < 0) { index++; continue; }
       const target = line.slice(start, end).trim();
-      if (target && !target.includes('((')) tokens.push({ from: offset + index, to: offset + end + 2, target, embed });
-      index = end + 2;
+      let to = end + 2, filterName;
+      const hasProfile = target.split('|')[0].includes('#');
+      if (embed || hasProfile) {
+        const suffix = /^\.([a-z][a-z0-9-]*)(?![a-z0-9-])/i.exec(line.slice(to));
+        if (suffix) { if (!hasProfile) filterName = suffix[1].toLowerCase(); to += suffix[0].length; }
+      }
+      if (target && !target.includes('((')) tokens.push({ from: offset + index, to: offset + to, target, embed, ...(filterName ? { filterName } : {}) });
+      index = to;
     }
     offset += line.length + 1;
   }
@@ -1689,6 +1831,7 @@ class FloatingNavigation {
     finally { state.pending.delete(render); }
   }
   action(popup, action, config, sourcePath) {
+    if (action === 'previous' || action === 'next') return navigateSibling(this.app, action === 'next' ? 1 : 0, popup, sourcePath);
     if (action === 'daily') return this.openDaily(popup);
     if (!['home', 'favorite'].includes(action) && !/^n[1-6]$/.test(action || '')) return null;
     let configured;
@@ -1867,7 +2010,7 @@ class SearchNavigation {
   }
 }
 class RemoteSearch extends MarkdownRenderChild {
-  constructor(container, plugin, target, sourcePath, measure = null) { super(container); this.plugin = plugin; this.target = target; this.sourcePath = sourcePath; this.measure = measure; this.disposed = false; }
+  constructor(container, plugin, target, sourcePath, measure = null, filterName = null) { super(container); this.plugin = plugin; this.target = target; this.sourcePath = sourcePath; this.measure = measure; this.filterName = filterName; this.disposed = false; }
   onload() {
     this.plugin.remoteSearches.add(this);
     this.registerEvent(this.plugin.app.vault.on('modify', file => { if (file.path === this.targetPath) this.schedule(); }));
@@ -1887,10 +2030,11 @@ class RemoteSearch extends MarkdownRenderChild {
   async refresh() {
     const request = Symbol(); this.request = request;
     try {
+      if (this.filterName && !miniSearchOption(this.filterName)) throw Error('Filtro indisponível para pesquisa');
       const data = await referenceData(this.plugin, this.target, this.sourcePath, this.targetPath, true);
       if (this.disposed || request !== this.request || !this.plugin.running) return;
       this.targetPath = data.file.path;
-      const placeholder = data.title;
+      const placeholder = referenceTarget(this.target).displayName || (data.profileName === null ? data.title : null);
       if (this.box && this.box.sourcePath === data.file.path) {
         this.box.localOptions = data.options; this.box.forcedPlaceholder = placeholder; this.box.refreshProfile();
       } else {
@@ -1898,7 +2042,7 @@ class RemoteSearch extends MarkdownRenderChild {
         this.containerEl.empty();
         const content = this.containerEl.createDiv({ cls: 'pn-remote-search' });
         this.box = new SearchBox(content, this.plugin, data.file.path, data.options);
-        this.box.remoteReference = this; this.box.forcedPlaceholder = placeholder; this.box.placeholder = placeholder;
+        this.box.remoteReference = this; this.box.forcedPlaceholder = placeholder; this.box.placeholder = placeholder || data.options.placeholder;
         this.addChild(this.box);
       }
       this.measure?.();
@@ -1991,6 +2135,24 @@ function referenceLink(plugin, doc, target, sourcePath, owner, measure = null) {
   owner.addChild(reference);
   return host;
 }
+function welcomeNoteLink(plugin, doc, target, sourcePath, owner) {
+  const { note } = referenceTarget(target);
+  let file = null;
+  try { file = searchReferenceFile(plugin.app, note || sourcePath, sourcePath); } catch (_) {}
+  const destination = file?.path || note || sourcePath;
+  const link = doc.createElement('a'); link.className = 'pn-search-link internal-link'; link.textContent = referenceTitle(target, file);
+  link.setAttribute('href', destination); link.setAttribute('data-href', destination);
+  for (const type of ['pointerover', 'mouseover']) owner.registerDomEvent(link, type, event => event.stopPropagation());
+  const open = event => {
+    if (event.button !== undefined && ![0, 1].includes(event.button)) return;
+    event.preventDefault(); event.stopPropagation();
+    const popup = link.closest('.hover-popover'), newLeaf = !!(event.ctrlKey || event.metaKey || event.button === 1);
+    const action = popup && !newLeaf ? plugin.floatingNavigation.open(popup, destination, sourcePath) : plugin.app.workspace.openLinkText(destination, sourcePath, newLeaf);
+    Promise.resolve(action).catch(error => new Notice('Prisma: ' + error.message));
+  };
+  owner.registerDomEvent(link, 'click', open); owner.registerDomEvent(link, 'auxclick', event => { if (event.button === 1) open(event); });
+  return link;
+}
 function renderSearchReferences(plugin, element, context) {
   if (element.closest('pre, code, .pn-search-reference')) return;
   const doc = element.ownerDocument, walker = doc.createTreeWalker(element, 4), nodes = [];
@@ -2002,10 +2164,11 @@ function renderSearchReferences(plugin, element, context) {
       fragment.appendChild(doc.createTextNode(node.nodeValue.slice(offset, token.from)));
       if (token.embed) {
         const host = doc.createElement('span'); host.className = 'pn-remote-embed';
-        fragment.appendChild(host); context.addChild(new RemoteSearch(host, plugin, token.target, context.sourcePath));
+        fragment.appendChild(host); context.addChild(new RemoteSearch(host, plugin, token.target, context.sourcePath, null, token.filterName));
       } else {
         const host = doc.createElement(referenceTarget(token.target).profileName || referenceTarget(token.target).note === '.aqui' ? 'span' : 'div'), owner = new MarkdownRenderChild(host); host.className = 'pn-search-reference';
-        host.appendChild(referenceLink(plugin, doc, token.target, context.sourcePath, owner)); fragment.appendChild(host); context.addChild(owner);
+        const noteLink = referenceTarget(token.target).profileName === null && node.parentElement.closest('[data-prisma-welcome-link-only]');
+        host.appendChild(noteLink ? welcomeNoteLink(plugin, doc, token.target, context.sourcePath, owner) : referenceLink(plugin, doc, token.target, context.sourcePath, owner)); fragment.appendChild(host); context.addChild(owner);
       }
       offset = token.to;
     }
@@ -2222,11 +2385,11 @@ function installReferenceEditor(plugin) {
   const { syntaxTree } = require('@codemirror/language');
   class ReferenceWidget extends WidgetType {
     constructor(token, sourcePath, heading = false) { super(); this.token = token; this.sourcePath = sourcePath; this.heading = heading; }
-    eq(other) { return this.token.target === other.token.target && this.token.embed === other.token.embed && this.sourcePath === other.sourcePath && this.heading === other.heading; }
+    eq(other) { return this.token.target === other.token.target && this.token.embed === other.token.embed && this.token.filterName === other.token.filterName && this.sourcePath === other.sourcePath && this.heading === other.heading; }
     toDOM(view) {
       const doc = view.dom.ownerDocument, target = referenceTarget(this.token.target), host = doc.createElement(this.heading ? 'span' : this.token.embed || !target.profileName && target.note !== '.aqui' ? 'div' : 'span'); host.className = this.token.embed ? 'pn-remote-embed' + (this.heading ? ' pn-heading-search' : '') : 'pn-search-reference';
       host.setAttribute('contenteditable', 'false');
-      const child = this.token.embed ? new RemoteSearch(host, plugin, this.token.target, this.sourcePath, () => view.requestMeasure()) : new MarkdownRenderChild(host);
+      const child = this.token.embed ? new RemoteSearch(host, plugin, this.token.target, this.sourcePath, () => view.requestMeasure(), this.token.filterName) : new MarkdownRenderChild(host);
       if (!this.token.embed) host.appendChild(referenceLink(plugin, doc, this.token.target, this.sourcePath, child, () => view.requestMeasure()));
       plugin.addChild(child); children.set(host, child); return host;
     }
@@ -2269,7 +2432,33 @@ module.exports = class extends OriginalSearchPlugin {
   }
 };
 
-module.exports.nativeTools = { confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+function welcomePhrase(text, inset = 0) {
+  const tokens = referenceTokens(text);
+  const expanded = tokens.find(token => token.embed && referenceTarget(token.target).profileName === null);
+  if (expanded) {
+    if ((text.slice(0, expanded.from) + text.slice(expanded.to)).trim()) throw Error('A pesquisa expandida deve ocupar sozinha o campo texto, sem texto adicional ou outras incorporações.');
+    return inset > 1 ? '((' + expanded.target + '))' : text.slice(expanded.from, expanded.to);
+  }
+  for (const token of tokens.slice().reverse()) if (token.embed) text = text.slice(0, token.from) + text.slice(token.from + 1);
+  return text;
+}
+async function navigateSibling(app, index, origin = null, sourcePath = '') {
+  try {
+    const scope = origin?.closest?.('[data-prisma-source-path]');
+    const context = scope?.getAttribute('data-prisma-source-path') || sourcePath;
+    const file = context ? resultFile(app, context) : app.workspace.getActiveFile?.();
+    const next = folderNeighbours(file)[index]; if (!next) return;
+    const popup = origin?.matches?.('.hover-popover') ? origin : origin?.closest?.('.hover-popover');
+    if (popup) { const navigation = app.plugins?.getPlugin?.('prisma')?.search?.floatingNavigation; if (navigation) await navigation.open(popup, next.path, file.path); }
+    else await app.workspace.openLinkText(next.path, file.path, false);
+  } catch (_) {}
+}
+function folderNeighbours(file) {
+  const files = (file?.parent?.children || []).filter(item => item.extension === 'md').slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path));
+  const index = files.findIndex(item => item.path === file?.path);
+  return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
+}
+module.exports.nativeTools = { navigateSibling, fitWelcomeLabels, welcomePhrase, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -2277,9 +2466,8 @@ const ClockPlugin = (() => {
 const module = { exports: {} }; const exports = module.exports;
 "use strict";
 
-const { Plugin, MarkdownView, MarkdownRenderChild, ItemView, Notice } = require("obsidian");
+const { Plugin, MarkdownView, MarkdownRenderChild, Notice } = require("obsidian");
 const LANGUAGE = "relogio-transparente";
-const VIEW_TYPE = "prisma-relogio-transparente-view";
 const WEEKDAYS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const pad = value => String(value).padStart(2, "0");
@@ -2378,22 +2566,6 @@ class ClockRenderer extends MarkdownRenderChild {
   }
 }
 
-class ClockView extends ItemView {
-  constructor(leaf, plugin, viewType = VIEW_TYPE) { super(leaf); this.plugin = plugin; this.viewType = viewType; }
-  getViewType() { return this.viewType; }
-  getDisplayText() { return "Relógio Transparente"; }
-  getIcon() { return "clock"; }
-  async onOpen() {
-    this.contentEl.empty();
-    this.contentEl.addClass("relogio-transparente-view");
-    this.clock = new ClockRenderer(this.contentEl, this.plugin);
-    this.addChild(this.clock);
-  }
-  async onClose() {
-    if (this.clock) { this.removeChild(this.clock); this.clock = null; }
-  }
-}
-
 class RelogioTransparente extends Plugin {
   async onload() {
     this.clocks = new Set();
@@ -2420,13 +2592,11 @@ class RelogioTransparente extends Plugin {
       catch (error) { el.createEl("p", { text: `${this.manifest.name}: ${error.message}` }); }
     };
     this.registerMarkdownCodeBlockProcessor(LANGUAGE, renderClock);
-    this.registerView(VIEW_TYPE, leaf => new ClockView(leaf, this));
     this.addCommand({
       id: "inserir-relogio", name: "Inserir o relógio transparente", icon: "clock",
       editorCallback: editor => this.insertClock(editor)
     });
-    this.addCommand({ id: "abrir-relogio", name: "Abrir relógio na barra lateral", callback: () => this.openClockView() });
-    this.addRibbonIcon("clock", "Inserir o relógio transparente", () => {
+    this.insertRibbon = this.addRibbonIcon("clock", "Inserir o relógio transparente", () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || view.getMode() !== "source") {
         new Notice("Abra uma nota em modo de edição para inserir o relógio transparente.");
@@ -2502,18 +2672,6 @@ class RelogioTransparente extends Plugin {
     const waitMs = Math.min(...Array.from(this.clocks, clock => 1000 - (this.clockNow(clock).getTime() % 1000))) + 5;
     this.timer = setTimeout(() => { this.refreshAll(); this.scheduleTick(); }, waitMs);
   }
-  async openClockView() {
-    try {
-      const workspace = this.app.workspace;
-      let leaf = workspace.getLeavesOfType(VIEW_TYPE)[0];
-      if (!leaf) {
-        leaf = workspace.getLeftLeaf(false);
-        if (!leaf) leaf = workspace.getLeaf(true);
-        await leaf.setViewState({ type: VIEW_TYPE, active: true });
-      }
-      await workspace.revealLeaf(leaf);
-    } catch (error) { new Notice(`${this.manifest.name}: não foi possível abrir o relógio. ${error.message}`); }
-  }
   onunload() {
     this.running = false;
     clearTimeout(this.timer);
@@ -2558,6 +2716,7 @@ function options(source, configPath = '') {
   const inset = raw.recuo || '0';
   if (!/^[0-3]$/.test(inset)) throw Error('Use recuo: 0, 1, 2 e 3.');
   const phrase = raw.texto && raw.texto.toLocaleLowerCase('pt-BR') !== 'nenhum' ? raw.texto : '';
+  SearchPlugin.nativeTools.welcomePhrase(phrase);
   return { source, configPath, profile: profileValue(raw.perfil), phrase, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, inset: Number(inset) };
 }
 
@@ -2641,6 +2800,11 @@ function silencePhraseHints(root) {
   }
 }
 let phraseLabelId = 0;
+function welcomeSearchWidth(width, sideWidth, inset) {
+  const gap = 8;
+  const leftCenter = sideWidth / 2 + (width / 2 - 33 - sideWidth) * inset / 3;
+  return Math.max(0, width - 2 * leftCenter - 40 - 2 * gap);
+}
 function sideMetrics(ratio) { return { height: 32, width: 32 * ratio }; }
 function imageMetrics(ratio) {
   const height = 32 / Math.sqrt(Math.max(1, ratio));
@@ -2656,12 +2820,41 @@ class Welcome extends MarkdownRenderChild {
     this.left = this.leftSlot.createEl('img', { cls: 'bv-image', attr: { alt: '', 'aria-hidden': 'true', draggable: 'false' } });
     const center = this.root.createDiv({ cls: 'bv-center' });
     this.icon = center.createSpan({ cls: 'bv-icon', attr: { 'aria-hidden': 'true' } });
-    this.phrase = center.createDiv({ cls: 'bv-phrase' });
+    this.phrase = this.root.createDiv({ cls: 'bv-phrase' });
     this.rightSlot = this.root.createDiv({ cls: 'bv-side bv-right' });
     this.right = this.rightSlot.createEl('img', { cls: 'bv-image', attr: { alt: '', 'aria-hidden': 'true', draggable: 'false' } });
+    this.navigation = ['bv-nav-left', 'bv-nav-right'].map((side, index) => {
+      const slot = this.root.createDiv({ cls: 'bv-nav ' + side });
+      slot.hidden = true;
+      const button = slot.createEl('button', { attr: { type: 'button' } });
+      const glyph = button.createSpan({ cls: 'bv-nav-glyph' });
+      require('obsidian').setIcon(glyph, index ? 'chevron-right' : 'chevron-left');
+      const label = button.createSpan({ cls: 'bv-sr-only', text: index ? 'Avançar' : 'Voltar' });
+      label.id = 'bv-nav-' + (++phraseLabelId); button.setAttribute('aria-labelledby', label.id);
+      for (const type of ['pointerover', 'mouseover']) this.registerDomEvent(button, type, event => event.stopPropagation());
+      this.registerDomEvent(button, 'click', event => {
+        event.preventDefault(); event.stopPropagation();
+        const file = this.neighbours?.[index]; if (!file || slot.hidden) return;
+        SearchPlugin.nativeTools.confirmIcon(glyph, 'link', index ? 'chevron-right' : 'chevron-left', this);
+        const popup = this.root.closest('.hover-popover');
+        const open = popup ? this.plugin.search.floatingNavigation.open(popup, file.path, this.sourcePath) : this.plugin.app.workspace.openLinkText(file.path, this.sourcePath, false);
+        Promise.resolve(open).catch(() => {});
+      });
+      return { slot, button };
+    });
     for (const image of [this.left, this.right]) {
-      this.registerDomEvent(image, 'load', () => this.updateLayout());
+      this.registerDomEvent(image, 'load', () => this.refresh());
       this.registerDomEvent(image, 'error', () => { image.hidden = true; this.updateVisibility(); this.updateLayout(); });
+    }
+    const Observer = this.root.ownerDocument.defaultView?.ResizeObserver;
+    if (Observer) {
+      const observer = new Observer(entries => {
+        const width = entries[0]?.contentRect.width;
+        if (width > 0 && width !== this.observedWidth) { this.observedWidth = width; this.refresh(); }
+      });
+      observer.observe(this.root); this.register(() => observer.disconnect());
+      const contentObserver = new Observer(() => this.syncNavigation());
+      contentObserver.observe(this.phrase); this.register(() => contentObserver.disconnect());
     }
     this.refresh();
   }
@@ -2671,6 +2864,8 @@ class Welcome extends MarkdownRenderChild {
     if (this.disposed || this.request !== request || !this.plugin.running) return;
     this.effectiveOptions = effective;
     this.hasPhrase = !!effective.phrase;
+    this.neighbours = SearchPlugin.nativeTools.folderNeighbours(this.plugin.app.vault.getAbstractFileByPath(this.sourcePath));
+    this.navigation.forEach(({ slot, button }, index) => { if (!this.hasPhrase || this.phraseError) slot.hidden = true; button.disabled = !this.neighbours[index]; });
     this.root.setAttribute('data-bv-recuo', String(effective.inset));
     if (this.iconName !== effective.icon) {
       this.icon.empty(); const svg = iconElement(this.root.ownerDocument, effective.icon);
@@ -2688,28 +2883,61 @@ class Welcome extends MarkdownRenderChild {
     }
     this.updateVisibility();
     this.updateLayout();
-    const phraseKey = JSON.stringify([effective.phrase, effective.configPath || this.sourcePath]);
-    if (phraseKey === this.phraseKey) return;
-    if (!effective.phrase) {
+    const phrase = SearchPlugin.nativeTools.welcomePhrase(effective.phrase || '', this.searchTooNarrow ? 2 : effective.inset);
+    const phraseKey = JSON.stringify([phrase, effective.configPath || this.sourcePath]);
+    if (phraseKey === this.phraseKey) { this.syncNavigation(); return; }
+    if (!phrase) {
       if (this.phraseComponent) this.removeChild(this.phraseComponent);
-      this.phraseComponent = null; this.phrase.empty(); this.phrase.hidden = true; this.phraseKey = phraseKey;
+      this.phraseComponent = null; this.phrase.empty(); this.phrase.hidden = true; this.phraseKey = phraseKey; this.phraseError = false; this.syncNavigation();
       return;
     }
     const owner = new Component(); this.addChild(owner);
     const staged = this.root.ownerDocument.createElement('div'); staged.className = 'bv-markdown markdown-rendered';
-    try { await MarkdownRenderer.render(this.plugin.app, phraseMarkdown(effective.phrase), staged, effective.configPath || this.sourcePath, owner); }
-    catch (_) { staged.empty(); staged.textContent = effective.phrase; }
+    if (effective.inset > 1 || this.searchTooNarrow) staged.setAttribute('data-prisma-welcome-link-only', 'true');
+    let renderError = false;
+    try { await MarkdownRenderer.render(this.plugin.app, phraseMarkdown(phrase), staged, effective.configPath || this.sourcePath, owner); }
+    catch (_) { renderError = true; staged.empty(); staged.textContent = phrase; }
     if (this.disposed || this.request !== request || !this.plugin.running) { this.removeChild(owner); return; }
     for (const embed of staged.querySelectorAll('.internal-embed, img, iframe, object, embed, audio, video')) embed.remove();
     silencePhraseHints(staged);
     const Observer = staged.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
-      const observer = new Observer(() => silencePhraseHints(staged));
+      const observer = new Observer(() => { silencePhraseHints(staged); if (staged.isConnected) this.syncNavigation(); });
       observer.observe(staged, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'aria-label'] });
       owner.register(() => observer.disconnect());
     }
     if (this.phraseComponent) this.removeChild(this.phraseComponent);
-    this.phrase.empty(); this.phrase.appendChild(staged); this.phrase.hidden = false; this.phraseComponent = owner; this.phraseKey = phraseKey;
+    this.phrase.empty(); this.phrase.appendChild(staged); this.phrase.hidden = false; this.phraseComponent = owner; this.phraseKey = phraseKey; this.phraseError = renderError; this.syncNavigation();
+  }
+  syncNavigation() {
+    if (this.disposed || !this.navigation) return;
+    SearchPlugin.nativeTools.fitWelcomeLabels(this.phrase);
+    const toolbar = this.phrase.querySelector('.pn-box > .pn-search-tools');
+    if (toolbar && this.root?.isConnected) {
+      const root = this.root.getBoundingClientRect(), bounds = toolbar.getBoundingClientRect();
+      const previous = Number.parseFloat(toolbar.style.translate) || 0;
+      const offset = root.left + root.width / 2 - bounds.left - bounds.width / 2 + previous;
+      if (Math.abs(offset - previous) > .1) toolbar.style.translate = offset + 'px 0';
+      for (const node of this.phrase.querySelectorAll('.pn-box > .pn-results, .pn-box > .pn-status')) {
+        node.style.width = root.width + 'px'; node.style.maxWidth = 'none';
+        const rect = node.getBoundingClientRect(), current = Number.parseFloat(node.style.translate) || 0;
+        const left = root.left - rect.left + current;
+        if (Math.abs(left - current) > .1) node.style.translate = left + 'px 0';
+      }
+    }
+    const failed = this.phraseError || !!this.phrase.querySelector('.pn-config-error, .bv-error, [role="alert"]');
+    const target = this.phrase.querySelector('.pn-search') || this.phrase;
+    const bounds = target.getBoundingClientRect();
+    if (this.root) {
+      const root = this.root.getBoundingClientRect();
+      this.root.style.setProperty('--bv-nav-top', bounds.top + bounds.height / 2 - root.top - 20 + 'px');
+    }
+    for (const [index, { slot, button }] of this.navigation.entries()) {
+      slot.hidden = !this.hasPhrase || !!failed;
+      slot.style.marginBlockStart = '0px'; slot.style.translate = 'none';
+      slot.style.gridArea = 'auto'; slot.style.top = 'var(--bv-nav-top)';
+      button.disabled = !this.neighbours?.[index];
+    }
   }
   updateVisibility() { this.root.hidden = !this.hasPhrase && this.icon.hidden && this.left.hidden && this.right.hidden; }
   updateLayout() {
@@ -2717,6 +2945,10 @@ class Welcome extends MarkdownRenderChild {
     const ratio = Math.max(1, ...[this.left, this.right].filter(image => !image.hidden && image.naturalWidth > 0 && image.naturalHeight > 0).map(image => image.naturalWidth / image.naturalHeight));
     const metrics = sideMetrics(ratio);
     this.root.style.setProperty('--bv-side-width', metrics.width + 'px');
+    const width = this.root.getBoundingClientRect().width;
+    const available = welcomeSearchWidth(width, metrics.width, this.effectiveOptions?.inset || 0);
+    this.searchTooNarrow = width > 0 && available < 140;
+    if (width > 0) this.root.style.setProperty('--bv-search-width', available + 'px');
     for (const image of [this.left, this.right]) {
       const ratio = image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
       image.style.setProperty('--bv-image-height', imageMetrics(ratio).height + 'px');
@@ -2738,7 +2970,7 @@ module.exports = class BoasVindas extends Plugin {
     this.registerEvent(this.app.metadataCache.on('resolved', () => { this.profileFiles.clear(); this.refreshAll(); }));
     const insert = editor => { editor.replaceSelection((editor.getCursor('from').ch ? '\n' : '') + INSERT); };
     this.addCommand({ id: 'inserir-boas-vindas', name: 'Inserir boas-vindas', icon: 'sun', editorCallback: insert });
-    this.addRibbonIcon('sun', 'Inserir boas-vindas', () => {
+    this.insertRibbon = this.addRibbonIcon('sun', 'Inserir boas-vindas', () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir as boas-vindas.'); return; }
       insert(view.editor);
@@ -2802,7 +3034,31 @@ return pe;
 })();
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
+const POSITION_COMMAND = 'Alternar o posicionamento padrão';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1'];
+function renderedSectionText(heading, level) {
+  try {
+    const host = heading.closest('.markdown-preview-view, .markdown-embed-content, .hover-popover');
+    if (!host) return '';
+    const next = [...host.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(node => node !== heading && Number(node.tagName.slice(1)) <= level && (heading.compareDocumentPosition(node) & 4) && node.closest('.markdown-preview-view, .markdown-embed-content, .hover-popover') === host);
+    const range = heading.ownerDocument.createRange(); range.setStartAfter(heading);
+    if (next) range.setEndBefore(next); else range.setEnd(host, host.childNodes.length);
+    const content = range.cloneContents();
+    content.querySelectorAll('.prisma-copier, .plugin-copy-section-buttons, .pn-sr-only, .bv-sr-only, [hidden], button, svg').forEach(node => node.remove());
+    return content.textContent || '';
+  } catch (_) { return ''; }
+}
+function duplicateCopySection(matches, rendered) {
+  const normalize = text => text.replace(/!?\[\[([^\]]+)\]\]/g, (_, target) => target.includes('|') ? target.slice(target.indexOf('|') + 1) : target).replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '').normalize('NFKC').toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}]/gu, '');
+  const visible = normalize(rendered); if (!visible) return null;
+  const scored = matches.map(section => {
+    const body = normalize(section.blocks.map(block => block.markdown).join('\n'));
+    let score = 0; while (score < Math.min(visible.length, body.length, 512) && visible[score] === body[score]) score++;
+    return { section, score, minimum: Math.min(24, body.length, visible.length) };
+  }).sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  return best && best.minimum > 0 && best.score >= best.minimum && best.score > (scored[1]?.score || 0) ? best.section : null;
+}
 function externalCopier(app) {
   for (const id of ['copiar-secao', 'copy-section']) {
     const plugin = app.plugins?.getPlugin?.(id);
@@ -2843,21 +3099,31 @@ async function elementCopyPayload(app, file, source, line, full, doc) {
   } finally { owner.unload(); root.remove(); }
 }
 async function writeElementCopy(payload, doc) {
+  payload.plain = typeof payload.plain === 'string' && payload.plain.length ? payload.plain : String(payload.markdown || '');
+  let mobile = !!doc.body?.classList?.contains('is-mobile');
+  try { mobile ||= !!require('obsidian').Platform?.isMobile; } catch (_) {}
+  const nativeWindow = doc.defaultView;
+  if (mobile) {
+    try { if (nativeWindow.navigator?.clipboard?.writeText) { await nativeWindow.navigator.clipboard.writeText(payload.plain); return; } } catch (_) {}
+    try { const bridge = nativeWindow.Capacitor?.Plugins?.Clipboard; if (bridge?.write) { await bridge.write({ string: payload.plain }); return; } } catch (_) {}
+    try { const bridge = nativeWindow.cordova?.plugins?.clipboard; if (bridge?.copy) { await new Promise((resolve, reject) => bridge.copy(payload.plain, resolve, reject)); return; } } catch (_) {}
+  }
   try {
     const clipboard = require('electron').clipboard;
     if (clipboard?.write) { clipboard.write({ text: payload.plain, html: payload.html }); return; }
   } catch (_) {}
-  const win = doc.defaultView, clipboard = win.navigator.clipboard;
+  const win = doc.defaultView, clipboard = win.navigator?.clipboard;
   if (clipboard?.write && win.ClipboardItem) {
     try { await clipboard.write([new win.ClipboardItem({ 'text/plain': new win.Blob([payload.plain], { type: 'text/plain' }), 'text/html': new win.Blob([payload.html], { type: 'text/html' }) })]); return; } catch (_) {}
   }
+  if (clipboard?.writeText) { try { await clipboard.writeText(payload.plain); return; } catch (_) {} }
   const input = doc.createElement('textarea'); input.value = payload.plain; input.style.cssText = 'position:fixed;left:-100000px;top:0';
   const active = doc.activeElement, selection = win.getSelection(), ranges = selection ? Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index).cloneRange()) : [];
   const start = active?.selectionStart, end = active?.selectionEnd;
   const copy = event => { event.preventDefault(); event.clipboardData.setData('text/plain', payload.plain); event.clipboardData.setData('text/html', payload.html); };
   doc.addEventListener('copy', copy); doc.body.appendChild(input);
   let copied = false;
-  try { input.select(); copied = !!doc.execCommand?.('copy'); }
+  try { input.focus?.({ preventScroll: true }); input.select(); input.setSelectionRange?.(0, input.value.length); copied = !!doc.execCommand?.('copy'); }
   finally { doc.removeEventListener('copy', copy); input.remove(); active?.focus?.({ preventScroll: true }); if (selection) { selection.removeAllRanges(); for (const range of ranges) selection.addRange(range); } if (typeof start === 'number') active.setSelectionRange?.(start, end); }
   if (!copied) { if (clipboard?.writeText) await clipboard.writeText(payload.plain); else throw Error('Não foi possível acessar a área de transferência.'); }
 }
@@ -2876,8 +3142,8 @@ class ElementControls extends ElementComponent {
     this.copyRibbon = this.plugin.addRibbonIcon(this.copyVisible ? 'copy' : 'hash', 'Exibindo copiadores', () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); });
     this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[0], () => this.togglePosition());
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
-    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar o copiador', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
-    this.plugin.addCommand({ id: 'alternar-posicionamento', name: 'Alternar posicionamento da nota', callback: () => this.togglePosition() });
+    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar os copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
+    this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.togglePosition() });
     this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
     this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
@@ -2922,6 +3188,8 @@ class ElementControls extends ElementComponent {
     for (const entry of entries) {
       const title = entry.querySelector('.menu-item-title');
       const text = title?.textContent;
+      const navigation = text === 'Avançar' ? 1 : text === 'Voltar' ? 0 : null;
+      if (navigation !== null) { const disabled = !this.plugin.navigationAvailability?.[navigation]; entry.classList.toggle('prisma-navigation-unavailable', disabled); entry.setAttribute('aria-disabled', String(disabled)); continue; }
       const position = ELEMENT_POSITIONS.includes(text);
       const copy = text === 'Exibindo copiadores' || text === 'Ocultando copiadores';
       if (!position && !copy) continue;
@@ -2933,6 +3201,17 @@ class ElementControls extends ElementComponent {
       const icon = position ? 'binary' : this.copyVisible ? 'copy' : 'hash';
       const iconEl = entry.querySelector('.menu-item-icon');
       if (iconEl && iconEl.dataset.prismaIcon !== icon) { iconEl.dataset.prismaIcon = icon; elementIcon(iconEl, icon); }
+    }
+    const toolbarSelector = '.mobile-toolbar .mobile-toolbar-option, .mobile-toolbar button';
+    const toolbarButtons = new Set(root.querySelectorAll?.(toolbarSelector) || []);
+    const toolbarButton = root.closest?.(toolbarSelector); if (toolbarButton) toolbarButtons.add(toolbarButton);
+    for (const button of toolbarButtons) {
+      const id = button.getAttribute('data-command-id') || button.getAttribute('data-command');
+      const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
+      if (id !== this.plugin.manifest.id + ':alternar-posicionamento' && ![POSITION_COMMAND, ...ELEMENT_POSITIONS].some(label => title === label || title === this.plugin.manifest.name + ': ' + label)) continue;
+      const label = ELEMENT_POSITIONS[this.position];
+      if (title !== label) button.setAttribute('aria-label', label);
+      if (button.hasAttribute('title') && button.getAttribute('title') !== label) button.setAttribute('title', label);
     }
     const navbar = this.app.mobileNavbar;
     const quick = this.app.vault.getConfig?.('mobileQuickRibbonItem');
@@ -2946,6 +3225,7 @@ class ElementControls extends ElementComponent {
   save() { this.plugin.saveControls({ copyVisible: this.copyVisible, position: this.position }); }
   sync(refresh = false) {
     if (!this.running) return;
+    this.plugin.updateNavigation?.();
     if (this.plugin.prefersBeta?.()) { this.plugin.unload(); return; }
     for (const state of this.documents.values()) if (state.target && this.isEditingSection(state.target, state.heading)) this.hide(state);
     const external = externalCopier(this.app), changed = this.external !== external;
@@ -3064,8 +3344,13 @@ class ElementControls extends ElementComponent {
     const doc = element.ownerDocument; if (doc) this.watchDocument(doc);
     for (const heading of element.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
       if (SearchPlugin.nativeTools.searchOnlyHeading(heading)) continue;
+      if (heading.closest('.hover-popover') !== element.closest('.hover-popover')) continue;
+      const citation = heading.closest('.internal-embed[src]');
+      if (citation && citation !== element.closest('.internal-embed[src]') && element.contains(citation)) continue;
       const info = context.getSectionInfo?.(heading) || context.getSectionInfo?.(element);
-      this.headings.set(heading, { path: context.sourcePath, line: info?.lineStart });
+      const file = this.app.vault.getAbstractFileByPath(context.sourcePath) || this.app.metadataCache.getFirstLinkpathDest(context.sourcePath, context.sourcePath);
+      this.headings.set(heading, { path: context.sourcePath, file: file?.extension === 'md' ? file : null, line: info?.lineStart });
+      if (file?.extension === 'md' && !heading.hasAttribute('data-prisma-source-path')) heading.setAttribute('data-prisma-source-path', file.path);
       if (SearchPlugin.nativeTools.editorManagedText(heading) || heading.closest('.pn-result-list, .pn-result-body, .pn-results') && !heading.closest('.internal-embed') || typeof context.addChild !== 'function' || heading.querySelector(':scope > .prisma-copier')) continue;
       const owner = new ElementRenderChild(heading);
       const wrap = SearchPlugin.nativeTools.sectionCopyButton(heading.ownerDocument, this, () => this.target(heading), owner);
@@ -3131,14 +3416,17 @@ class ElementControls extends ElementComponent {
     const citation = heading.closest('.internal-embed[src]');
     const scope = heading.closest('[data-prisma-source-path]');
     const scoped = scope && (!citation || !scope.contains(citation));
-    let file = embedded?.file || view?.file;
-    if (!embedded && scoped) file = this.app.vault.getAbstractFileByPath(scope.getAttribute('data-prisma-source-path')) || file;
-    else if (!embedded && citation) {
+    const ownPath = heading.getAttribute('data-prisma-source-path');
+    const ownFile = ownPath && (this.app.vault.getAbstractFileByPath(ownPath) || this.app.metadataCache.getFirstLinkpathDest(ownPath, marker?.path || ownPath));
+    const markedFile = marker?.file || (marker?.path && (this.app.vault.getAbstractFileByPath(marker.path) || this.app.metadataCache.getFirstLinkpathDest(marker.path, marker.path)));
+    let file = embedded?.file || ownFile || markedFile || view?.file;
+    if (!embedded && !ownFile && !markedFile && scoped) file = this.app.vault.getAbstractFileByPath(scope.getAttribute('data-prisma-source-path')) || file;
+    else if (!embedded && !ownFile && !markedFile && citation) {
       const target = citation.getAttribute('src').split('|')[0].split('#')[0];
       file = this.app.metadataCache.getFirstLinkpathDest(target, scope?.getAttribute('data-prisma-source-path') || marker?.path || view?.file?.path || '') || file;
-    } else if (!embedded && marker?.path) file = this.app.vault.getAbstractFileByPath(marker.path) || file;
+    }
     if (!file || file.extension !== 'md') return null;
-    const editor = embedded?.editor || (!scoped && !citation && view?.getMode() === 'source' ? view.editor : null);
+    const editor = embedded?.editor || (!scoped && !citation && view?.file?.path === file.path && view?.getMode() === 'source' ? view.editor : null);
     const source = editor ? editor.getValue() : await this.noteSource(file);
     const full = heading.classList.contains('inline-title');
     if (full) return { file, source, line: 0, full: true };
@@ -3159,7 +3447,7 @@ class ElementControls extends ElementComponent {
     if (!matches.length) matches = sections.filter(section => section.level === level && SearchPlugin.nativeTools.displayedHeading(section.title) === SearchPlugin.nativeTools.displayedHeading(text));
     const copyLine = heading.getAttribute('data-prisma-copy-line');
     const exact = matches.find(section => section.line === (copyLine === null ? marker?.line : Number(copyLine)));
-    const section = exact || (matches.length === 1 ? matches[0] : null);
+    const section = exact || (matches.length === 1 ? matches[0] : duplicateCopySection(matches, renderedSectionText(heading, level)));
     return section ? { file, source, line: section.line, full: false } : null;
   }
   async noteSource(file) {
@@ -3190,6 +3478,15 @@ class ElementControls extends ElementComponent {
     let markdown; try { markdown = decodeURIComponent(marker.getAttribute('data-prisma-copy')); } catch (_) { return; }
     event.preventDefault(); editor.replaceSelection(plain ? text : markdown);
   }
+  positionFor(view) {
+    const source = view?.getViewData?.();
+    let value;
+    if (typeof source === 'string') {
+      const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(source);
+      if (frontmatter) { try { value = require('obsidian').parseYaml(frontmatter[1])?.posicionamento; } catch (_) {} }
+    } else value = this.app.metadataCache.getFileCache(view.file)?.frontmatter?.posicionamento;
+    return Number.isInteger(value) && value >= 0 && value <= 9 ? value : this.position;
+  }
   enter(opened = false) {
     const leaf = this.app.workspace.activeLeaf, view = leaf?.view;
     if (!(view instanceof ElementMarkdownView) || !view.file) { this.cancelPosition(); return; }
@@ -3199,13 +3496,13 @@ class ElementControls extends ElementComponent {
     if (this.positionTask?.leaf !== leaf) this.cancelPosition();
     if (previous?.path === view.file.path && (previous.opening || null) === opening) return;
     this.positionEntries.set(leaf, { view, path: view.file.path, opening }); this.cancelPosition();
-    if (this.position && (opened || previous || opening)) this.beginPosition();
+    if (this.positionFor(view) && (opened || previous || opening)) this.beginPosition();
   }
   cancelPosition() { const task = this.positionTask; if (!task) return; task.cancelled = true; clearTimeout(task.timer); task.cleanup?.(); this.positionTask = null; }
   beginPosition() {
     const leaf = this.app.workspace.activeLeaf, view = leaf?.view;
-    if (!this.position || !(view instanceof ElementMarkdownView) || !view.file) return;
-    const task = { leaf, view, path: view.file.path, mode: view.getMode(), position: this.position, opening: this.plugin.search.navigation.records?.get(leaf), attempts: 0 };
+    if (!(view instanceof ElementMarkdownView) || !view.file || !this.positionFor(view)) return;
+    const task = { leaf, view, path: view.file.path, mode: view.getMode(), position: this.positionFor(view), opening: this.plugin.search.navigation.records?.get(leaf), attempts: 0 };
     this.positionTask = task;
     const doc = view.containerEl.ownerDocument, cancel = () => this.cancelPosition();
     for (const event of ['pointerdown','keydown','wheel','touchstart']) doc.addEventListener(event, cancel, true);
@@ -3213,7 +3510,7 @@ class ElementControls extends ElementComponent {
     task.timer = setTimeout(() => this.applyPosition(task), 40);
   }
   async applyPosition(task) {
-    const valid = () => this.running && !task.cancelled && this.positionTask === task && this.position === task.position && this.app.workspace.activeLeaf === task.leaf && task.leaf.view === task.view && task.view.file?.path === task.path && task.view.getMode() === task.mode && (!task.opening || this.plugin.search.navigation.records?.get(task.leaf) === task.opening);
+    const valid = () => this.running && !task.cancelled && this.positionTask === task && this.positionFor(task.view) === task.position && this.app.workspace.activeLeaf === task.leaf && task.leaf.view === task.view && task.view.file?.path === task.path && task.view.getMode() === task.mode && (!task.opening || this.plugin.search.navigation.records?.get(task.leaf) === task.opening);
     if (!valid()) { task.cleanup(); return; }
     try {
       const source = task.view.getViewData();
@@ -3227,8 +3524,8 @@ class ElementControls extends ElementComponent {
       const focus = await SearchPlugin.nativeTools.firstFocusTarget(this.plugin.search, source, task.path, task.mode);
       if (focus || !valid()) { task.cleanup(); return; }
       const lines = source.split(/\r?\n/);
-      const headings = SearchPlugin.nativeTools.parseNote(source).filter(section => section.level === 1);
-      const heading = task.position === 2 ? headings[0] : headings[headings.length - 1];
+      const headings = SearchPlugin.nativeTools.parseNote(source).filter(section => section.level === Math.floor(task.position / 2));
+      const heading = task.position % 2 === 0 ? headings[0] : headings[headings.length - 1];
       const line = task.position === 1 ? lines.length - 1 : heading?.line ?? lines.length - 1;
       this.plugin.search.autofocus.interaction();
       this.plugin.search.autofocus.positioning = true;
@@ -3251,26 +3548,119 @@ module.exports = class Prisma extends Plugin {
     return !!(beta && beta._loaded !== false || manager?.enabledPlugins?.has?.('prisma-beta'));
   }
   initializeRibbon() {
-    if (this.controlData.ribbonInitialized) return;
+    const mobile = !!require('obsidian').Platform?.isMobile;
+    const order = mobile ? 'prisma-page-first-back-first' : 'prisma-page-first-navigation-last';
+    if (this.controlData.ribbonInitialized && this.controlData.ribbonOrder === order) return;
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
     const items = ribbon.items.filter(item => item.id?.startsWith(this.manifest.id + ':'));
     if (!items.length) return;
+    const elements = [this.search?.insertRibbon, this.clock?.insertRibbon, this.welcome?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon];
+    const navigation = [this.backRibbon, this.advanceRibbon];
+    const buttons = [this.pageRibbon, ...(mobile ? [...navigation, ...elements] : [...elements, ...navigation])].filter(Boolean);
+    const rank = item => { const index = buttons.indexOf(item.buttonEl); return index < 0 ? buttons.length : index; };
+    items.sort((a, b) => rank(a) - rank(b));
     const others = ribbon.items.filter(item => !items.includes(item));
     ribbon.items.splice(0, ribbon.items.length, ...items, ...others);
     for (const item of [...items].reverse()) item.buttonEl?.parentElement?.prepend(item.buttonEl);
     this.app.workspace.requestSaveLayout?.();
     this.controlSave = this.controlSave.then(async () => {
       const data = await this.loadData() || {};
-      this.controlData = { ...data, ribbonInitialized: true };
+      this.controlData = { ...data, ribbonInitialized: true, ribbonOrder: order };
       await this.saveData(this.controlData);
     }).catch(error => { new ElementNotice('Prisma: Não foi possível salvar a ordem inicial dos ícones. ' + error.message); });
+  }
+  initializeHotkeyOrder() {
+    const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
+    if (!root?.querySelectorAll) return;
+    const names = ['Voltar', 'Avançar', 'Inserir a pesquisa nativa', 'Inserir o relógio transparente', 'Inserir boas-vindas', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Abrir a página do plugin'];
+    const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
+    const reorder = () => {
+      const groups = new Map();
+      for (const label of root.querySelectorAll('.setting-item-name')) {
+        const rank = ranks.get(label.textContent.trim());
+        const row = label.closest('.setting-item'), parent = row?.parentElement;
+        if (rank === undefined || !parent) continue;
+        if (!groups.has(parent)) groups.set(parent, []);
+        groups.get(parent).push({ row, rank });
+      }
+      for (const [parent, entries] of groups) {
+        const sorted = [...entries].sort((a, b) => a.rank - b.rank);
+        if (entries.every((entry, index) => entry === sorted[index])) continue;
+        const slots = entries.map(({ row }) => { const slot = root.ownerDocument.createTextNode(''); parent.insertBefore(slot, row); return slot; });
+        sorted.forEach(({ row }, index) => slots[index].replaceWith(row));
+      }
+    };
+    const Observer = root.ownerDocument.defaultView?.MutationObserver;
+    if (!Observer) return;
+    const observer = new Observer(reorder);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    this.register(() => observer.disconnect());
+    reorder();
+  }
+  updateNavigation() {
+    const app = this.app, active = app.workspace.getActiveFile?.();
+    const cache = new Map();
+    const available = path => {
+      const key = path || active?.path || '';
+      if (!key) return [false, false];
+      if (!cache.has(key)) {
+        const file = app.vault.getAbstractFileByPath(key) || app.metadataCache.getFirstLinkpathDest(key, key);
+        cache.set(key, SearchPlugin.nativeTools.folderNeighbours(file).map(Boolean));
+      }
+      return cache.get(key);
+    };
+    this.navigationAvailability = available(active?.path);
+    for (const [index, button] of [this.backRibbon, this.advanceRibbon].entries()) if (button) button.setAttribute('data-prisma-folder-step', String(index));
+    const docs = new Set(this.controls?.documents?.keys() || []);
+    if (this.pageRibbon?.ownerDocument) docs.add(this.pageRibbon.ownerDocument);
+    for (const doc of docs) {
+      const buttons = new Set(doc.querySelectorAll('[data-prisma-folder-step]'));
+      for (const button of doc.querySelectorAll('.mobile-toolbar .mobile-toolbar-option, .mobile-toolbar button')) {
+        const id = button.getAttribute('data-command-id') || button.getAttribute('data-command');
+        const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
+        const index = id === this.manifest.id + ':avancar-nota' || /(?:^|: )Avançar$/.test(title) ? 1 : id === this.manifest.id + ':voltar-nota' || /(?:^|: )Voltar$/.test(title) ? 0 : null;
+        if (index !== null) { button.setAttribute('data-prisma-folder-step', String(index)); buttons.add(button); }
+      }
+      for (const button of buttons) {
+        const path = button.closest('[data-prisma-source-path]')?.getAttribute('data-prisma-source-path');
+        const enabled = available(path)[Number(button.getAttribute('data-prisma-folder-step'))];
+        button.classList.toggle('prisma-navigation-unavailable', !enabled);
+        button.setAttribute('aria-disabled', String(!enabled));
+        if (button.tagName === 'BUTTON') button.disabled = !enabled;
+      }
+    }
+  }
+  initializeMobileToolbar() {
+    if (!require('obsidian').Platform?.isMobile) return;
+    const vault = this.app.vault;
+    if (typeof vault.getConfig !== 'function' || typeof vault.setConfig !== 'function') return;
+    const current = vault.getConfig('mobileToolbarCommands');
+    if (!Array.isArray(current)) return;
+    const prefix = this.manifest.id + ':';
+    const commands = ['voltar-nota', 'avancar-nota', 'inserir-pesquisa-nativa', 'inserir-relogio', 'inserir-boas-vindas', 'alternar-copiador', 'alternar-posicionamento', 'abrir-pagina-plugin'];
+    const recovery = prefix + 'recuperar-edicao-de-resultado';
+    if (this.controlData.mobileToolbarOrder === 'prisma-back-first') {
+      if (current.includes(recovery)) vault.setConfig('mobileToolbarCommands', current.filter(id => id !== recovery));
+      return;
+    }
+    try { vault.setConfig('mobileToolbarCommands', [...current.filter(id => typeof id !== 'string' || !id.startsWith(prefix)), ...commands.map(id => prefix + id)]); }
+    catch (_) { return; }
+    this.controlSave = this.controlSave.then(async () => {
+      const data = await this.loadData() || {};
+      this.controlData = { ...data, mobileToolbarInitialized: true, mobileToolbarOrder: 'prisma-back-first' };
+      await this.saveData(this.controlData);
+    });
   }
   async onload() {
     if (this.prefersBeta()) return;
     this.controlData = await this.loadData() || {};
     if (this.prefersBeta()) return;
-    this.addRibbonIcon('pyramid', this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version, () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer'));
+    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 0) });
+    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 1) });
+    this.pageRibbon = this.addRibbonIcon('pyramid', this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version, () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer'));
+    this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 0));
+    this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 1));
     this.controlSave = Promise.resolve();
     this.search = new SearchPlugin(this.app, this.manifest);
     this.clock = new ClockPlugin(this.app, this.manifest);
@@ -3281,7 +3671,8 @@ module.exports = class Prisma extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-paste', (event, editor) => this.controls.handlePaste(event, editor)));
     for (const component of [this.search, this.clock, this.welcome]) this.addChild(component);
     this.addChild(this.controls);
-    this.app.workspace.onLayoutReady(() => this.initializeRibbon());
+    this.addCommand({ id: 'abrir-pagina-plugin', name: 'Abrir a página do plugin', icon: 'pyramid', callback: () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer') });
+    this.app.workspace.onLayoutReady(() => { this.initializeRibbon(); this.initializeMobileToolbar(); this.initializeHotkeyOrder(); this.updateNavigation(); });
     if (!this.controlData.controls) await this.saveControls({ copyVisible: this.controls.copyVisible, position: this.controls.position });
   }
   saveControls(controls) {
