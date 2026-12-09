@@ -1074,7 +1074,7 @@ class SearchBox extends MarkdownRenderChild {
       this.miniSlot = search.createSpan({ cls: 'pn-mini-slot' });
       this.miniButton = this.button(this.miniSlot, this.miniOption.label, this.miniOption.icon, event => this.activateMiniOption(event));
       this.miniButton.classList.add('pn-mini-option'); this.syncMiniOption();
-      this.registerDomEvent(root, 'focusout', event => { if (!root.contains(event.relatedTarget)) this.deactivateMiniOption(); });
+      this.registerDomEvent(root, 'focusout', event => { if ((!Platform?.isMobile || event.relatedTarget) && !root.contains(event.relatedTarget)) this.deactivateMiniOption(); });
     }
     const win = root.ownerDocument.defaultView;
     const desktopMenu = !Platform?.isMobile && win.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
@@ -1182,7 +1182,7 @@ class SearchBox extends MarkdownRenderChild {
   }
   syncMiniOption() {
     if (!this.miniButton) return;
-    this.miniButton.hidden = !!this.input.value && !['internal', 'external', 'attachment', 'tag'].includes(this.miniOption.key);
+    this.miniButton.hidden = !!this.input.value && !(Platform?.isMobile ? this.miniOption.key : ['internal', 'external', 'attachment', 'tag'].includes(this.miniOption.key));
     if (this.miniSlot) this.miniSlot.hidden = this.miniButton.hidden;
     if (this.miniOption.key) this.miniButton.setAttribute('aria-pressed', String(this.selected.has(this.miniOption.key)));
   }
@@ -1682,11 +1682,12 @@ function nativeCopyProvider(app) {
   }
   return app.plugins?.getPlugin?.('prisma')?.controls?.copyProvider || null;
 }
-function referenceTarget(target) {
+function referenceTarget(target, allowFilter = false) {
   const alias = target.indexOf('|');
   const destination = alias < 0 ? target : target.slice(0, alias);
   const separator = destination.indexOf('#');
-  return { note: (separator < 0 ? destination : destination.slice(0, separator)).trim(), profileName: separator < 0 ? null : destination.slice(separator + 1).trim().normalize('NFC'), displayName: alias < 0 ? null : target.slice(alias + 1).trim() };
+  const filtered = allowFilter && separator >= 0 && destination.startsWith('##', separator);
+  return { note: (separator < 0 ? destination : destination.slice(0, separator)).trim(), profileName: separator < 0 || filtered ? null : destination.slice(separator + 1).trim().normalize('NFC'), displayName: alias < 0 ? null : target.slice(alias + 1).trim(), filterName: filtered ? destination.slice(separator + 2).trim().toLowerCase() : null };
 }
 function referenceTitle(target, file = null, embedded = false) {
   const { note, displayName, profileName } = referenceTarget(target);
@@ -1728,14 +1729,17 @@ function referenceTokens(text) {
         else if (line[cursor] === ')' && line[cursor + 1] === ')') { end = cursor; break; }
       }
       if (end < 0) { index++; continue; }
-      const target = line.slice(start, end).trim();
+      let target = line.slice(start, end).trim();
       let to = end + 2, filterName;
-      const hasProfile = target.split('|')[0].includes('#');
-      if (embed || hasProfile) {
+      const parsed = referenceTarget(target, embed), hasProfile = parsed.profileName !== null;
+      if (parsed.filterName !== null) {
+        filterName = parsed.filterName;
+        target = parsed.note + (parsed.displayName === null ? '' : '|' + parsed.displayName);
+      } else if (embed || hasProfile) {
         const suffix = /^\.([a-z][a-z0-9-]*)(?![a-z0-9-])/i.exec(line.slice(to));
         if (suffix) { if (!hasProfile) filterName = suffix[1].toLowerCase(); to += suffix[0].length; }
       }
-      if (target && !target.includes('((')) tokens.push({ from: offset + index, to: offset + to, target, embed, ...(filterName ? { filterName } : {}) });
+      if (target && !target.includes('((')) tokens.push({ from: offset + index, to: offset + to, target, embed, ...(filterName !== undefined ? { filterName } : {}) });
       index = to;
     }
     offset += line.length + 1;
@@ -2030,11 +2034,11 @@ class RemoteSearch extends MarkdownRenderChild {
   async refresh() {
     const request = Symbol(); this.request = request;
     try {
-      if (this.filterName && !miniSearchOption(this.filterName)) throw Error('Filtro indisponível para pesquisa');
+      if (this.filterName !== null && !miniSearchOption(this.filterName)) throw Error('Elemento indisponível para pesquisa');
       const data = await referenceData(this.plugin, this.target, this.sourcePath, this.targetPath, true);
       if (this.disposed || request !== this.request || !this.plugin.running) return;
       this.targetPath = data.file.path;
-      const placeholder = referenceTarget(this.target).displayName || (data.profileName === null ? data.title : null);
+      const placeholder = referenceTarget(this.target).displayName || (data.profileName === null ? 'Pesquisa' : null);
       if (this.box && this.box.sourcePath === data.file.path) {
         this.box.localOptions = data.options; this.box.forcedPlaceholder = placeholder; this.box.refreshProfile();
       } else {
@@ -2209,10 +2213,11 @@ function installReferenceSuggestions(plugin) {
     onTrigger(cursor, editor) { return referenceTrigger(cursor, editor); }
     async getSuggestions(context) {
       this.referenceContext = context;
-      const { note, profileName, displayName } = referenceTarget(context.query);
+      const embedded = context.editor.getRange(context.start, context.end).startsWith('!');
+      const { note, profileName, displayName, filterName } = referenceTarget(context.query, embedded);
       if (displayName === null && this.displayManager) this.displayManager.mode = 'file';
       const displayInstruction = this.displayManager?.getInstructions?.().find(instruction => instruction.command === '|') || { command: '|', purpose: 'Exibir texto' };
-      this.setInstructions?.(displayName === null ? [{ command: '#', purpose: 'Selecionar perfil' }, displayInstruction] : []);
+      this.setInstructions?.(displayName === null ? [{ command: '#', purpose: 'Selecionar perfil' }, ...(embedded ? [{ command: '##', purpose: 'Selecionar elemento' }] : []), displayInstruction] : []);
       if (displayName !== null) {
         const target = context.query.slice(0, context.query.indexOf('|')).trim();
         if (this.displayManager && this.displayRenderer) {
@@ -2233,6 +2238,7 @@ function installReferenceSuggestions(plugin) {
         }).filter(Boolean).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'pt-BR')).slice(0, this.limit);
         return matches.length ? matches : [{ name: displayName, path, target, display: true, score: 0 }];
       }
+      if (filterName !== null) return SEARCH_OPTIONS.filter(option => miniSearchOption(option.name) && option.name.startsWith(filterName)).map(option => ({ name: option.name, path: note, filter: true })).slice(0, this.limit);
       let values;
       if (profileName !== null) {
         try {
@@ -2265,18 +2271,18 @@ function installReferenceSuggestions(plugin) {
       }
       element.addClass('mod-complex', 'pn-reference-suggestion');
       const folder = value.path.includes('/') ? value.path.slice(0, value.path.lastIndexOf('/') + 1) : '';
-      if (value.profile || folder) {
-        const icon = element.createDiv({ cls: 'suggestion-icon' }); setIcon(icon, value.profile ? 'search' : 'file-text');
+      if (value.filter || value.profile || folder) {
+        const icon = element.createDiv({ cls: 'suggestion-icon' }); setIcon(icon, value.filter ? miniSearchOption(value.name)?.icon || 'filter' : value.profile ? 'search' : 'file-text');
       }
       const content = element.createDiv({ cls: 'suggestion-content' });
       content.createDiv({ cls: 'suggestion-title', text: value.name });
-      if (value.profile || folder) content.createDiv({ cls: 'suggestion-note', text: value.profile ? 'Perfil' : folder });
+      if (value.filter || value.profile || folder) content.createDiv({ cls: 'suggestion-note', text: value.filter ? (miniSearchOption(value.name)?.key ? 'Filtro' : 'Atalho') : value.profile ? 'Perfil' : folder });
     }
     selectSuggestion(value, event) {
       const context = this.context; if (!context) return;
       const { editor, start, end } = context;
       const marker = editor.getRange(start, end).startsWith('!') ? '!((' : '((';
-      const parsed = referenceTarget(context.query);
+      const parsed = referenceTarget(context.query, marker === '!((');
       if (value.display) {
         const target = value.target || context.query.slice(0, context.query.indexOf('|')).trim();
         const tail = editor.getLine(end.line).slice(end.ch);
@@ -2293,7 +2299,8 @@ function installReferenceSuggestions(plugin) {
         return;
       }
       let target;
-      if (value.profile) target = (parsed.note || '') + '#' + value.name;
+      if (value.filter) target = parsed.note + '##' + value.name;
+      else if (value.profile) target = (parsed.note || '') + '#' + value.name;
       else if (value.here) target = '.aqui';
       else target = this.app.metadataCache.fileToLinktext(this.app.vault.getAbstractFileByPath(value.path), context.file?.path || '', true);
       const tail = editor.getLine(end.line).slice(end.ch);
@@ -2946,8 +2953,17 @@ class Welcome extends MarkdownRenderChild {
     const metrics = sideMetrics(ratio);
     this.root.style.setProperty('--bv-side-width', metrics.width + 'px');
     const width = this.root.getBoundingClientRect().width;
-    const available = welcomeSearchWidth(width, metrics.width, this.effectiveOptions?.inset || 0);
-    this.searchTooNarrow = width > 0 && available < 140;
+    const inset = this.effectiveOptions?.inset || 0;
+    const mobileSearch = require('obsidian').Platform?.isMobile && inset <= 1 && /^!\(\(/.test(SearchPlugin.nativeTools.welcomePhrase(this.effectiveOptions?.phrase || '', inset).trim());
+    let available = welcomeSearchWidth(width, metrics.width, inset);
+    if (mobileSearch && width > 0) {
+      const navInset = inset - 1;
+      const preferredCenter = metrics.width / 2 + (width / 2 - 33 - metrics.width) * navInset / 3;
+      const center = Math.max(20, Math.min(preferredCenter, (width - 56 - 180) / 2));
+      available = Math.max(0, width - 2 * center - 56);
+      this.root.style.setProperty('--bv-search-nav-center', center + 'px');
+    } else this.root.style.removeProperty('--bv-search-nav-center');
+    this.searchTooNarrow = width > 0 && available < (mobileSearch ? 156 : 140);
     if (width > 0) this.root.style.setProperty('--bv-search-width', available + 'px');
     for (const image of [this.left, this.right]) {
       const ratio = image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
@@ -3208,8 +3224,10 @@ class ElementControls extends ElementComponent {
     for (const button of toolbarButtons) {
       const id = button.getAttribute('data-command-id') || button.getAttribute('data-command');
       const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
-      if (id !== this.plugin.manifest.id + ':alternar-posicionamento' && ![POSITION_COMMAND, ...ELEMENT_POSITIONS].some(label => title === label || title === this.plugin.manifest.name + ': ' + label)) continue;
-      const label = ELEMENT_POSITIONS[this.position];
+      const matches = (command, ...labels) => id === this.plugin.manifest.id + ':' + command || labels.some(label => title === label || title === this.plugin.manifest.name + ': ' + label);
+      const pageLabel = this.plugin.app.workspace.leftRibbon?.items?.find(item => item.buttonEl === this.plugin.pageRibbon)?.title || this.plugin.manifest.name + ' ' + this.plugin.manifest.version;
+      const label = matches('alternar-posicionamento', POSITION_COMMAND, ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : matches('abrir-pagina-plugin', 'Abrir a página do plugin', pageLabel) ? pageLabel : null;
+      if (!label) continue;
       if (title !== label) button.setAttribute('aria-label', label);
       if (button.hasAttribute('title') && button.getAttribute('title') !== label) button.setAttribute('title', label);
     }
@@ -3548,8 +3566,7 @@ module.exports = class Prisma extends Plugin {
     return !!(beta && beta._loaded !== false || manager?.enabledPlugins?.has?.('prisma-beta'));
   }
   initializeRibbon() {
-    const mobile = !!require('obsidian').Platform?.isMobile;
-    const order = mobile ? 'prisma-page-first-back-first' : 'prisma-page-first-navigation-last';
+    const order = 'prisma-unified-135';
     if (this.controlData.ribbonInitialized && this.controlData.ribbonOrder === order) return;
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
@@ -3557,7 +3574,7 @@ module.exports = class Prisma extends Plugin {
     if (!items.length) return;
     const elements = [this.search?.insertRibbon, this.clock?.insertRibbon, this.welcome?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon];
     const navigation = [this.backRibbon, this.advanceRibbon];
-    const buttons = [this.pageRibbon, ...(mobile ? [...navigation, ...elements] : [...elements, ...navigation])].filter(Boolean);
+    const buttons = [this.pageRibbon, ...elements, ...navigation].filter(Boolean);
     const rank = item => { const index = buttons.indexOf(item.buttonEl); return index < 0 ? buttons.length : index; };
     items.sort((a, b) => rank(a) - rank(b));
     const others = ribbon.items.filter(item => !items.includes(item));
@@ -3573,7 +3590,7 @@ module.exports = class Prisma extends Plugin {
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
-    const names = ['Voltar', 'Avançar', 'Inserir a pesquisa nativa', 'Inserir o relógio transparente', 'Inserir boas-vindas', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Abrir a página do plugin'];
+    const names = ['Abrir a página do plugin', 'Inserir a pesquisa nativa', 'Inserir o relógio transparente', 'Inserir boas-vindas', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -3638,17 +3655,18 @@ module.exports = class Prisma extends Plugin {
     const current = vault.getConfig('mobileToolbarCommands');
     if (!Array.isArray(current)) return;
     const prefix = this.manifest.id + ':';
-    const commands = ['voltar-nota', 'avancar-nota', 'inserir-pesquisa-nativa', 'inserir-relogio', 'inserir-boas-vindas', 'alternar-copiador', 'alternar-posicionamento', 'abrir-pagina-plugin'];
-    const recovery = prefix + 'recuperar-edicao-de-resultado';
-    if (this.controlData.mobileToolbarOrder === 'prisma-back-first') {
-      if (current.includes(recovery)) vault.setConfig('mobileToolbarCommands', current.filter(id => id !== recovery));
-      return;
-    }
-    try { vault.setConfig('mobileToolbarCommands', [...current.filter(id => typeof id !== 'string' || !id.startsWith(prefix)), ...commands.map(id => prefix + id)]); }
-    catch (_) { return; }
+    const commands = ['abrir-pagina-plugin', 'inserir-pesquisa-nativa', 'inserir-relogio', 'inserir-boas-vindas', 'alternar-copiador', 'alternar-posicionamento', 'voltar-nota', 'avancar-nota'];
+    const ordered = [...current.filter(id => typeof id !== 'string' || !id.startsWith(prefix)), ...commands.map(id => prefix + id)];
+    try {
+      if (current.length !== ordered.length || current.some((id, index) => id !== ordered[index])) {
+        vault.setConfig('mobileToolbarCommands', ordered);
+        this.app.mobileToolbar?.update?.();
+      }
+    } catch (_) { return; }
+    if (this.controlData.mobileToolbarOrder === 'prisma-unified-135') return;
     this.controlSave = this.controlSave.then(async () => {
       const data = await this.loadData() || {};
-      this.controlData = { ...data, mobileToolbarInitialized: true, mobileToolbarOrder: 'prisma-back-first' };
+      this.controlData = { ...data, mobileToolbarInitialized: true, mobileToolbarOrder: 'prisma-unified-135' };
       await this.saveData(this.controlData);
     });
   }
@@ -3656,8 +3674,7 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     this.controlData = await this.loadData() || {};
     if (this.prefersBeta()) return;
-    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 0) });
-    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 1) });
+    this.addCommand({ id: 'abrir-pagina-plugin', name: 'Abrir a página do plugin', icon: 'pyramid', callback: () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer') });
     this.pageRibbon = this.addRibbonIcon('pyramid', this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version, () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer'));
     this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 0));
     this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 1));
@@ -3671,7 +3688,8 @@ module.exports = class Prisma extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-paste', (event, editor) => this.controls.handlePaste(event, editor)));
     for (const component of [this.search, this.clock, this.welcome]) this.addChild(component);
     this.addChild(this.controls);
-    this.addCommand({ id: 'abrir-pagina-plugin', name: 'Abrir a página do plugin', icon: 'pyramid', callback: () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer') });
+    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 0) });
+    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 1) });
     this.app.workspace.onLayoutReady(() => { this.initializeRibbon(); this.initializeMobileToolbar(); this.initializeHotkeyOrder(); this.updateNavigation(); });
     if (!this.controlData.controls) await this.saveControls({ copyVisible: this.controls.copyVisible, position: this.controls.position });
   }
