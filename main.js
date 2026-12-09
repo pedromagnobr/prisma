@@ -2959,7 +2959,8 @@ class Welcome extends MarkdownRenderChild {
     if (mobileSearch && width > 0) {
       const navInset = inset - 1;
       const preferredCenter = metrics.width / 2 + (width / 2 - 33 - metrics.width) * navInset / 3;
-      const center = Math.max(20, Math.min(preferredCenter, (width - 56 - 180) / 2));
+      const baseCenter = Math.max(20, Math.min(preferredCenter, (width - 56 - 180) / 2));
+      const center = inset === 0 ? Math.max(8, baseCenter - 12) : baseCenter;
       available = Math.max(0, width - 2 * center - 56);
       this.root.style.setProperty('--bv-search-nav-center', center + 'px');
     } else this.root.style.removeProperty('--bv-search-nav-center');
