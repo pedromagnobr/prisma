@@ -176,13 +176,15 @@ function plainEllipsis(text, width, measure) {
 function fitWelcomeLabels(root) {
   if (root.querySelector('.pn-box')) return;
   const available = Number.parseFloat(root.closest('.boas-vindas')?.style.getPropertyValue('--bv-search-width'));
-  const width = Math.min(root.clientWidth, available > 0 ? available : root.clientWidth);
+  const width = Math.min(root.clientWidth, Number.isFinite(available) ? available : root.clientWidth);
   if (!(width > 0)) return;
-  for (const label of root.querySelectorAll('a, p, h1, h2, h3, h4, h5, h6')) {
-    if (label.closest('.pn-sr-only, .bv-sr-only, [hidden]') || !label.matches('a') && label.querySelector('a')) continue;
-    const icon = label.matches('a.pn-search-link, a.external-link') ? (Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(label).fontSize) || 16) * .85 + 3 : 0;
-    const maximum = Math.max(0, width - 2 * icon);
-    label.style.maxWidth = maximum + 'px';
+  const rendered = root.querySelector('.bv-markdown');
+  if (!rendered) return;
+  const blocks = [...rendered.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].filter(node => !node.parentElement.closest('p, h1, h2, h3, h4, h5, h6'));
+  for (const label of blocks.length ? blocks : [rendered]) {
+    const links = [...label.querySelectorAll('a.pn-search-link, a.external-link')];
+    const icons = links.reduce((sum, link) => sum + (Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(link).fontSize) || 16) * .85 + 3, 0);
+    const maximum = Math.max(0, width - 2 * icons - 2);
     const walker = root.ownerDocument.createTreeWalker(label, 4), parts = [];
     for (let node; (node = walker.nextNode());) {
       if (node.parentElement.closest('.pn-sr-only, .bv-sr-only, [hidden], .bv-trailing-dots')) continue;
@@ -191,7 +193,7 @@ function fitWelcomeLabels(root) {
       parts.push({ node, original, measure: textMeasure(node.parentElement) });
     }
     const full = parts.reduce((sum, part) => sum + part.measure(part.original), 0);
-    let remaining = Math.max(0, maximum - textMeasure(label)('...')), ended = false, last = null;
+    let remaining = Math.max(0, maximum - Math.max(0, ...parts.map(part => part.measure('...')))), ended = false, last = null;
     for (const part of parts) {
       let value = part.original;
       if (full > maximum) {
@@ -207,6 +209,14 @@ function fitWelcomeLabels(root) {
       if (!dots) { dots = root.ownerDocument.createElement('span'); dots.className = 'bv-trailing-dots'; dots.textContent = '...'; }
       if (last.nextSibling !== dots) last.parentNode.insertBefore(dots, last.nextSibling);
     } else dots?.remove();
+    let visibleIcons = 0;
+    for (const link of links) {
+      const visible = !!link.textContent.trim();
+      link.classList.toggle('bv-link-truncated', !visible);
+      if (visible) visibleIcons += (Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(link).fontSize) || 16) * .85 + 3;
+    }
+    label.style.maxWidth = width + 'px';
+    label.style.setProperty('--bv-icon-offset', visibleIcons / 2 + 'px');
   }
 }
 function miniSearchOption(name) {
@@ -2955,10 +2965,12 @@ class Welcome extends MarkdownRenderChild {
     const width = this.root.getBoundingClientRect().width;
     const inset = this.effectiveOptions?.inset || 0;
     const mobileSearch = require('obsidian').Platform?.isMobile && inset <= 1 && /^!\(\(/.test(SearchPlugin.nativeTools.welcomePhrase(this.effectiveOptions?.phrase || '', inset).trim());
-    let available = welcomeSearchWidth(width, metrics.width, inset);
-    if (mobileSearch && width > 0) {
+    const balancedMobile = require('obsidian').Platform?.isMobile && inset <= 1;
+    const navigationWidth = balancedMobile ? 32 : metrics.width;
+    let available = welcomeSearchWidth(width, navigationWidth, inset);
+    if (balancedMobile && width > 0) {
       const navInset = inset - 1;
-      const preferredCenter = metrics.width / 2 + (width / 2 - 33 - metrics.width) * navInset / 3;
+      const preferredCenter = navigationWidth / 2 + (width / 2 - 33 - navigationWidth) * navInset / 3;
       const baseCenter = Math.max(20, Math.min(preferredCenter, (width - 56 - 180) / 2));
       const center = inset === 0 ? Math.max(8, baseCenter - 12) : baseCenter;
       available = Math.max(0, width - 2 * center - 56);
@@ -2968,7 +2980,11 @@ class Welcome extends MarkdownRenderChild {
     if (width > 0) this.root.style.setProperty('--bv-search-width', available + 'px');
     for (const image of [this.left, this.right]) {
       const ratio = image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
-      image.style.setProperty('--bv-image-height', imageMetrics(ratio).height + 'px');
+      const size = imageMetrics(ratio);
+      image.style.setProperty('--bv-image-height', size.height + 'px');
+      const slot = image.parentElement;
+      if (balancedMobile) slot.style.width = Math.min(Math.max(32, size.width), Math.max(32, (width - 64) / 2 - 8)) + 'px';
+      else slot.style.removeProperty('width');
     }
   }
   onunload() { this.disposed = true; this.request = null; this.plugin.elements.delete(this); this.root?.remove(); }
