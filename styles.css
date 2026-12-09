@@ -396,9 +396,15 @@ body.prisma-elements .pn-box .markdown-embed .markdown-preview-view:not(.pn-nati
 body .prisma-navigation-unavailable, body .prisma-navigation-unavailable .menu-item-icon { color: var(--background-modifier-border) !important; --icon-color: var(--background-modifier-border); opacity: 1 !important; }
 
 body .prisma-copy-popover, body .prisma-copier .plugin-copy-section-button { background: transparent !important; box-shadow: none; }
-body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]):has(.pn-generic-search) > .bv-nav { width: 40px; transform: none; }
-body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]):has(.pn-generic-search) > .bv-nav-left { left: calc(var(--bv-search-nav-center, 20px) - 20px); }
-body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]):has(.pn-generic-search) > .bv-nav-right { right: calc(var(--bv-search-nav-center, 20px) - 20px); }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) > .bv-nav { width: 40px; transform: none; }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) > .bv-nav-left { left: calc(var(--bv-search-nav-center, 20px) - 20px); }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) > .bv-nav-right { right: calc(var(--bv-search-nav-center, 20px) - 20px); }
 body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) .pn-generic-search .pn-search { gap: 6px; padding-inline: 10px; }
 body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) .pn-generic-search .pn-search input[type=search] { flex: 1 1 0; width: 0; min-width: 0; }
 body.is-mobile .boas-vindas[data-bv-recuo="0"] .bv-phrase .pn-generic-search .pn-search-tools { width: min(var(--bv-search-width, 100%), calc(100% - 16px)); }
+
+.boas-vindas .bv-phrase > .bv-markdown:not(:has(.pn-box)) { width: min(var(--bv-search-width, 100%), 100%); max-width: min(var(--bv-search-width, 100%), 100%); margin-inline: auto; overflow: hidden; }
+.boas-vindas .bv-markdown:not(:has(.pn-box)) :is(p,h1,h2,h3,h4,h5,h6) { flex: 0 1 auto; min-width: 0; padding-inline-start: var(--bv-icon-offset, 0px); padding-inline-end: 0; }
+.boas-vindas .bv-markdown:not(:has(.pn-box)) a:is(.pn-search-link, .external-link) { display: inline; white-space: nowrap; }
+.boas-vindas .bv-markdown:not(:has(.pn-box)) a:is(.pn-search-link, .external-link)::after { position: static; display: inline-block; transform: none; vertical-align: -.1em; margin-inline-start: 3px; }
+.boas-vindas .bv-markdown:not(:has(.pn-box)) a.bv-link-truncated::after { display: none; }
