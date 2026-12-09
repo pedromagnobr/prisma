@@ -263,9 +263,9 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 .boas-vindas[hidden], .boas-vindas [hidden] { display: none; }
 .bv-error { color: var(--text-error); font: inherit; }
 
-.prisma-copy-popover { position: fixed; z-index: var(--layer-popover, 300); display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 4px; border: 0; border-radius: var(--radius-s, 4px); box-shadow: none; background: var(--background-secondary); color: var(--text-muted); opacity: 0; pointer-events: none; transition: opacity 140ms ease; --icon-size: 16px; }
+.prisma-copy-popover { position: fixed; z-index: var(--layer-popover, 300); display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 4px; border: 0; border-radius: var(--radius-s, 4px); box-shadow: none; background: transparent; color: var(--text-muted); opacity: 0; pointer-events: none; transition: opacity 140ms ease; --icon-size: 16px; }
 .prisma-copy-popover.is-visible { opacity: var(--icon-opacity, .85); pointer-events: auto; }
-.prisma-copy-popover:hover { color: var(--text-normal); background: var(--background-modifier-hover); opacity: 1; }
+.prisma-copy-popover:hover { color: var(--text-normal); background: transparent; opacity: 1; }
 .side-dock-ribbon-action.prisma-copy-ribbon { color: var(--icon-color); }
 .side-dock-ribbon-action.prisma-copy-ribbon:hover { color: var(--icon-color-hover); }
 .side-dock-ribbon-action.prisma-position-ribbon { color: var(--icon-color); }
@@ -395,3 +395,10 @@ body.is-mobile.prisma-copy-active :is(h1,h2,h3,h4,h5,h6,.prisma-copiable-line) >
 .boas-vindas > .bv-nav.bv-nav-left, .boas-vindas > .bv-nav.bv-nav-right { position: absolute; grid-area: auto; top: var(--bv-nav-top, 0px); margin-block-start: 0; translate: none; }
 
 body .prisma-navigation-unavailable, body .prisma-navigation-unavailable .menu-item-icon { color: var(--background-modifier-border) !important; --icon-color: var(--background-modifier-border); opacity: 1 !important; }
+
+body .prisma-copy-popover, body .prisma-copier .plugin-copy-section-button { background: transparent !important; box-shadow: none; }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]):has(.pn-generic-search) > .bv-nav { width: 40px; transform: none; }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]):has(.pn-generic-search) > .bv-nav-left { left: calc(var(--bv-search-nav-center, 20px) - 20px); }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]):has(.pn-generic-search) > .bv-nav-right { right: calc(var(--bv-search-nav-center, 20px) - 20px); }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) .pn-generic-search .pn-search { gap: 6px; padding-inline: 10px; }
+body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) .pn-generic-search .pn-search input[type=search] { flex: 1 1 0; width: 0; min-width: 0; }
