@@ -12,6 +12,18 @@
   white-space: normal;
 }
 .pn-box *, .pn-box *::before, .pn-box *::after { box-sizing: border-box; }
+.pn-box .pn-search-tools { width: 100%; min-width: 0; }
+.pn-box:is(.pn-cited-search, .pn-generic-search) .pn-search-tools { display: inline-grid; width: fit-content; max-width: 100%; }
+.pn-box:is(.pn-cited-search, .pn-generic-search) .pn-search-tools > :is(.pn-search, .pn-menu, .pn-controls) { min-width: 0; max-width: 100%; }
+.pn-box:is(.pn-cited-search, .pn-generic-search) .pn-search { padding-inline-end: 28px; }
+.pn-box:is(.pn-cited-search, .pn-generic-search) .pn-search input[type=search] { field-sizing: content; width: auto; flex: 1 1 auto; }
+.pn-box.pn-generic-search .pn-search { min-height: 40px; padding-block: 7px; }
+.pn-box.pn-generic-search .pn-search input[type=search] { height: 24px; }
+.pn-box.pn-generic-search .pn-search-icon { flex-basis: 14px; }
+.pn-box.pn-generic-search .pn-search-icon svg { width: 14px; height: 14px; }
+.pn-box.pn-generic-search .pn-clear { min-width: 22px; min-height: 22px; height: 22px; padding: 3px; }
+.pn-box.pn-generic-search .pn-clear svg { width: 14px; height: 14px; }
+
 body .pn-box [hidden][hidden][hidden] { display: none; }
 .pn-box .pn-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .pn-box .pn-search {
@@ -27,6 +39,8 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 }
 .pn-box .pn-search:focus-within { border-color: var(--pn-accent); }
 .pn-box .pn-search-icon { display: flex; flex: 0 0 26px; color: var(--text-muted); }
+.pn-box button.pn-search-icon { align-items: center; justify-content: center; margin: 0; padding: 0; min-width: 0; min-height: 0; border: 0; box-shadow: none; background: transparent; cursor: pointer; }
+.pn-box button.pn-search-icon:focus-visible { outline: 2px solid var(--pn-accent); outline-offset: 3px; }
 .pn-box .pn-search-icon svg { width: 26px; height: 26px; stroke-width: 1.7px; }
 .pn-box .pn-search input[type=search] {
   width: 100%; min-width: 0; height: 48px; padding: 0;
@@ -55,6 +69,7 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 }
 .pn-box .pn-button svg { width: 18px; height: 18px; }
 .pn-box .pn-filters > .pn-button { width: 38px; min-width: 38px; padding: 6px; }
+.pn-box a.pn-action-link { text-decoration: none; }
 .pn-box .pn-button:hover { color: var(--text-muted); border-color: var(--background-modifier-border-hover, var(--background-modifier-border)); background: transparent; }
 .pn-box .pn-button[aria-pressed=true] {
   color: var(--text-muted); border-color: var(--pn-accent);
@@ -156,6 +171,7 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
   display: flow-root;
 }
 .relogio-transparente .Clock_Face {
+  transform: translateY(-8px);
   font-size: clamp(24px, 22cqi, 96px);
   line-height: 1;
   text-align: center;
@@ -295,6 +311,13 @@ body.prisma-copy-active :is(h1,h2,h3,h4,h5,h6):hover > .prisma-copier { opacity:
 
 body .prisma-copier { display: none; }
 
-body.prisma-elements .markdown-embed:not(.pn-native-editor, .pn-native-editor *),
-body.prisma-elements .markdown-embed .markdown-embed-content:not(.pn-native-editor, .pn-native-editor *),
-body.prisma-elements .markdown-embed .markdown-preview-view:not(.pn-native-editor, .pn-native-editor *) { height: auto !important; max-height: none !important; overflow: visible !important; }
+body.prisma-elements .pn-box .markdown-embed:not(.pn-native-editor, .pn-native-editor *),
+body.prisma-elements .pn-box .markdown-embed .markdown-embed-content:not(.pn-native-editor, .pn-native-editor *),
+body.prisma-elements .pn-box .markdown-embed .markdown-preview-view:not(.pn-native-editor, .pn-native-editor *) { height: auto !important; max-height: none !important; overflow: visible !important; }
+
+.relogio-transparente.relogio-sem-linhas hr.Clock_Divider { visibility: hidden; margin-block: 12px; }
+
+.pn-remote-embed.pn-heading-search, .pn-search-heading > .pn-remote-embed { display: inline-block; width: 100%; max-width: 100%; vertical-align: middle; }
+.pn-heading-search .pn-box, .pn-search-heading > .pn-remote-embed .pn-box { margin-block: 0; }
+.pn-search-heading > :is(.prisma-copier, .plugin-copy-section-buttons),
+.HyperMD-header:has(> .pn-heading-search) > :is(.prisma-copier, .plugin-copy-section-buttons) { display: none !important; pointer-events: none !important; }
