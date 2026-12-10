@@ -392,6 +392,7 @@ body.prisma-elements .pn-box .markdown-embed .markdown-preview-view:not(.pn-nati
 
 .boas-vindas { position: relative; }
 .boas-vindas > .bv-nav.bv-nav-left, .boas-vindas > .bv-nav.bv-nav-right { position: absolute; grid-area: auto; top: var(--bv-nav-top, 0px); margin-block-start: 0; translate: none; }
+.boas-vindas[data-bv-recuo="0"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
 
 body .prisma-navigation-unavailable, body .prisma-navigation-unavailable .menu-item-icon { color: var(--background-modifier-border) !important; --icon-color: var(--background-modifier-border); opacity: 1 !important; }
 
