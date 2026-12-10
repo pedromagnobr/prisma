@@ -3782,7 +3782,9 @@ module.exports = class Prisma extends Plugin {
     const mobile = !!require('obsidian').Platform?.isMobile;
     const order = mobile ? 'prisma-unified-135' : 'prisma-desktop-navigation-last-142';
     const initialized = mobile ? this.controlData.ribbonInitialized && this.controlData.ribbonOrder === order : this.controlData.desktopRibbonOrder === order;
-    if (mobile && initialized) return;
+    const firstKey = mobile ? 'mobilePrismaFirst144' : 'desktopPrismaFirst144';
+    const placePrismaFirst = !this.controlData[firstKey];
+    if (mobile && initialized && !placePrismaFirst) return;
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
     const items = ribbon.items.filter(item => item.id?.startsWith(this.manifest.id + ':'));
@@ -3796,10 +3798,13 @@ module.exports = class Prisma extends Plugin {
     const front = items.filter(item => !tail.includes(item));
     const others = ribbon.items.filter(item => !items.includes(item));
     const arrangeFront = !initialized && (mobile || !this.controlData.ribbonInitialized || this.controlData.ribbonOrder !== 'prisma-unified-135');
-    const ordered = arrangeFront ? [...front, ...others, ...tail] : [...ribbon.items.filter(item => !tail.includes(item)), ...tail];
+    let ordered = arrangeFront ? [...front, ...others, ...tail] : [...ribbon.items.filter(item => !tail.includes(item)), ...tail];
+    const page = items.find(item => item.buttonEl === this.pageRibbon);
+    if (placePrismaFirst && page) ordered = [page, ...ordered.filter(item => item !== page)];
     const changed = ordered.some((item, index) => item !== ribbon.items[index]);
     if (changed) ribbon.items.splice(0, ribbon.items.length, ...ordered);
     if (arrangeFront) for (const item of [...front].reverse()) item.buttonEl?.parentElement?.prepend(item.buttonEl);
+    if (placePrismaFirst && page) page.buttonEl?.parentElement?.prepend(page.buttonEl);
     let moved = false;
     const lastButtons = tail.map(item => item.buttonEl);
     const parent = lastButtons[0]?.parentElement;
@@ -3812,10 +3817,10 @@ module.exports = class Prisma extends Plugin {
       if (button?.parentElement && button !== button.parentElement.lastElementChild) { button.parentElement.appendChild(button); moved = true; }
     }
     if (changed || moved || !initialized) this.app.workspace.requestSaveLayout?.();
-    if (initialized) return;
+    if (initialized && !placePrismaFirst) return;
     this.controlSave = this.controlSave.then(async () => {
       const data = await this.loadData() || {};
-      this.controlData = mobile ? { ...data, ribbonInitialized: true, ribbonOrder: order } : { ...data, desktopRibbonOrder: order };
+      this.controlData = mobile ? { ...data, ribbonInitialized: true, ribbonOrder: order, [firstKey]: true } : { ...data, desktopRibbonOrder: order, [firstKey]: true };
       await this.saveData(this.controlData);
     }).catch(error => { new ElementNotice('Prisma: Não foi possível salvar a ordem inicial dos ícones. ' + error.message); });
   }

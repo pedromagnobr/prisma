@@ -1,7 +1,7 @@
 {
   "id": "prisma",
   "name": "Prisma",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "minAppVersion": "1.7.2",
   "description": "Elementos nativamente integrados.",
   "author": "pedromagnobr",
