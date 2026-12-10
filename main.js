@@ -3700,9 +3700,15 @@ class ElementControls extends ElementComponent {
     let value;
     if (typeof source === 'string') {
       const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(source);
-      if (frontmatter) { try { value = require('obsidian').parseYaml(frontmatter[1])?.posicionamento; } catch (_) {} }
+      if (frontmatter) {
+        try {
+          value = require('obsidian').parseYaml(frontmatter[1])?.posicionamento;
+          if (typeof value === 'number') value = /^posicionamento:[ \t]*([0-9](?:\.[0-9])?)[ \t]*(?:#.*)?\r?$/m.exec(frontmatter[1])?.[1] ?? value;
+        } catch (_) {}
+      }
     } else value = this.app.metadataCache.getFileCache(view.file)?.frontmatter?.posicionamento;
-    return Number.isInteger(value) && value >= 0 && value <= 9 ? value : this.position === 4 ? '0' : this.position;
+    const position = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';
+    return /^[0-9](?:\.[0-9])?$/.test(position) ? position : this.position === 4 ? '0' : this.position;
   }
   enter(opened = false) {
     const leaf = this.app.workspace.activeLeaf, view = leaf?.view;
