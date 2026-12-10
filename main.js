@@ -2998,6 +2998,20 @@ function welcomeNavigationTop(root, target) {
   }
   return top + target.offsetHeight / 2 - 20;
 }
+function welcomeNavigationFits(root, target, navigation, obstacles) {
+  const bounds = root.getBoundingClientRect();
+  const buttons = navigation.map(({ button }) => button.getBoundingClientRect());
+  const intersects = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  if (buttons.some(rect => !(rect.width > 0 && rect.height > 0) || rect.left < bounds.left - 1 || rect.right > bounds.right + 1) || intersects(buttons[0], buttons[1])) return false;
+  let content = target.getBoundingClientRect();
+  if (!target.matches('.pn-search')) {
+    const range = target.ownerDocument.createRange(); range.selectNodeContents(target);
+    const text = range.getBoundingClientRect();
+    if (text.width > 0 && text.height > 0) content = text;
+  }
+  const occupied = [content, ...obstacles.filter(node => node && !node.hidden).map(node => node.getBoundingClientRect())].filter(rect => rect.width > 0 && rect.height > 0);
+  return !buttons.some(button => occupied.some(rect => intersects(button, rect)));
+}
 function sideMetrics(ratio) { return { height: 32, width: 32 * ratio }; }
 function imageMetrics(ratio) {
   const height = 32 / Math.sqrt(Math.max(1, ratio));
@@ -3046,13 +3060,20 @@ class Welcome extends MarkdownRenderChild {
         const width = entries[0]?.contentRect.width;
         const changed = width !== this.observedWidth; this.observedWidth = width;
         if (width > 0 && changed) this.refresh();
+        this.scheduleNavigation();
       });
       observer.observe(this.root); this.register(() => observer.disconnect());
-      const contentObserver = new Observer(() => this.syncNavigation());
+      const contentObserver = new Observer(() => this.scheduleNavigation());
       contentObserver.observe(this.phrase); this.register(() => contentObserver.disconnect());
     }
-    for (const type of ['resize', 'pageshow']) this.registerDomEvent(this.root.ownerDocument.defaultView, type, () => this.syncNavigation());
-    this.registerDomEvent(this.root.ownerDocument, 'visibilitychange', () => { if (!this.root.ownerDocument.hidden) this.syncNavigation(); });
+    const Intersection = this.root.ownerDocument.defaultView?.IntersectionObserver;
+    if (Intersection) {
+      const observer = new Intersection(entries => { if (entries.some(entry => entry.isIntersecting)) this.scheduleNavigation(); });
+      observer.observe(this.root); this.register(() => observer.disconnect());
+    }
+    for (const type of ['resize', 'pageshow', 'focus']) this.registerDomEvent(this.root.ownerDocument.defaultView, type, () => this.scheduleNavigation());
+    this.registerDomEvent(this.root.ownerDocument, 'visibilitychange', () => { if (!this.root.ownerDocument.hidden) this.scheduleNavigation(); });
+    this.register(() => { if (this.navigationFrame != null) this.root.ownerDocument.defaultView.cancelAnimationFrame(this.navigationFrame); });
     this.refresh();
   }
   async refresh() {
@@ -3099,12 +3120,16 @@ class Welcome extends MarkdownRenderChild {
     silencePhraseHints(staged);
     const Observer = staged.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
-      const observer = new Observer(() => { silencePhraseHints(staged); if (staged.isConnected) this.syncNavigation(); });
+      const observer = new Observer(() => { silencePhraseHints(staged); if (staged.isConnected) this.scheduleNavigation(); });
       observer.observe(staged, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'aria-label'] });
       owner.register(() => observer.disconnect());
     }
     if (this.phraseComponent) this.removeChild(this.phraseComponent);
     this.phrase.empty(); this.phrase.appendChild(staged); this.phrase.hidden = false; this.phraseComponent = owner; this.phraseKey = phraseKey; this.phraseError = renderError; this.syncNavigation();
+  }
+  scheduleNavigation() {
+    if (this.disposed || this.navigationFrame != null) return;
+    this.navigationFrame = this.root.ownerDocument.defaultView.requestAnimationFrame(() => { this.navigationFrame = null; this.syncNavigation(); });
   }
   syncNavigation() {
     if (this.disposed || !this.navigation) return;
@@ -3123,7 +3148,8 @@ class Welcome extends MarkdownRenderChild {
       }
     }
     const failed = this.phraseError || !!this.phrase.querySelector('.pn-config-error, .bv-error, [role="alert"]');
-    const target = this.phrase.querySelector('.pn-search') || this.phrase;
+    const searches = [...this.phrase.querySelectorAll('.pn-search')];
+    const target = searches.find(node => node.offsetHeight > 0) || (searches.length ? null : this.phrase);
     const top = welcomeNavigationTop(this.root, target);
     if (top !== null) this.root.style.setProperty('--bv-nav-top', top + 'px');
     for (const [index, { slot, button }] of this.navigation.entries()) {
@@ -3131,6 +3157,9 @@ class Welcome extends MarkdownRenderChild {
       slot.style.marginBlockStart = '0px'; slot.style.translate = 'none';
       slot.style.gridArea = 'auto'; slot.style.top = 'var(--bv-nav-top)';
       button.disabled = !this.neighbours?.[index];
+    }
+    if (top !== null && this.hasPhrase && !failed && !welcomeNavigationFits(this.root, target, this.navigation, [this.icon, this.left, this.right])) {
+      for (const { slot } of this.navigation) slot.hidden = true;
     }
   }
   updateVisibility() { this.root.hidden = !this.hasPhrase && this.icon.hidden && this.left.hidden && this.right.hidden; }
