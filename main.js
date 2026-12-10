@@ -1784,22 +1784,138 @@ function destinationState(state) {
 }
 function anchorDestination(state) { return !!state && ['subpath', 'heading', 'block'].some(key => state[key] !== undefined && state[key] !== null && state[key] !== ''); }
 function openingDestination(state) { return anchorDestination(state) || !!state && ['line', 'startLoc', 'endLoc'].some(key => state[key] !== undefined && state[key] !== null); }
-function welcomePositionLine(source, position) {
-  const lines = source.split(/\r\n?|\n/);
+function welcomeContentStart(lines) {
   const last = lines.length - 1;
-  const [baseText, lineText] = String(position).split('.');
-  const base = Number(baseText), line = lineText === undefined ? null : Number(lineText);
-  if (base === 0) return line === 0 ? last : Math.min(last, Math.max(0, (line ?? 1) - 1));
-  if (base === 1) return Math.max(0, last - Math.max(0, (line ?? 1) - 1));
-  const sections = parseNote(source);
-  const headings = sections.filter(section => section.level === Math.floor(base / 2));
+  let first = 0;
+  if (lines[0]?.replace(/^\uFEFF/, '') === '---') {
+    const end = lines.findIndex((text, index) => index > 0 && /^(?:---|\.\.\.)\s*$/.test(text));
+    if (end >= 0) first = Math.min(last, end + 1);
+  }
+  while (first < lines.length) {
+    let opening = first;
+    while (opening < lines.length && !lines[opening].trim()) opening++;
+    const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*(boas-vindas|relogio-transparente|pesquisa-nativa)[ \t]*$/i.exec(lines[opening] || '');
+    if (fence) {
+      let closing = opening + 1;
+      while (closing < lines.length) {
+        const match = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(lines[closing]);
+        if (match && match[1][0] === fence[1][0] && match[1].length >= fence[1].length) break;
+        closing++;
+      }
+      if (closing >= lines.length) break;
+      first = closing + 1; continue;
+    }
+    const text = lines[opening]?.trim() || '', tokens = referenceTokens(text);
+    if (tokens.length === 1 && tokens[0].embed && tokens[0].from === 0 && tokens[0].to === text.length) { first = opening + 1; continue; }
+    break;
+  }
+  return Math.min(last, first);
+}
+function welcomePositionLine(source, position) {
+  if (position == null || String(position).trim().toLowerCase() === 'nenhum') return null;
+  const match = /^([0-9])(?:\.([0-9]))?$/.exec(String(position).trim());
+  if (!match) return null;
+  const lines = source.split(/\r\n?|\n/), last = lines.length - 1;
+  const first = welcomeContentStart(lines);
+  const base = Number(match[1]), selected = match[2] === undefined ? null : Number(match[2]);
+  if (base === 0) return selected === 0 ? last : Math.min(last, first + (selected ?? 1) - 1);
+  if (base === 1) return Math.max(first, last - Math.max(0, (selected ?? 1) - 1));
+  const sections = parseNote(source), headings = sections.filter(section => section.level === Math.floor(base / 2));
   const heading = base % 2 === 0 ? headings[0] : headings[headings.length - 1];
   if (!heading) return last;
-  if (line === null) return heading.line;
+  if (selected === null) return heading.line;
   const next = sections.find(section => section.line > heading.line && section.level > 0 && section.level <= heading.level);
   const end = next ? next.line - 1 : last;
-  return line === 0 ? end : Math.min(end, heading.line + line - 1);
+  return selected === 0 ? end : Math.min(end, heading.line + selected - 1);
 }
+function welcomePositionPoint(source, position) {
+  const line = welcomePositionLine(source, position);
+  return line === null ? null : { line, ch: source.split(/\r\n?|\n/)[line].length };
+}
+function welcomePositionApplied(view, point) {
+  if (!point) return false;
+  if (view.getMode() === 'source') {
+    const editor = view.editor, cursor = editor?.getCursor?.();
+    return !!cursor && cursor.line === point.line && cursor.ch === point.ch && !editor.somethingSelected?.();
+  }
+  const scroll = view.previewMode?.getScroll?.();
+  return typeof scroll === 'number' && Math.abs(scroll - point.line) < .5;
+}
+function welcomeLineText(text) {
+  return text.replace(/!?\[\[([^\]]+)\]\]/g, (_, target) => target.includes('|') ? target.slice(target.indexOf('|') + 1) : target)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '')
+    .replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|[-+*]\s+(?:\[[ xX]\]\s*)?|\d+[.)]\s+)?/, '').replace(/[*_~`]/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .normalize('NFKC').toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ').trim();
+}
+function welcomePreviewOffset(preview, source, point, scroller) {
+  const lines = source.split(/\r\n?|\n/);
+  if (point.line === 0) return 0;
+  if (point.line === lines.length - 1) return scroller.scrollHeight;
+  let first = 0;
+  if (lines[0]?.replace(/^\uFEFF/, '') === '---') {
+    const end = lines.findIndex((line, index) => index > 0 && /^(?:---|\.\.\.)\s*$/.test(line));
+    if (end >= 0) first = end + 1;
+    if (point.line < first) return 0;
+  }
+  let targetLine = point.line;
+  while (targetLine < lines.length && !welcomeLineText(lines[targetLine])) targetLine++;
+  if (targetLine >= lines.length) return scroller.scrollHeight;
+  const text = welcomeLineText(lines[targetLine]);
+  const excluded = '.pn-box, .boas-vindas, .internal-embed, .prisma-copier, .plugin-copy-section-buttons, .pn-sr-only, .bv-sr-only, [hidden], script, style, button, svg';
+  const ignored = node => { const match = node.closest(excluded); return !!match && preview.contains(match); };
+  const section = parseNote(source).find(item => item.level && item.line === targetLine);
+  if (section) {
+    const headings = [...preview.querySelectorAll('h' + section.level)].filter(node => !ignored(node) && displayedHeading(node.getAttribute('data-heading') || node.textContent) === displayedHeading(section.title));
+    const occurrence = parseNote(source).filter(item => item.level === section.level && item.line < targetLine && displayedHeading(item.title) === displayedHeading(section.title)).length;
+    const node = headings[occurrence];
+    if (node) return scroller.scrollTop + node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  }
+  const blocks = [...preview.querySelectorAll('p, li, pre, td, th')].filter(node => !ignored(node) && welcomeLineText(node.textContent) === text);
+  const occurrence = lines.slice(first, targetLine).filter(line => welcomeLineText(line) === text).length;
+  const exact = blocks[occurrence];
+  if (exact) {
+    const range = preview.ownerDocument.createRange(); range.selectNodeContents(exact);
+    const rects = [...range.getClientRects()].filter(rect => rect.height > 0);
+    const rect = rects[rects.length - 1] || exact.getBoundingClientRect();
+    return scroller.scrollTop + rect.top - scroller.getBoundingClientRect().top;
+  }
+  const walker = preview.ownerDocument.createTreeWalker(preview, 4), positions = []; let rendered = '', previousBlock;
+  for (let node; (node = walker.nextNode());) {
+    if (!node.parentElement || ignored(node.parentElement)) continue;
+    const block = node.parentElement.closest('p,li,pre,td,th,h1,h2,h3,h4,h5,h6');
+    if (previousBlock && previousBlock !== block && !rendered.endsWith(' ')) { rendered += ' '; positions.push(positions[positions.length - 1]); }
+    previousBlock = block;
+    for (let index = 0; index < node.nodeValue.length;) {
+      const char = String.fromCodePoint(node.nodeValue.codePointAt(index)); index += char.length;
+      for (const value of char.normalize('NFKC').toLocaleLowerCase('pt-BR')) {
+        const normalized = /\s/.test(value) ? ' ' : value;
+        if (normalized === ' ' && (!rendered || rendered.endsWith(' '))) continue;
+        rendered += normalized; positions.push({ node, offset: index });
+      }
+    }
+  }
+  let index = -1;
+  for (let count = 0; count <= occurrence; count++) { index = rendered.indexOf(text, index + 1); if (index < 0) break; }
+  const end = index < 0 ? null : positions[index + text.length - 1];
+  if (end) {
+    const range = preview.ownerDocument.createRange(); range.setStart(end.node, Math.max(0, end.offset - 1)); range.setEnd(end.node, end.offset);
+    const rect = range.getBoundingClientRect();
+    if (rect.height > 0) return scroller.scrollTop + rect.top - scroller.getBoundingClientRect().top;
+  }
+  const previous = parseNote(source).filter(item => item.level && item.line <= targetLine).pop();
+  if (!previous) return 0;
+  const node = [...preview.querySelectorAll('h' + previous.level)].find(item => !ignored(item) && displayedHeading(item.getAttribute('data-heading') || item.textContent) === displayedHeading(previous.title));
+  return node ? scroller.scrollTop + node.getBoundingClientRect().top - scroller.getBoundingClientRect().top : 0;
+}
+function positionWelcomePreview(preview, host, source, position, owner) {
+  const point = welcomePositionPoint(source, position);
+  if (!point) return;
+  const scroller = preview.scrollHeight > preview.clientHeight ? preview : host;
+  scroller.scrollTop = Math.max(0, welcomePreviewOffset(preview, source, point, scroller));
+
+}
+
 class FloatingNavigation {
   constructor(plugin) {
     this.plugin = plugin; this.app = plugin.app; this.states = new WeakMap(); this.active = new Set(); this.dailyTasks = new Map();
@@ -1850,32 +1966,23 @@ class FloatingNavigation {
     state.pending.add(render); this.plugin.addChild(owner);
     try {
       await MarkdownRenderer.render(this.app, source, preview, file.path, owner);
+      const elective = behavior != null && String(behavior).trim().toLowerCase() !== 'nenhum';
+      const focus = !subpath && !elective ? await firstFocusTarget(this.plugin, source, file.path, 'preview') : null;
       if (state.closed || request !== state.generation || !popup.isConnected) { this.discard(render); return; }
       this.discard(state.current); state.current = render; state.original.style.display = 'none'; host.style.display = '';
-      if (behavior != null) {
-        const line = welcomePositionLine(source, behavior);
-        const sections = parseNote(source).filter(section => section.level);
-        const preceding = sections.filter(section => section.line <= line);
-        const section = preceding[preceding.length - 1];
-        const scroller = preview.scrollHeight > preview.clientHeight ? preview : host;
-        const headings = [...preview.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(element => !element.closest('.pn-box, .boas-vindas, .internal-embed'));
-        const rendered = target => target && headings.filter(element => element.tagName === 'H' + target.level && displayedHeading(element.getAttribute('data-heading') || element.textContent) === displayedHeading(target.title))[sections.filter(item => item.line <= target.line && item.level === target.level && displayedHeading(item.title) === displayedHeading(target.title)).length - 1];
-        const heading = rendered(section);
-        const offset = element => scroller.scrollTop + element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-        const lastLine = source.split(/\r\n?|\n/).length - 1;
-        const base = Number(String(behavior).split('.')[0]);
-        if (!String(behavior).includes('.')) scroller.scrollTop = base === 1 || base >= 2 && !sections.some(item => item.level === Math.floor(base / 2)) ? scroller.scrollHeight : heading ? offset(heading) : 0;
-        else if (line === lastLine && line > 0) scroller.scrollTop = scroller.scrollHeight;
-        else {
-          const following = sections.find(item => item.line > line), nextHeading = rendered(following);
-          const startLine = section?.line ?? 0, endLine = following?.line ?? lastLine;
-          const start = heading ? offset(heading) : 0, end = nextHeading ? offset(nextHeading) : scroller.scrollHeight;
-          scroller.scrollTop = start + (end - start) * (line - startLine) / Math.max(1, endLine - startLine);
-        }
-      } else if (subpath) {
+      if (subpath) {
         let name; try { name = decodeURIComponent(subpath); } catch (_) { name = subpath; }
         const heading = name.startsWith('^') ? [...preview.querySelectorAll('[data-block-id]')].find(element => element.getAttribute('data-block-id') === name.slice(1)) : [...preview.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(element => displayedHeading(element.getAttribute('data-heading') || element.textContent) === displayedHeading(name));
         if (heading) preview.scrollTop = heading.getBoundingClientRect().top - preview.getBoundingClientRect().top;
+      } else if (elective) {
+        positionWelcomePreview(preview, host, source, behavior, owner);
+      } else if (focus) {
+        const matches = [...this.plugin.boxes].filter(box => !box.disposed && box.sourcePath === file.path && preview.contains(box.containerEl) && box.localOptions.source.replace(/\r\n/g, '\n') === focus.source.replace(/\r\n/g, '\n'));
+        const box = matches.find(box => box.sourceLine === focus.line) || matches[0];
+        if (box?.input) { box.input.scrollIntoView({ block: 'center' }); box.input.focus({ preventScroll: true }); }
+      } else {
+        const position = this.plugin.controls?.positionFor({ file, getViewData: () => source });
+        if (position) positionWelcomePreview(preview, host, source, position, owner);
       }
     } catch (error) { this.discard(render); throw error; }
     finally { state.pending.delete(render); }
@@ -1978,13 +2085,6 @@ class SearchNavigation {
     if (this.forced.has(state.path) || [...this.links].some(link => link.path === state.path)) return true;
     const record = this.records.get(state.leaf);
     if (record?.path === state.path && record.directed) return true;
-    const coordinate = this.app.plugins?.getPlugin?.('coordenada-inteligente');
-    if (coordinate?._loaded !== false && coordinate) {
-      const position = coordinate.records?.get?.(state.leaf);
-      if (position?.path === state.path && position.directed) return true;
-      const properties = this.app.metadataCache.getFileCache?.(state.view.file)?.frontmatter;
-      if (properties?.coordenada !== undefined && String(properties.coordenada).trim() && String(properties.caractere ?? '').trim() !== '0') return true;
-    }
     return false;
   }
   install() {
@@ -2007,7 +2107,7 @@ class SearchNavigation {
       const welcome = navigation.welcomeOpenings.get(this);
       const welcomePosition = welcome?.path === file?.path ? welcome.position : null;
       const record = { path: file?.path, loading: true, initializing: true, directed: welcomePosition != null || openingDestination(state?.eState) || navigation.forced.has(file?.path) || [...navigation.links].some(link => link.path === file?.path) };
-      if (welcomePosition != null) record.welcomePosition = welcomePosition;
+      if (welcomePosition != null) { record.welcomePosition = welcomePosition; record.welcomePoint = welcome.point; }
       navigation.records.set(this, record);
       if (record.directed && navigation.plugin.autofocus?.current?.leaf === this) navigation.plugin.autofocus.interaction();
       let result;
@@ -2030,7 +2130,7 @@ class SearchNavigation {
         try { result = original.call(this, state, ephemeral, ...args); } catch (error) { record.loading = false; if (current) navigation.records.set(this, current); else navigation.records.delete(this); throw error; }
         return Promise.resolve(result).then(value => { navigation.complete(this, record); return value; }, error => { record.loading = false; if (current) navigation.records.set(this, current); else navigation.records.delete(this); throw error; });
       }
-      if (anchorDestination(ephemeral) || !current?.initializing && destinationState(ephemeral)) navigation.mark(this, path);
+      if (anchorDestination(ephemeral) || !current?.initializing && openingDestination(ephemeral)) navigation.mark(this, path);
       const result = original.call(this, state, ephemeral, ...args);
       return Promise.resolve(result).finally(() => { navigation.plugin.autofocus?.refresh(); navigation.plugin.controls?.enter(); });
     });
@@ -2038,13 +2138,14 @@ class SearchNavigation {
       if (navigation.plugin.running && !navigation.plugin.autofocus?.positioning && destinationState(state)) {
         const leaf = this.leaf || this;
         const record = navigation.records.get(leaf);
-        if (anchorDestination(state) || !record?.loading && !record?.initializing) navigation.mark(leaf, this.file?.path || leaf.view?.file?.path);
+        if (anchorDestination(state) || !record?.loading && !record?.initializing && openingDestination(state)) navigation.mark(leaf, this.file?.path || leaf.view?.file?.path);
       }
       return original.call(this, state, ...args);
     });
     this.plugin.register(() => { this.links.clear(); this.forced.clear(); });
   }
   async openWelcome(file, sourcePath, origin, position) {
+    if (position == null || String(position).trim().toLowerCase() === 'nenhum') return this.app.workspace.openLinkText(file.path, sourcePath, false);
     const leaf = this.app.workspace.getLeavesOfType('markdown').find(item => item.view.containerEl.contains(origin)) || this.app.workspace.getLeaf(false);
     const intent = { path: file.path, position };
     this.welcomeOpenings.set(leaf, intent);
@@ -2052,7 +2153,13 @@ class SearchNavigation {
     try {
       const source = await referenceSource(this.plugin, file);
       if (!this.plugin.running || this.welcomeOpenings.get(leaf) !== intent) return;
-      await leaf.openFile(file, { active: true, eState: { line: welcomePositionLine(source, position) } });
+      const point = welcomePositionPoint(source, position);
+      if (!point) { await this.app.workspace.openLinkText(file.path, sourcePath, false); return; }
+      intent.point = point;
+      if (this.app.workspace.activeLeaf !== leaf) this.app.workspace.setActiveLeaf?.(leaf, { focus: false });
+      const eState = { cursor: { from: point, to: point } };
+      if (leaf.view.getMode?.() === 'preview') eState.scroll = point.line;
+      await this.app.workspace.openLinkText(file.path, sourcePath, false, { active: true, eState });
       const record = this.records.get(leaf);
       if (this.welcomeOpenings.get(leaf) === intent && record?.path === file.path && record.welcomePosition === position) this.plugin.autofocus?.suppressCoordinates({ leaf });
     } finally { if (this.welcomeOpenings.get(leaf) === intent) this.welcomeOpenings.delete(leaf); }
@@ -2528,7 +2635,7 @@ function folderNeighbours(file) {
   const index = files.findIndex(item => item.path === file?.path);
   return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
 }
-module.exports.nativeTools = { navigateSibling, fitWelcomeLabels, welcomePhrase, welcomePositionLine, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { navigateSibling, fitWelcomeLabels, welcomePhrase, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -2786,7 +2893,7 @@ function options(source, configPath = '') {
   const inset = (raw.recuo || 'nenhum').toLowerCase();
   if (!/^(?:nenhum|[0-3])$/.test(inset)) throw Error('Use recuo: nenhum, 1, 2 e 3.');
   const behaviorText = raw.comportamento?.toLowerCase();
-  if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (0.0 a 9.9).');
+  if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
   const behavior = behaviorText === undefined ? undefined : !behaviorText || behaviorText === 'nenhum' ? null : behaviorText;
   const phrase = raw.texto && raw.texto.toLocaleLowerCase('pt-BR') !== 'nenhum' ? raw.texto : '';
   SearchPlugin.nativeTools.welcomePhrase(phrase);
@@ -2873,10 +2980,23 @@ function silencePhraseHints(root) {
   }
 }
 let phraseLabelId = 0;
+function welcomeLayoutInset(inset, mobile) { return mobile ? inset : Math.max(0, inset - 1); }
 function welcomeSearchWidth(width, sideWidth, inset) {
   const gap = 8;
   const leftCenter = sideWidth / 2 + (width / 2 - 33 - sideWidth) * inset / 3;
   return Math.max(0, width - 2 * leftCenter - 40 - 2 * gap);
+}
+function welcomeNavigationTop(root, target) {
+  if (!root?.isConnected || !target?.isConnected) return null;
+  const bounds = root.getBoundingClientRect(), content = target.getBoundingClientRect();
+  if (!(bounds.width > 0 && bounds.height > 0 && content.height > 0 && target.offsetHeight > 0)) return null;
+  let top = 0, node = target;
+  while (node && node !== root) { top += node.offsetTop; node = node.offsetParent; }
+  if (node !== root) {
+    const scale = root.offsetHeight > 0 ? bounds.height / root.offsetHeight : 1;
+    top = (content.top - bounds.top) / scale;
+  }
+  return top + target.offsetHeight / 2 - 20;
 }
 function sideMetrics(ratio) { return { height: 32, width: 32 * ratio }; }
 function imageMetrics(ratio) {
@@ -2924,12 +3044,15 @@ class Welcome extends MarkdownRenderChild {
     if (Observer) {
       const observer = new Observer(entries => {
         const width = entries[0]?.contentRect.width;
-        if (width > 0 && width !== this.observedWidth) { this.observedWidth = width; this.refresh(); }
+        const changed = width !== this.observedWidth; this.observedWidth = width;
+        if (width > 0 && changed) this.refresh();
       });
       observer.observe(this.root); this.register(() => observer.disconnect());
       const contentObserver = new Observer(() => this.syncNavigation());
       contentObserver.observe(this.phrase); this.register(() => contentObserver.disconnect());
     }
+    for (const type of ['resize', 'pageshow']) this.registerDomEvent(this.root.ownerDocument.defaultView, type, () => this.syncNavigation());
+    this.registerDomEvent(this.root.ownerDocument, 'visibilitychange', () => { if (!this.root.ownerDocument.hidden) this.syncNavigation(); });
     this.refresh();
   }
   async refresh() {
@@ -2957,7 +3080,7 @@ class Welcome extends MarkdownRenderChild {
     }
     this.updateVisibility();
     this.updateLayout();
-    const phrase = SearchPlugin.nativeTools.welcomePhrase(effective.phrase || '', this.searchTooNarrow ? 2 : effective.inset);
+    const phrase = SearchPlugin.nativeTools.welcomePhrase(effective.phrase || '', this.searchTooNarrow ? 2 : this.layoutInset);
     const phraseKey = JSON.stringify([phrase, effective.configPath || this.sourcePath]);
     if (phraseKey === this.phraseKey) { this.syncNavigation(); return; }
     if (!phrase) {
@@ -2967,7 +3090,7 @@ class Welcome extends MarkdownRenderChild {
     }
     const owner = new Component(); this.addChild(owner);
     const staged = this.root.ownerDocument.createElement('div'); staged.className = 'bv-markdown markdown-rendered';
-    if (effective.inset > 1 || this.searchTooNarrow) staged.setAttribute('data-prisma-welcome-link-only', 'true');
+    if (this.layoutInset > 1 || this.searchTooNarrow) staged.setAttribute('data-prisma-welcome-link-only', 'true');
     let renderError = false;
     try { await MarkdownRenderer.render(this.plugin.app, phraseMarkdown(phrase), staged, effective.configPath || this.sourcePath, owner); }
     catch (_) { renderError = true; staged.empty(); staged.textContent = phrase; }
@@ -2987,7 +3110,7 @@ class Welcome extends MarkdownRenderChild {
     if (this.disposed || !this.navigation) return;
     SearchPlugin.nativeTools.fitWelcomeLabels(this.phrase);
     const toolbar = this.phrase.querySelector('.pn-box > .pn-search-tools');
-    if (toolbar && this.root?.isConnected) {
+    if (toolbar && this.root?.isConnected && this.root.offsetWidth > 0 && this.root.offsetHeight > 0) {
       const root = this.root.getBoundingClientRect(), bounds = toolbar.getBoundingClientRect();
       const previous = Number.parseFloat(toolbar.style.translate) || 0;
       const offset = root.left + root.width / 2 - bounds.left - bounds.width / 2 + previous;
@@ -3001,13 +3124,10 @@ class Welcome extends MarkdownRenderChild {
     }
     const failed = this.phraseError || !!this.phrase.querySelector('.pn-config-error, .bv-error, [role="alert"]');
     const target = this.phrase.querySelector('.pn-search') || this.phrase;
-    const bounds = target.getBoundingClientRect();
-    if (this.root) {
-      const root = this.root.getBoundingClientRect();
-      this.root.style.setProperty('--bv-nav-top', bounds.top + bounds.height / 2 - root.top - 20 + 'px');
-    }
+    const top = welcomeNavigationTop(this.root, target);
+    if (top !== null) this.root.style.setProperty('--bv-nav-top', top + 'px');
     for (const [index, { slot, button }] of this.navigation.entries()) {
-      slot.hidden = !this.hasPhrase || !!failed;
+      slot.hidden = !this.hasPhrase || !!failed || top === null;
       slot.style.marginBlockStart = '0px'; slot.style.translate = 'none';
       slot.style.gridArea = 'auto'; slot.style.top = 'var(--bv-nav-top)';
       button.disabled = !this.neighbours?.[index];
@@ -3020,11 +3140,15 @@ class Welcome extends MarkdownRenderChild {
     const metrics = sideMetrics(ratio);
     this.root.style.setProperty('--bv-side-width', metrics.width + 'px');
     const width = this.root.getBoundingClientRect().width;
-    const inset = this.effectiveOptions?.inset || 0;
-    const mobileSearch = require('obsidian').Platform?.isMobile && inset <= 1 && /^!\(\(/.test(SearchPlugin.nativeTools.welcomePhrase(this.effectiveOptions?.phrase || '', inset).trim());
-    const balancedMobile = require('obsidian').Platform?.isMobile && inset <= 1;
-    const navigationWidth = balancedMobile ? 32 : metrics.width;
+    const requestedInset = this.effectiveOptions?.inset || 0;
+    const mobile = !!require('obsidian').Platform?.isMobile;
+    const inset = this.layoutInset = welcomeLayoutInset(requestedInset, mobile);
+    const edgeDesktop = !mobile && requestedInset === 0;
+    const mobileSearch = mobile && inset <= 1 && /^!\(\(/.test(SearchPlugin.nativeTools.welcomePhrase(this.effectiveOptions?.phrase || '', inset).trim());
+    const balancedMobile = mobile && inset <= 1;
+    const navigationWidth = balancedMobile ? 32 : edgeDesktop ? 40 : metrics.width;
     let available = welcomeSearchWidth(width, inset === 0 && !balancedMobile ? Math.max(44, navigationWidth) : navigationWidth, inset);
+    if (edgeDesktop) available = Math.max(0, width - 96);
     if (balancedMobile && width > 0) {
       const navInset = inset - 1;
       const preferredCenter = navigationWidth / 2 + (width / 2 - 33 - navigationWidth) * navInset / 3;
@@ -3125,7 +3249,8 @@ return pe;
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
 const POSITION_COMMAND = 'Alternar o posicionamento padrão';
-const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1'];
+const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
+const ELEMENT_POSITION_CYCLE = [0, 4, 1, 2, 3];
 function renderedSectionText(heading, level) {
   try {
     const host = heading.closest('.markdown-preview-view, .markdown-embed-content, .hover-popover');
@@ -3243,7 +3368,7 @@ class ElementControls extends ElementComponent {
     const interval = setInterval(() => { this.sync(); this.enter(); this.plugin.search.autofocus.refresh(); }, 1000); this.register(() => clearInterval(interval));
   }
   togglePosition() {
-    this.position = (this.position + 1) % ELEMENT_POSITIONS.length;
+    this.position = ELEMENT_POSITION_CYCLE[(ELEMENT_POSITION_CYCLE.indexOf(this.position) + 1) % ELEMENT_POSITION_CYCLE.length];
     this.cancelPosition();
     const leaf = this.app.workspace.activeLeaf;
     if (leaf?.view?.file) this.positionEntries.set(leaf, { view: leaf.view, path: leaf.view.file.path });
@@ -3577,7 +3702,7 @@ class ElementControls extends ElementComponent {
       const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(source);
       if (frontmatter) { try { value = require('obsidian').parseYaml(frontmatter[1])?.posicionamento; } catch (_) {} }
     } else value = this.app.metadataCache.getFileCache(view.file)?.frontmatter?.posicionamento;
-    return Number.isInteger(value) && value >= 0 && value <= 9 ? value : this.position;
+    return Number.isInteger(value) && value >= 0 && value <= 9 ? value : this.position === 4 ? '0' : this.position;
   }
   enter(opened = false) {
     const leaf = this.app.workspace.activeLeaf, view = leaf?.view;
@@ -3588,6 +3713,7 @@ class ElementControls extends ElementComponent {
     if (this.positionTask?.leaf !== leaf) this.cancelPosition();
     if (previous?.path === view.file.path && (previous.opening || null) === opening) return;
     this.positionEntries.set(leaf, { view, path: view.file.path, opening }); this.cancelPosition();
+    if (opening?.welcomePoint && SearchPlugin.nativeTools.welcomePositionApplied(view, opening.welcomePoint)) return;
     if (opening?.welcomePosition != null || this.positionFor(view) && (opened || previous || opening)) this.beginPosition();
   }
   cancelPosition() { const task = this.positionTask; if (!task) return; task.cancelled = true; clearTimeout(task.timer); task.cleanup?.(); this.positionTask = null; }
@@ -3599,6 +3725,7 @@ class ElementControls extends ElementComponent {
     const position = elective ? opening.welcomePosition : this.positionFor(view);
     if (!elective && !position) return;
     const task = { leaf, view, path: view.file.path, mode: view.getMode(), position, elective, opening, attempts: 0 };
+    if (elective || !this.plugin.search.navigation.isDirected(task)) this.plugin.search.autofocus.suppressCoordinates(task);
     this.positionTask = task;
     const doc = view.containerEl.ownerDocument, cancel = () => this.cancelPosition();
     for (const event of ['pointerdown','keydown','wheel','touchstart']) doc.addEventListener(event, cancel, true);
@@ -3622,14 +3749,16 @@ class ElementControls extends ElementComponent {
         if (focus || !valid()) { task.cleanup(); return; }
       } else this.plugin.search.autofocus.suppressCoordinates(task);
       const lines = source.split(/\r\n?|\n/);
-      const line = SearchPlugin.nativeTools.welcomePositionLine(source, task.position);
+      const point = SearchPlugin.nativeTools.welcomePositionPoint(source, task.position);
+      if (!point || task.elective && SearchPlugin.nativeTools.welcomePositionApplied(task.view, point)) { task.cleanup(); return; }
+      const { line } = point;
       this.plugin.search.autofocus.interaction();
       this.plugin.search.autofocus.positioning = true;
       try {
         if (task.mode === 'source') {
           const editor = task.view.editor, position = { line, ch: lines[line].length };
-          editor.setCursor(position); editor.scrollIntoView({ from: position, to: position }, true);
-        } else task.view.setEphemeralState({ line });
+          editor.setCursor(position);
+        } else task.view.setEphemeralState(task.elective ? { scroll: line, cursor: { from: point, to: point } } : { line, cursor: { from: point, to: point } });
       } finally { this.plugin.search.autofocus.positioning = false; }
     } catch (_) {}
     task.cleanup();
@@ -3806,3 +3935,5 @@ module.exports = class Prisma extends Plugin {
   }
 };
 
+
+/* nosourcemap */
