@@ -276,7 +276,7 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 .is-mobile .menu-item.prisma-position-ribbon.is-active .menu-item-icon,
 .is-mobile .prisma-position-ribbon.is-active.clickable-icon { color: var(--text-accent); }
 body .pn-box .prisma-copier { display: none; }
-body.prisma-copy-active .pn-box .prisma-copier { display: inline-flex; align-items: center; margin-inline-start: 8px; color: var(--text-muted); opacity: 0; pointer-events: none; transition: opacity 140ms ease; --icon-size: var(--icon-xs, 16px); }
+body.prisma-copy-active .pn-box .prisma-copier { color: var(--text-muted); transition: opacity 140ms ease; --icon-size: var(--icon-xs, 16px); }
 .prisma-copy-active :is(h1,h2,h3,h4,h5,h6):hover > .prisma-copier { opacity: var(--icon-opacity, .85); pointer-events: auto; }
 .prisma-copy-active .prisma-copier .plugin-copy-section-button { display: inline-flex; align-items: center; cursor: pointer; padding: 4px; border-radius: var(--radius-s, 4px); }
 .prisma-copy-active .prisma-copier .plugin-copy-section-button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
@@ -302,12 +302,31 @@ body.prisma-elements .prisma-native-block::-webkit-scrollbar { display: none !im
 
 .pn-search-link::after { content: ""; display: inline-block; width: .85em; height: .85em; margin-inline-start: 3px; vertical-align: -.1em; background-color: var(--icon-color, var(--text-muted)); opacity: var(--icon-opacity, .85); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") center / contain no-repeat; }
 
-body.prisma-copy-active .prisma-copiable-line > .prisma-copier { display: inline-flex; align-items: center; margin-inline-start: 8px; opacity: 0; pointer-events: none; vertical-align: middle; }
+body.prisma-copy-active :is(.prisma-copiable-line, h1, h2, h3, h4, h5, h6) > .prisma-copier {
+  position: relative;
+  display: inline-block;
+  inline-size: 0;
+  block-size: 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  line-height: 0;
+  opacity: 0;
+  pointer-events: none;
+  vertical-align: middle;
+}
+body.prisma-copy-active :is(.prisma-copiable-line, h1, h2, h3, h4, h5, h6) > .prisma-copier > .plugin-copy-section-button {
+  position: absolute;
+  inset-inline-start: 8px;
+  inset-block-start: 0;
+  transform: translateY(-50%);
+}
 body.prisma-copy-active .prisma-copiable-line:hover > .prisma-copier { opacity: var(--icon-opacity, .85); pointer-events: auto; }
 .prisma-copiable-line > .prisma-copier .plugin-copy-section-button { display: inline-flex; align-items: center; padding: 4px; border-radius: var(--radius-s, 4px); }
 .prisma-copiable-line > .prisma-copier svg { width: 16px; height: 16px; }
 .prisma-copiable-line > .prisma-copier .pn-sr-only { display: none; }
-body.prisma-copy-active :is(h1,h2,h3,h4,h5,h6) > .prisma-copier { display: inline-flex; align-items: center; margin-inline-start: 8px; opacity: 0; pointer-events: none; vertical-align: middle; }
 body.prisma-copy-active :is(h1,h2,h3,h4,h5,h6):hover > .prisma-copier { opacity: var(--icon-opacity, .85); pointer-events: auto; }
 
 body .prisma-copier { display: none; }
