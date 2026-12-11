@@ -70,7 +70,14 @@ async function resolve(plugin, local, sourcePath, language, parse, readFields, v
     return resolve(plugin, block.options, file.path, language, parse, readFields, visited);
   } catch (_) { return null; }
 }
-return { fields, value, blocks, resolve };
+function alternativeText(text) {
+  return text?.toLocaleLowerCase('pt-BR') === 'nenhum' ? '' : text || '';
+}
+function shortText(text, alternative) {
+  if (alternative && [...alternative].length > [...text].length) throw Error('O trecho deve ser menor que o texto.');
+  return alternative || '';
+}
+return { fields, value, blocks, resolve, shortText, alternativeText };
 
 })();
 const SearchPlugin = (() => {
@@ -80,7 +87,7 @@ const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, 
 const LANGUAGE = 'pesquisa-nativa';
 const DEFAULT_FAVORITE = 'https://community.obsidian.md/plugins/prisma';
 const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
-const INSERT = '```pesquisa-nativa\nperfil: nenhum\nfoco-escrita: falso\nfoco-leitura: falso\ntexto: Pesquisar na nota\nelementos: todos\ninvertido: falso\nfavorito: [Pedro Azevedo](https://pedromx.com)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\n```\n';
+const INSERT = '```pesquisa-nativa\nperfil: nenhum\nfoco-escrita: falso\nfoco-leitura: falso\ntexto: Pesquisar na nota\ntrecho: nenhum\nelementos: todos\ninvertido: falso\nfavorito: [Pedro Azevedo](https://pedromx.com)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\n```\n';
 const DEFAULT_TEXT = 'Pesquisar na nota';
 const linkContentCache = new WeakMap();
 const nativeEditorClasses = new WeakMap();
@@ -131,7 +138,7 @@ function silenceHoverHints(root) {
     element.removeAttribute('aria-label');
   }
 }
-function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'inverter', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'n1-6', 's1-6']); }
+function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'inverter', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'n1-6', 's1-6']); }
 function boxText(source) {
   return configFields(source).texto || DEFAULT_TEXT;
 }
@@ -167,6 +174,12 @@ function textMeasure(element) {
   context.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
   return text => context.measureText(text).width;
 }
+function searchTextWidth(input, style = input.ownerDocument.defaultView.getComputedStyle(input)) {
+  return input.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0);
+}
+function fitsSearchText(input, text) {
+  return textMeasure(input)(text) <= searchTextWidth(input);
+}
 function plainEllipsis(text, width, measure) {
   if (measure(text) <= width) return text;
   const chars = Array.from(text); let low = 0, high = chars.length;
@@ -181,6 +194,7 @@ function fitWelcomeLabels(root) {
   const rendered = root.querySelector('.bv-markdown');
   if (!rendered) return;
   const blocks = [...rendered.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].filter(node => !node.parentElement.closest('p, h1, h2, h3, h4, h5, h6'));
+  let requiredWidth = 0;
   for (const label of blocks.length ? blocks : [rendered]) {
     const links = [...label.querySelectorAll('a.pn-search-link, a.external-link')];
     const icons = links.reduce((sum, link) => sum + (Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(link).fontSize) || 16) * .85 + 3, 0);
@@ -193,6 +207,7 @@ function fitWelcomeLabels(root) {
       parts.push({ node, original, measure: textMeasure(node.parentElement) });
     }
     const full = parts.reduce((sum, part) => sum + part.measure(part.original), 0);
+    requiredWidth = Math.max(requiredWidth, full + 2 * icons + 2);
     let remaining = Math.max(0, maximum - Math.max(0, ...parts.map(part => part.measure('...')))), ended = false, last = null;
     for (const part of parts) {
       let value = part.original;
@@ -218,6 +233,7 @@ function fitWelcomeLabels(root) {
     label.style.maxWidth = width + 'px';
     label.style.setProperty('--bv-icon-offset', visibleIcons / 2 + 'px');
   }
+  return requiredWidth;
 }
 function miniSearchOption(name) {
   return SEARCH_OPTIONS.find(option => option.name === name && !['home', 'favorite'].includes(option.action) && !/^[ns][1-6]$/.test(option.action || '')) || null;
@@ -248,7 +264,9 @@ const profileValue = ProfileSettings.value;
 function boxOptions(source, configPath = '') {
   const fields = configFields(source);
   for (const element of boxElements(source)) if (/^[ns][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
-  return { source, configPath, fields, placeholder: fields.texto || DEFAULT_TEXT, elements: boxElements(source), inverted: focusValue(fields.invertido ?? fields.inverter, 'invertido'), profile: profileValue(fields.perfil), focusWriting: focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focusValue(fields['foco-leitura'], 'foco-leitura') };
+  const placeholder = fields.texto || DEFAULT_TEXT;
+  const shortPlaceholder = ProfileSettings.shortText(placeholder, ProfileSettings.alternativeText(fields.trecho));
+  return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido ?? fields.inverter, 'invertido'), profile: profileValue(fields.perfil), focusWriting: focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focusValue(fields['foco-leitura'], 'foco-leitura') };
 }
 function focusValue(value, field) {
   const text = (value || '').trim().toLocaleLowerCase('pt-BR');
@@ -1102,7 +1120,12 @@ class SearchBox extends MarkdownRenderChild {
     this.registerDomEvent(this.input, 'input', () => { this.fitSearchText(); this.schedule(); });
     this.registerDomEvent(this.input, 'focus', () => this.fitSearchText());
     this.registerDomEvent(this.input, 'blur', () => { clearTimeout(this.fitTimer); this.fitTimer = setTimeout(() => this.fitSearchText(), 0); });
-    if (win.ResizeObserver) { const observer = new win.ResizeObserver(() => this.fitSearchText()); observer.observe(this.input); this.register(() => observer.disconnect()); }
+    if (win.ResizeObserver) {
+      const observer = new win.ResizeObserver(() => this.fitSearchText());
+      observer.observe(this.input);
+      if (this.remoteReference) observer.observe(toolbar);
+      this.register(() => observer.disconnect());
+    }
     this.register(() => clearTimeout(this.fitTimer));
     this.registerDomEvent(this.containerEl, 'pointerdown', event => {
       this.pointerFocusOutsideSearch = !search.contains(event.target);
@@ -1177,10 +1200,14 @@ class SearchBox extends MarkdownRenderChild {
   fitSearchText() {
     if (this.disposed || !this.input?.isConnected || !this.input.clientWidth) return;
     const input = this.input, win = input.ownerDocument.defaultView, style = win.getComputedStyle(input);
-    const width = input.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0);
+    const width = searchTextWidth(input, style);
     const measure = textMeasure(input);
-    input.style.setProperty('--pn-placeholder-width', Math.ceil(measure(this.placeholder)) + 'px');
-    const placeholder = plainEllipsis(this.placeholder, width, measure);
+    const short = this.remoteReference?.shortPlaceholder || this.effectiveOptions.shortPlaceholder;
+    const usesShortText = !!short && (Platform?.isMobile || measure(this.placeholder) > width);
+    if (input.closest?.('.boas-vindas')) input.toggleAttribute('data-prisma-using-short-text', usesShortText);
+    const text = usesShortText ? short : this.placeholder;
+    input.style.setProperty('--pn-placeholder-width', Math.ceil(measure(Platform?.isMobile && short ? short : this.placeholder)) + 'px');
+    const placeholder = plainEllipsis(text, width, measure);
     if (input.placeholder !== placeholder) input.placeholder = placeholder;
     const value = plainEllipsis(input.value, width, measure), truncated = value !== input.value && input.ownerDocument.activeElement !== input;
     if (!this.inputDisplay && truncated) this.inputDisplay = input.parentElement.createSpan({ cls: 'pn-input-display', attr: { 'aria-hidden': 'true' } });
@@ -1740,15 +1767,9 @@ function referenceTokens(text) {
       }
       if (end < 0) { index++; continue; }
       let target = line.slice(start, end).trim();
-      let to = end + 2, filterName;
-      const parsed = referenceTarget(target, embed), hasProfile = parsed.profileName !== null;
-      if (parsed.filterName !== null) {
-        filterName = parsed.filterName;
-        target = parsed.note + (parsed.displayName === null ? '' : '|' + parsed.displayName);
-      } else if (embed || hasProfile) {
-        const suffix = /^\.([a-z][a-z0-9-]*)(?![a-z0-9-])/i.exec(line.slice(to));
-        if (suffix) { if (!hasProfile) filterName = suffix[1].toLowerCase(); to += suffix[0].length; }
-      }
+      const to = end + 2;
+      const parsed = referenceTarget(target, embed), filterName = parsed.filterName ?? undefined;
+      if (filterName !== undefined) target = parsed.note + (parsed.displayName === null ? '' : '|' + parsed.displayName);
       if (target && !target.includes('((')) tokens.push({ from: offset + index, to: offset + to, target, embed, ...(filterName !== undefined ? { filterName } : {}) });
       index = to;
     }
@@ -2338,11 +2359,19 @@ function renderSearchReferences(plugin, element, context) {
       fragment.appendChild(doc.createTextNode(node.nodeValue.slice(offset, token.from)));
       if (token.embed) {
         const host = doc.createElement('span'); host.className = 'pn-remote-embed';
-        fragment.appendChild(host); context.addChild(new RemoteSearch(host, plugin, token.target, context.sourcePath, null, token.filterName));
+        const search = new RemoteSearch(host, plugin, token.target, context.sourcePath, null, token.filterName);
+        search.shortPlaceholder = node.parentElement.closest('[data-prisma-welcome-short-search]')?.getAttribute('data-prisma-welcome-short-search');
+        fragment.appendChild(host); context.addChild(search);
       } else {
         const host = doc.createElement(referenceTarget(token.target).profileName || referenceTarget(token.target).note === '.aqui' ? 'span' : 'div'), owner = new MarkdownRenderChild(host); host.className = 'pn-search-reference';
         const noteLink = referenceTarget(token.target).profileName === null && node.parentElement.closest('[data-prisma-welcome-link-only]');
-        host.appendChild(noteLink ? welcomeNoteLink(plugin, doc, token.target, context.sourcePath, owner) : referenceLink(plugin, doc, token.target, context.sourcePath, owner)); fragment.appendChild(host); context.addChild(owner);
+        const link = noteLink ? welcomeNoteLink(plugin, doc, token.target, context.sourcePath, owner) : referenceLink(plugin, doc, token.target, context.sourcePath, owner);
+        const shortLabel = noteLink && node.parentElement.closest('[data-prisma-welcome-short-link]')?.getAttribute('data-prisma-welcome-short-link');
+        if (shortLabel) {
+          link.textContent = shortLabel;
+          link.setAttribute('data-prisma-using-short-text', '');
+        }
+        host.appendChild(link); fragment.appendChild(host); context.addChild(owner);
       }
       offset = token.to;
     }
@@ -2609,6 +2638,11 @@ module.exports = class extends OriginalSearchPlugin {
   }
 };
 
+function welcomeSearchLabel(text) {
+  const [token] = referenceTokens(text);
+  if (!token?.embed || token.from !== 0 || token.to !== text.length) return null;
+  return referenceTarget(token.target).displayName || '';
+}
 function welcomePhrase(text, inset = 0) {
   const tokens = referenceTokens(text);
   const expanded = tokens.find(token => token.embed && referenceTarget(token.target).profileName === null);
@@ -2635,7 +2669,7 @@ function folderNeighbours(file) {
   const index = files.findIndex(item => item.path === file?.path);
   return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
 }
-module.exports.nativeTools = { navigateSibling, fitWelcomeLabels, welcomePhrase, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -2872,7 +2906,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\ntexto: **Boas-vindas**\nicone: sol\npng-esquerdo: nenhum\npng-direito: nenhum\nrecuo: nenhum\ncomportamento: nenhum\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\ntexto: **Boas-vindas**\ntrecho: nenhum\nicone: sol\npng-esquerdo: nenhum\npng-direito: nenhum\nrecuo: nenhum\ncomportamento: nenhum\nescala: 100%-100%\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...SearchPlugin.nativeTools.icons, limpar: ['x']
@@ -2884,7 +2918,7 @@ const DRAWINGS = {
   lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
 };
 
-function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo']); }
+function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'escala', 'trecho']); }
 const profileValue = ProfileSettings.value;
 function options(source, configPath = '') {
   const raw = fields(source);
@@ -2896,8 +2930,21 @@ function options(source, configPath = '') {
   if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
   const behavior = behaviorText === undefined ? undefined : !behaviorText || behaviorText === 'nenhum' ? null : behaviorText;
   const phrase = raw.texto && raw.texto.toLocaleLowerCase('pt-BR') !== 'nenhum' ? raw.texto : '';
-  SearchPlugin.nativeTools.welcomePhrase(phrase);
-  return { source, configPath, profile: profileValue(raw.perfil), phrase, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, inset: inset === 'nenhum' ? 0 : Number(inset) };
+  const welcomeText = SearchPlugin.nativeTools.welcomePhrase(phrase);
+  const plainText = text => text.replace(/\[([^\]]+)\]\([^)]*\)|\[\[([^\]]+)\]\]/g, (_, label, wiki) => label ?? wiki.split('|').at(-1)).replace(/([*_~`]+)(.*?)\1/g, '$2');
+  const searchLabel = SearchPlugin.nativeTools.welcomeSearchLabel(phrase);
+  const alternative = ProfileSettings.alternativeText(raw.trecho);
+  const alternativeLabel = alternative && SearchPlugin.nativeTools.welcomeSearchLabel(alternative);
+  const shortSearch = searchLabel === null ? '' : ProfileSettings.shortText(searchLabel || 'Pesquisa', alternativeLabel ?? alternative);
+  const shortPhrase = searchLabel === null && ProfileSettings.shortText(plainText(welcomeText), plainText(alternative)) ? alternative : '';
+  if (shortPhrase) SearchPlugin.nativeTools.welcomePhrase(shortPhrase);
+  const scaleText = raw.escala ?? '100%-100%';
+  const scales = /^(100|125|150|175|200)%(?:-(100|125|150|175|200)%)?$/.exec(scaleText);
+  if (!scales) throw Error('Use escala com valores de 100%, 125%, 150%, 175% ou 200%, como 200%-150%.');
+  const scale = Number(scales[1]);
+  const tightScale = Number(scales[2] ?? scales[1]);
+  if (tightScale > scale) throw Error('A segunda escala deve ser igual ou menor que a primeira.');
+  return { source, configPath, profile: profileValue(raw.perfil), phrase, shortPhrase, shortSearch, scale, tightScale, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, inset: inset === 'nenhum' ? 0 : Number(inset) };
 }
 
 function imageTarget(value) {
@@ -3059,7 +3106,10 @@ class Welcome extends MarkdownRenderChild {
       const observer = new Observer(entries => {
         const width = entries[0]?.contentRect.width;
         const changed = width !== this.observedWidth; this.observedWidth = width;
-        if (width > 0 && changed) this.refresh();
+        if (width > 0 && changed) {
+          this.updateLayout();
+          this.refresh();
+        }
         this.scheduleNavigation();
       });
       observer.observe(this.root); this.register(() => observer.disconnect());
@@ -3101,18 +3151,27 @@ class Welcome extends MarkdownRenderChild {
     }
     this.updateVisibility();
     this.updateLayout();
-    const phrase = SearchPlugin.nativeTools.welcomePhrase(effective.phrase || '', this.searchTooNarrow ? 2 : this.layoutInset);
-    const phraseKey = JSON.stringify([phrase, effective.configPath || this.sourcePath]);
-    if (phraseKey === this.phraseKey) { this.syncNavigation(); return; }
+    if (this.measuredPhrase !== effective.phrase) {
+      this.measuredPhrase = effective.phrase;
+      this.fullPhraseWidth = undefined;
+    }
+    const useShortPhrase = this.useShortPhrase();
+    const phrase = SearchPlugin.nativeTools.welcomePhrase(useShortPhrase ? effective.shortPhrase : effective.phrase || '', this.searchTooNarrow ? 2 : this.layoutInset);
+    const shortLink = effective.shortSearch && (this.searchTooNarrow || require('obsidian').Platform?.isMobile);
+    const phraseKey = JSON.stringify([phrase, effective.shortSearch, shortLink, effective.configPath || this.sourcePath]);
+    if (phraseKey === this.phraseKey && this.renderedShortPhrase === useShortPhrase) { this.syncNavigation(); return; }
     if (!phrase) {
       if (this.phraseComponent) this.removeChild(this.phraseComponent);
-      this.phraseComponent = null; this.phrase.empty(); this.phrase.hidden = true; this.phraseKey = phraseKey; this.phraseError = false; this.syncNavigation();
+      this.phraseComponent = null; this.renderedShortPhrase = false; this.phrase.empty(); this.phrase.hidden = true; this.phraseKey = phraseKey; this.phraseError = false; this.syncNavigation();
       return;
     }
     const owner = new Component(); this.addChild(owner);
     const staged = this.root.ownerDocument.createElement('div'); staged.className = 'bv-markdown markdown-rendered';
+    if (effective.shortSearch) staged.setAttribute('data-prisma-welcome-short-search', effective.shortSearch);
+    if (shortLink) staged.setAttribute('data-prisma-welcome-short-link', effective.shortSearch);
     if (this.layoutInset > 1 || this.searchTooNarrow) staged.setAttribute('data-prisma-welcome-link-only', 'true');
     let renderError = false;
+    this.phraseRenderRequest = request;
     try { await MarkdownRenderer.render(this.plugin.app, phraseMarkdown(phrase), staged, effective.configPath || this.sourcePath, owner); }
     catch (_) { renderError = true; staged.empty(); staged.textContent = phrase; }
     if (this.disposed || this.request !== request || !this.plugin.running) { this.removeChild(owner); return; }
@@ -3121,22 +3180,64 @@ class Welcome extends MarkdownRenderChild {
     const Observer = staged.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
       const observer = new Observer(() => { silencePhraseHints(staged); if (staged.isConnected) this.scheduleNavigation(); });
-      observer.observe(staged, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'aria-label'] });
+      observer.observe(staged, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'aria-label', 'data-prisma-using-short-text'] });
       owner.register(() => observer.disconnect());
     }
     if (this.phraseComponent) this.removeChild(this.phraseComponent);
+    this.phraseRenderRequest = null;
+    this.renderedPhrase = effective.phrase;
+    this.renderedShortPhrase = useShortPhrase;
     this.phrase.empty(); this.phrase.appendChild(staged); this.phrase.hidden = false; this.phraseComponent = owner; this.phraseKey = phraseKey; this.phraseError = renderError; this.syncNavigation();
   }
   scheduleNavigation() {
     if (this.disposed || this.navigationFrame != null) return;
     this.navigationFrame = this.root.ownerDocument.defaultView.requestAnimationFrame(() => { this.navigationFrame = null; this.syncNavigation(); });
   }
+  useShortPhrase() {
+    const options = this.effectiveOptions;
+    const available = Number.parseFloat(this.root.style.getPropertyValue('--bv-search-width'));
+    const width = Math.min(this.phrase.clientWidth, Number.isFinite(available) ? available : this.phrase.clientWidth);
+    return !!(options?.shortPhrase &&
+      (require('obsidian').Platform?.isMobile || width > 0 && this.fullPhraseWidth > width));
+  }
+  syncPngVisibility() {
+    const { width, height } = this.root.getBoundingClientRect();
+    if (!(width > 0 && height > 0)) return;
+    const input = this.phrase.querySelector('.pn-generic-search .pn-search input[type="search"]');
+    const hide = input?.clientWidth > 0
+      ? !SearchPlugin.nativeTools.fitsSearchText(input, '1234567890123456')
+      : width < 344 || width * 96 < height * 344;
+    const { scale = 100, tightScale = scale } = this.effectiveOptions || {};
+    const usesShortText = this.renderedShortPhrase || !!this.phrase.querySelector('[data-prisma-using-short-text]');
+    const compact = (hide || usesShortText) && tightScale < scale;
+    const images = [this.left, this.right];
+    for (const [index, image] of images.entries()) {
+      image.style.scale = compact ? String(tightScale / scale) : '';
+      image.style.transformOrigin = compact ? (index === 0 ? 'left center' : 'right center') : '';
+    }
+    let fits = !hide;
+    if (hide && compact) {
+      const bounds = this.root.getBoundingClientRect();
+      const icon = this.icon.hidden ? null : this.icon.getBoundingClientRect();
+      const [left, right] = images.map(image => image.hidden ? null : image.getBoundingClientRect());
+      fits = (!left || (left.left >= bounds.left - 1 && left.right <= (icon?.width ? icon.left - 8 : bounds.right))) &&
+        (!right || (right.right <= bounds.right + 1 && right.left >= (icon?.width ? icon.right + 8 : bounds.left))) &&
+        (!left || !right || right.left - left.right >= 8);
+    }
+    this.root.classList.toggle('bv-hide-pngs', !fits);
+  }
   syncNavigation() {
     if (this.disposed || !this.navigation) return;
-    SearchPlugin.nativeTools.fitWelcomeLabels(this.phrase);
+    const requiredWidth = SearchPlugin.nativeTools.fitWelcomeLabels(this.phrase);
+    if (requiredWidth !== undefined && this.effectiveOptions?.shortPhrase &&
+        this.renderedPhrase === this.effectiveOptions.phrase && this.phraseRenderRequest !== this.request) {
+      if (!this.renderedShortPhrase) this.fullPhraseWidth = requiredWidth;
+      if (this.useShortPhrase() !== this.renderedShortPhrase) this.refresh();
+    }
     const toolbar = this.phrase.querySelector('.pn-box > .pn-search-tools');
     if (toolbar && this.root?.isConnected && this.root.offsetWidth > 0 && this.root.offsetHeight > 0) {
-      const root = this.root.getBoundingClientRect(), bounds = toolbar.getBoundingClientRect();
+      const root = this.root.getBoundingClientRect();
+      const bounds = toolbar.getBoundingClientRect();
       const previous = Number.parseFloat(toolbar.style.translate) || 0;
       const offset = root.left + root.width / 2 - bounds.left - bounds.width / 2 + previous;
       if (Math.abs(offset - previous) > .1) toolbar.style.translate = offset + 'px 0';
@@ -3147,6 +3248,7 @@ class Welcome extends MarkdownRenderChild {
         if (Math.abs(left - current) > .1) node.style.translate = left + 'px 0';
       }
     }
+    this.syncPngVisibility();
     const failed = this.phraseError || !!this.phrase.querySelector('.pn-config-error, .bv-error, [role="alert"]');
     const searches = [...this.phrase.querySelectorAll('.pn-search')];
     const target = searches.find(node => node.offsetHeight > 0) || (searches.length ? null : this.phrase);
@@ -3158,7 +3260,8 @@ class Welcome extends MarkdownRenderChild {
       slot.style.gridArea = 'auto'; slot.style.top = 'var(--bv-nav-top)';
       button.disabled = !this.neighbours?.[index];
     }
-    if (top !== null && this.hasPhrase && !failed && !welcomeNavigationFits(this.root, target, this.navigation, [this.icon, this.left, this.right])) {
+    const obstacles = this.root.classList.contains('bv-hide-pngs') ? [this.icon] : [this.icon, this.left, this.right];
+    if (top !== null && this.hasPhrase && !failed && !welcomeNavigationFits(this.root, target, this.navigation, obstacles)) {
       for (const { slot } of this.navigation) slot.hidden = true;
     }
   }
@@ -3168,7 +3271,7 @@ class Welcome extends MarkdownRenderChild {
     const ratio = Math.max(1, ...[this.left, this.right].filter(image => !image.hidden && image.naturalWidth > 0 && image.naturalHeight > 0).map(image => image.naturalWidth / image.naturalHeight));
     const metrics = sideMetrics(ratio);
     this.root.style.setProperty('--bv-side-width', metrics.width + 'px');
-    const width = this.root.getBoundingClientRect().width;
+    const width = this.root.clientWidth || this.root.getBoundingClientRect().width;
     const requestedInset = this.effectiveOptions?.inset || 0;
     const mobile = !!require('obsidian').Platform?.isMobile;
     const inset = this.layoutInset = welcomeLayoutInset(requestedInset, mobile);
@@ -3188,14 +3291,24 @@ class Welcome extends MarkdownRenderChild {
     } else this.root.style.removeProperty('--bv-search-nav-center');
     this.searchTooNarrow = width > 0 && available < (mobileSearch ? 156 : 140);
     if (width > 0) this.root.style.setProperty('--bv-search-width', available + 'px');
+    const pngScale = (this.effectiveOptions?.scale ?? 100) / 100;
+    this.root.classList.toggle('bv-scaled-pngs', pngScale > 1 && (!this.left.hidden || !this.right.hidden));
     for (const image of [this.left, this.right]) {
       const ratio = image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
       const size = imageMetrics(ratio);
-      image.style.setProperty('--bv-image-height', size.height + 'px');
+      const scaledWidth = size.width * pngScale;
+      const height = pngScale === 1 ? size.height : scaledWidth / ratio;
+      if (pngScale === 1) image.style.removeProperty('width');
+      else image.style.width = scaledWidth + 'px';
+      image.style.setProperty('--bv-image-height', height + 'px');
       const slot = image.parentElement;
-      if (balancedMobile) slot.style.width = Math.min(Math.max(32, size.width), Math.max(32, (width - 64) / 2 - 8)) + 'px';
+      if (pngScale !== 1 && !image.hidden) slot.style.width = Math.max(32, scaledWidth) + 'px';
+      else if (balancedMobile) slot.style.width = Math.max(32, size.width) + 'px';
       else slot.style.removeProperty('width');
+      if (height > 42 && !image.hidden) slot.style.height = height + 'px';
+      else slot.style.removeProperty('height');
     }
+    this.syncPngVisibility();
   }
   onunload() { this.disposed = true; this.request = null; this.plugin.elements.delete(this); this.root?.remove(); }
 }
@@ -3277,7 +3390,7 @@ return pe;
 })();
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
-const POSITION_COMMAND = 'Alternar o posicionamento padrão';
+const POSITION_COMMAND = 'Posicionamento desligado';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
 const ELEMENT_POSITION_CYCLE = [0, 4, 1, 2, 3];
 function renderedSectionText(heading, level) {
@@ -3454,7 +3567,7 @@ class ElementControls extends ElementComponent {
       const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
       const matches = (command, ...labels) => id === this.plugin.manifest.id + ':' + command || labels.some(label => title === label || title === this.plugin.manifest.name + ': ' + label);
       const pageLabel = this.plugin.app.workspace.leftRibbon?.items?.find(item => item.buttonEl === this.plugin.pageRibbon)?.title || this.plugin.manifest.name + ' ' + this.plugin.manifest.version;
-      const label = matches('alternar-posicionamento', POSITION_COMMAND, ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : matches('abrir-pagina-plugin', 'Abrir a página do plugin', pageLabel) ? pageLabel : null;
+      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : matches('abrir-pagina-plugin', 'Abrir a página do plugin', pageLabel) ? pageLabel : null;
       if (!label) continue;
       if (title !== label) button.setAttribute('aria-label', label);
       if (button.hasAttribute('title') && button.getAttribute('title') !== label) button.setAttribute('title', label);
@@ -3809,11 +3922,10 @@ module.exports = class Prisma extends Plugin {
   }
   initializeRibbon() {
     const mobile = !!require('obsidian').Platform?.isMobile;
-    const order = mobile ? 'prisma-unified-135' : 'prisma-desktop-navigation-last-142';
+    const order = mobile ? 'prisma-unified-135' : 'prisma-desktop-navigation-after-position-150';
     const initialized = mobile ? this.controlData.ribbonInitialized && this.controlData.ribbonOrder === order : this.controlData.desktopRibbonOrder === order;
     const firstKey = mobile ? 'mobilePrismaFirst144' : 'desktopPrismaFirst144';
     const placePrismaFirst = !this.controlData[firstKey];
-    if (mobile && initialized && !placePrismaFirst) return;
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
     const items = ribbon.items.filter(item => item.id?.startsWith(this.manifest.id + ':'));
@@ -3823,27 +3935,27 @@ module.exports = class Prisma extends Plugin {
     const buttons = [this.pageRibbon, ...elements, ...navigation].filter(Boolean);
     const rank = item => { const index = buttons.indexOf(item.buttonEl); return index < 0 ? buttons.length : index; };
     items.sort((a, b) => rank(a) - rank(b));
-    const tail = mobile ? [] : items.filter(item => navigation.includes(item.buttonEl));
-    const front = items.filter(item => !tail.includes(item));
+    const steps = navigation.map(button => items.find(item => item.buttonEl === button)).filter(Boolean);
+    const position = items.find(item => item.buttonEl === this.controls?.positionRibbon);
     const others = ribbon.items.filter(item => !items.includes(item));
-    const arrangeFront = !initialized && (mobile || !this.controlData.ribbonInitialized || this.controlData.ribbonOrder !== 'prisma-unified-135');
-    let ordered = arrangeFront ? [...front, ...others, ...tail] : [...ribbon.items.filter(item => !tail.includes(item)), ...tail];
+    const arrangeFront = !initialized && (mobile || (!this.controlData.desktopRibbonOrder && (!this.controlData.ribbonInitialized || this.controlData.ribbonOrder !== 'prisma-unified-135')));
+    let ordered = arrangeFront ? [...items, ...others] : [...ribbon.items];
+    if (position && steps.length) {
+      ordered = ordered.filter(item => !steps.includes(item));
+      ordered.splice(ordered.indexOf(position) + 1, 0, ...steps);
+    }
     const page = items.find(item => item.buttonEl === this.pageRibbon);
     if (placePrismaFirst && page) ordered = [page, ...ordered.filter(item => item !== page)];
     const changed = ordered.some((item, index) => item !== ribbon.items[index]);
     if (changed) ribbon.items.splice(0, ribbon.items.length, ...ordered);
-    if (arrangeFront) for (const item of [...front].reverse()) item.buttonEl?.parentElement?.prepend(item.buttonEl);
+    if (arrangeFront) for (const item of [...items].reverse()) item.buttonEl?.parentElement?.prepend(item.buttonEl);
     if (placePrismaFirst && page) page.buttonEl?.parentElement?.prepend(page.buttonEl);
     let moved = false;
-    const lastButtons = tail.map(item => item.buttonEl);
-    const parent = lastButtons[0]?.parentElement;
-    if (parent && lastButtons.every(button => button.parentElement === parent)) {
-      const children = [...parent.children];
-      if (lastButtons.some((button, index) => children[children.length - lastButtons.length + index] !== button)) {
-        lastButtons.forEach(button => parent.appendChild(button)); moved = true;
-      }
-    } else for (const button of lastButtons) {
-      if (button?.parentElement && button !== button.parentElement.lastElementChild) { button.parentElement.appendChild(button); moved = true; }
+    let anchor = position?.buttonEl;
+    for (const { buttonEl } of steps) {
+      if (!anchor || !buttonEl) break;
+      if (anchor.nextElementSibling !== buttonEl) { anchor.after(buttonEl); moved = true; }
+      anchor = buttonEl;
     }
     if (changed || moved || !initialized) this.app.workspace.requestSaveLayout?.();
     if (initialized && !placePrismaFirst) return;
@@ -3940,6 +4052,11 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     this.controlData = await this.loadData() || {};
     if (this.prefersBeta()) return;
+    if (!this.controlData.positionDefault150) {
+      const saved = this.controlData.controls || this.app.loadLocalStorage?.('prisma:controles') || {};
+      this.controlData = { ...this.controlData, positionDefault150: true, controls: { ...saved, position: 0 } };
+      await this.saveData(this.controlData);
+    }
     this.addCommand({ id: 'abrir-pagina-plugin', name: 'Abrir a página do plugin', icon: 'pyramid', callback: () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer') });
     this.pageRibbon = this.addRibbonIcon('pyramid', this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version, () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer'));
     this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 0));
@@ -3975,5 +4092,7 @@ module.exports = class Prisma extends Plugin {
   }
 };
 
+
+/* nosourcemap */
 
 /* nosourcemap */

@@ -232,6 +232,8 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
   user-select: none;
 }
 .boas-vindas .bv-side { display: flex; align-items: center; justify-content: center; width: var(--bv-side-width); height: 42px; }
+.boas-vindas.bv-scaled-pngs > :is(.bv-side, .bv-center) { align-self: center; }
+.boas-vindas.bv-hide-pngs > .bv-side { visibility: hidden; }
 .boas-vindas .bv-image {
   width: auto;
   max-width: 100%;
@@ -384,6 +386,7 @@ body.prisma-elements .pn-box .markdown-embed .markdown-preview-view:not(.pn-nati
 
 .pn-box.pn-generic-search .pn-search-tools { min-width: min(100%, 480px); }
 .boas-vindas .bv-phrase .pn-generic-search .pn-search-tools { min-width: 0; }
+.boas-vindas .bv-phrase .pn-generic-search .pn-search input[type=search] { flex: 1 1 0; width: 0; min-width: 0; }
 .pn-box.pn-generic-search .pn-search { padding-inline: 16px; gap: 16px; }
 .pn-box.pn-generic-search .pn-clear { flex: 0 0 24px; width: 24px; min-width: 24px; height: 24px; min-height: 24px; padding: 3px; }
 .pn-box.pn-generic-search .pn-search:not(:has(> .pn-mini-slot:not([hidden]), > .pn-clear:not([hidden])))::after { content: ''; flex: 0 0 24px; width: 24px; height: 24px; }
