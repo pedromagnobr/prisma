@@ -443,4 +443,9 @@ body:not(.is-mobile) .boas-vindas[data-bv-recuo="0"] > .bv-nav-right { right: 0;
 body:not(.is-mobile) .boas-vindas[data-bv-recuo="1"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
 body:not(.is-mobile) .boas-vindas > .bv-nav button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
 
-.metadata-property[data-property-key="posicionamento"] :is(.metadata-input-number, input[type="number"]) { color: var(--text-accent); }
+.metadata-property[data-property-key="posicionamento"] :is(.metadata-input-number, input[type="number"]),
+.metadata-property[data-property-key="posicionamento"][data-property-type="number"] .metadata-property-value :is(input, [contenteditable="true"]) {
+  color: var(--text-accent, var(--interactive-accent)) !important;
+}
+
+body .prisma-navigation-unavailable svg.svg-icon { color: inherit !important; }
