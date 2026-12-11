@@ -1,4 +1,12 @@
 const { Plugin } = require('obsidian');
+function setFolderNavigationState(button, index, enabled) {
+  const step = String(index);
+  const disabled = String(!enabled);
+  if (button.getAttribute('data-prisma-folder-step') !== step) button.setAttribute('data-prisma-folder-step', step);
+  button.classList.toggle('prisma-navigation-unavailable', !enabled);
+  if (button.getAttribute('aria-disabled') !== disabled) button.setAttribute('aria-disabled', disabled);
+  if (button.tagName === 'BUTTON' && button.disabled !== !enabled) button.disabled = !enabled;
+}
 const ProfileSettings = (() => {
 function fields(source, allowed, names = allowed) {
   const result = Object.create(null);
@@ -1348,7 +1356,11 @@ class SearchBox extends MarkdownRenderChild {
       frame?.setAttribute('rx', '3'); frame?.setAttribute('ry', '3');
       if (panel) { panel.setAttribute('d', 'M6 3H9V21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3Z'); panel.setAttribute('fill', 'currentColor'); panel.setAttribute('stroke', 'none'); }
     }
-    if (label === 'Avançar' || label === 'Voltar') button.setAttribute('data-prisma-folder-step', label === 'Avançar' ? '1' : '0');
+    if (label === 'Avançar' || label === 'Voltar') {
+      const index = label === 'Avançar' ? 1 : 0;
+      const file = this.app.vault.getAbstractFileByPath(this.sourcePath);
+      setFolderNavigationState(button, index, !!folderNeighbours(file)[index]);
+    }
     accessibleName(button, label);
     for (const type of ['pointerdown', 'mousedown']) owner.registerDomEvent(button, type, event => { event.preventDefault(); event.stopPropagation(); });
     owner.registerDomEvent(button, 'click', event => { event.preventDefault(); event.stopPropagation(); action(event); }); return button;
@@ -3567,6 +3579,11 @@ class ElementControls extends ElementComponent {
       const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
       const matches = (command, ...labels) => id === this.plugin.manifest.id + ':' + command || labels.some(label => title === label || title === this.plugin.manifest.name + ': ' + label);
       const pageLabel = this.plugin.app.workspace.leftRibbon?.items?.find(item => item.buttonEl === this.plugin.pageRibbon)?.title || this.plugin.manifest.name + ' ' + this.plugin.manifest.version;
+      const navigation = matches('avancar-nota', 'Avançar') ? 1 : matches('voltar-nota', 'Voltar') ? 0 : null;
+      if (navigation !== null) {
+        setFolderNavigationState(button, navigation, !!this.plugin.navigationAvailability?.[navigation]);
+        continue;
+      }
       const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : matches('abrir-pagina-plugin', 'Abrir a página do plugin', pageLabel) ? pageLabel : null;
       if (!label) continue;
       if (title !== label) button.setAttribute('aria-label', label);
@@ -4006,7 +4023,9 @@ module.exports = class Prisma extends Plugin {
       return cache.get(key);
     };
     this.navigationAvailability = available(active?.path);
-    for (const [index, button] of [this.backRibbon, this.advanceRibbon].entries()) if (button) button.setAttribute('data-prisma-folder-step', String(index));
+    for (const [index, button] of [this.backRibbon, this.advanceRibbon].entries()) {
+      if (button) setFolderNavigationState(button, index, this.navigationAvailability[index]);
+    }
     const docs = new Set(this.controls?.documents?.keys() || []);
     if (this.pageRibbon?.ownerDocument) docs.add(this.pageRibbon.ownerDocument);
     for (const doc of docs) {
@@ -4019,10 +4038,8 @@ module.exports = class Prisma extends Plugin {
       }
       for (const button of buttons) {
         const path = button.closest('[data-prisma-source-path]')?.getAttribute('data-prisma-source-path');
-        const enabled = available(path)[Number(button.getAttribute('data-prisma-folder-step'))];
-        button.classList.toggle('prisma-navigation-unavailable', !enabled);
-        button.setAttribute('aria-disabled', String(!enabled));
-        if (button.tagName === 'BUTTON') button.disabled = !enabled;
+        const index = Number(button.getAttribute('data-prisma-folder-step'));
+        setFolderNavigationState(button, index, available(path)[index]);
       }
     }
   }
@@ -4061,6 +4078,7 @@ module.exports = class Prisma extends Plugin {
     this.pageRibbon = this.addRibbonIcon('pyramid', this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version, () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer'));
     this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 0));
     this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 1));
+    this.updateNavigation();
     this.controlSave = Promise.resolve();
     this.search = new SearchPlugin(this.app, this.manifest);
     this.clock = new ClockPlugin(this.app, this.manifest);
