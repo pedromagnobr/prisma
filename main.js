@@ -95,7 +95,7 @@ const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, 
 const LANGUAGE = 'pesquisa-nativa';
 const DEFAULT_FAVORITE = 'https://community.obsidian.md/plugins/prisma';
 const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
-const INSERT = '```pesquisa-nativa\nperfil: nenhum\nfoco-escrita: falso\nfoco-leitura: falso\ntexto: Pesquisar na nota\ntrecho: nenhum\nelementos: todos\ninvertido: falso\nfavorito: [Pedro Azevedo](https://pedromx.com)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\n```\n';
+const INSERT = '```pesquisa-nativa\nperfil: nenhum\nfoco: desligado\ntexto: Pesquisar na nota\ntrecho: nenhum\nelementos: todos\ninvertido: falso\nfavorito: [Pedro Azevedo](https://pedromx.com)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\n```\n';
 const DEFAULT_TEXT = 'Pesquisar na nota';
 const linkContentCache = new WeakMap();
 const nativeEditorClasses = new WeakMap();
@@ -146,7 +146,7 @@ function silenceHoverHints(root) {
     element.removeAttribute('aria-label');
   }
 }
-function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'inverter', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'foco-escrita', 'foco-leitura', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'n1-6', 's1-6']); }
+function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco', 'foco-escrita', 'foco-leitura', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'inverter', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'foco', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'n1-6', 's1-6']); }
 function boxText(source) {
   return configFields(source).texto || DEFAULT_TEXT;
 }
@@ -274,7 +274,13 @@ function boxOptions(source, configPath = '') {
   for (const element of boxElements(source)) if (/^[ns][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
   const placeholder = fields.texto || DEFAULT_TEXT;
   const shortPlaceholder = ProfileSettings.shortText(placeholder, ProfileSettings.alternativeText(fields.trecho));
-  return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido ?? fields.inverter, 'invertido'), profile: profileValue(fields.perfil), focusWriting: focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focusValue(fields['foco-leitura'], 'foco-leitura') };
+  let focus;
+  if (fields.foco !== undefined) {
+    const value = fields.foco.toLowerCase();
+    if (value !== 'ligado' && value !== 'desligado') throw Error('Use foco: ligado ou foco: desligado.');
+    focus = value === 'ligado';
+  }
+  return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido ?? fields.inverter, 'invertido'), profile: profileValue(fields.perfil), focusWriting: focus ?? focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focus ?? focusValue(fields['foco-leitura'], 'foco-leitura') };
 }
 function focusValue(value, field) {
   const text = (value || '').trim().toLocaleLowerCase('pt-BR');
@@ -314,6 +320,10 @@ class SearchAutofocus {
     const view = leaf?.view;
     if (!(view instanceof MarkdownView) || !view.file || !['source', 'preview'].includes(view.getMode())) { this.stop(); return; }
     const mode = view.getMode(), path = view.file.path;
+    if (this.plugin.navigation?.modeSwitches.has(leaf)) {
+      if (this.current?.leaf === leaf) this.stop();
+      return;
+    }
     const record = this.plugin.navigation?.records?.get(leaf), opening = record?.path === path ? record : null;
     if (opening?.loading) { if (this.current?.leaf === leaf) this.stop(); return; }
     for (const other of this.app.workspace.getLeavesOfType('markdown')) if (other !== leaf && other.view?.file && !this.entries.has(other) && !this.plugin.navigation?.records?.get(other)) this.entries.set(other, { view: other.view, path: other.view.file.path, mode: other.view.getMode(), opening: null });
@@ -1861,9 +1871,65 @@ function welcomePositionLine(source, position) {
   const end = next ? next.line - 1 : last;
   return selected === 0 ? end : Math.min(end, heading.line + selected - 1);
 }
+function positionOutsideElements(source, coordinate) {
+  const lines = source.split(/\r\n?|\n/);
+  const invalid = new Set();
+  let fence = null, frontmatter = lines[0]?.replace(/^\uFEFF/, '') === '---';
+  for (let index = 0; index < lines.length; index++) {
+    const text = lines[index];
+    if (frontmatter) {
+      if (index && /^(?:---|\.\.\.)\s*$/.test(text)) frontmatter = false;
+      continue;
+    }
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
+    if (fence) {
+      if (fence.element) invalid.add(index);
+      if (marker && marker[1][0] === fence.marker[0] && marker[1].length >= fence.marker.length && !marker[2].trim()) fence = null;
+    } else if (marker) {
+      const element = /^(?:boas-vindas|relogio-transparente|pesquisa-nativa)$/i.test(marker[2].trim());
+      fence = { marker: marker[1], element };
+      if (element) invalid.add(index);
+    } else if (text.includes('!((') && referenceTokens(text).some(token => token.embed)) invalid.add(index);
+  }
+  const line = Math.max(0, Math.min(lines.length - 1, Math.floor(coordinate)));
+  if (!invalid.has(line)) return coordinate;
+  let after = line + 1;
+  for (let next = after; next < lines.length; next++) {
+    if (invalid.has(next)) after = next + 1;
+    else if (lines[next].trim()) return after;
+  }
+  if (after < lines.length) return after;
+  for (let previous = line - 1; previous >= 0; previous--) if (!invalid.has(previous)) return previous;
+  return null;
+}
 function welcomePositionPoint(source, position) {
-  const line = welcomePositionLine(source, position);
+  const target = welcomePositionLine(source, position);
+  if (target === null) return null;
+  const line = positionOutsideElements(source, target);
   return line === null ? null : { line, ch: source.split(/\r\n?|\n/)[line].length };
+}
+function noteScroll(view) {
+  const mode = view.getMode?.() === 'preview' ? view.previewMode : view.sourceMode;
+  return mode?.getScroll?.() ?? view.currentMode?.getScroll?.() ?? view.getEphemeralState?.()?.scroll;
+}
+function placeInitialWritingCursor(view, useDefault) {
+  const editor = view.editor, cursor = editor?.getCursor?.();
+  if (!cursor) return;
+  const source = view.getViewData();
+  const target = positionOutsideElements(source, cursor.line);
+  const point = target !== null && target !== cursor.line
+    ? { line: target, ch: source.split(/\r\n?|\n/)[target].length }
+    : useDefault && cursor.line === 0 && cursor.ch === 0 && !editor.somethingSelected?.()
+      ? welcomePositionPoint(source, '0') : null;
+  if (!point || !(point.line || point.ch)) return;
+  if (editor.cm?.dispatch && editor.posToOffset) {
+    editor.cm.dispatch({ selection: { anchor: editor.posToOffset(point) }, scrollIntoView: false });
+  } else {
+    const scroll = editor.getScrollInfo?.();
+    if (!scroll || !editor.scrollTo) return;
+    editor.setCursor(point);
+    editor.scrollTo(scroll.left, scroll.top);
+  }
 }
 function welcomePositionApplied(view, point) {
   if (!point) return false;
@@ -1978,9 +2044,13 @@ class FloatingNavigation {
     }
     this.states.set(popup, state); this.active.add(state); return state;
   }
-  async open(popup, target, sourcePath, behavior = null) {
+  async open(popup, target, sourcePath, preserveScroll = false) {
     this.plugin.autofocus?.interaction(); this.plugin.controls?.cancelPosition();
     const state = this.state(popup), request = ++state.generation;
+    const currentHost = state.current?.host || state.original;
+    const currentPreview = currentHost.matches('.markdown-preview-view') ? currentHost : currentHost.querySelector('.markdown-preview-view');
+    const currentScroller = currentPreview && currentPreview.scrollHeight > currentPreview.clientHeight ? currentPreview : currentHost;
+    const scroll = preserveScroll ? currentScroller.scrollTop : null;
     const marker = target.indexOf('#'), path = marker < 0 ? target : target.slice(0, marker), subpath = marker < 0 ? '' : target.slice(marker + 1);
     const file = this.app.metadataCache.getFirstLinkpathDest(path || sourcePath, sourcePath);
     if (!file || file.extension !== 'md') throw new Error('A nota de destino não está disponível: ' + target + '.');
@@ -1999,16 +2069,16 @@ class FloatingNavigation {
     state.pending.add(render); this.plugin.addChild(owner);
     try {
       await MarkdownRenderer.render(this.app, source, preview, file.path, owner);
-      const elective = behavior != null && String(behavior).trim().toLowerCase() !== 'nenhum';
-      const focus = !subpath && !elective ? await firstFocusTarget(this.plugin, source, file.path, 'preview') : null;
+      const focus = !subpath && !preserveScroll ? await firstFocusTarget(this.plugin, source, file.path, 'preview') : null;
       if (state.closed || request !== state.generation || !popup.isConnected) { this.discard(render); return; }
       this.discard(state.current); state.current = render; state.original.style.display = 'none'; host.style.display = '';
       if (subpath) {
         let name; try { name = decodeURIComponent(subpath); } catch (_) { name = subpath; }
         const heading = name.startsWith('^') ? [...preview.querySelectorAll('[data-block-id]')].find(element => element.getAttribute('data-block-id') === name.slice(1)) : [...preview.querySelectorAll('h1,h2,h3,h4,h5,h6')].find(element => displayedHeading(element.getAttribute('data-heading') || element.textContent) === displayedHeading(name));
         if (heading) preview.scrollTop = heading.getBoundingClientRect().top - preview.getBoundingClientRect().top;
-      } else if (elective) {
-        positionWelcomePreview(preview, host, source, behavior, owner);
+      } else if (preserveScroll) {
+        const scroller = preview.scrollHeight > preview.clientHeight ? preview : host;
+        scroller.scrollTop = scroll;
       } else if (focus) {
         const matches = [...this.plugin.boxes].filter(box => !box.disposed && box.sourcePath === file.path && preview.contains(box.containerEl) && box.localOptions.source.replace(/\r\n/g, '\n') === focus.source.replace(/\r\n/g, '\n'));
         const box = matches.find(box => box.sourceLine === focus.line) || matches[0];
@@ -2090,7 +2160,30 @@ class FloatingNavigation {
   }
 }
 class SearchNavigation {
-  constructor(plugin) { this.plugin = plugin; this.app = plugin.app; this.records = new WeakMap(); this.links = new Set(); this.forced = new Set(); this.welcomeOpenings = new WeakMap(); }
+  constructor(plugin) { this.plugin = plugin; this.app = plugin.app; this.records = new WeakMap(); this.links = new Set(); this.forced = new Set(); this.welcomeOpenings = new WeakMap(); this.modeSwitches = new WeakMap(); }
+  scheduleWritingCursor(leaf, useDefault = true) {
+    this.cancelWritingCursor?.();
+    const view = leaf.view, path = view.file?.path, doc = view.containerEl.ownerDocument;
+    const events = ['pointerdown', 'keydown', 'touchstart', 'beforeinput'];
+    let timer, attempts = 0;
+    const cancel = () => {
+      clearTimeout(timer);
+      for (const event of events) doc.removeEventListener(event, cancel, true);
+      if (this.cancelWritingCursor === cancel) this.cancelWritingCursor = null;
+    };
+    const apply = () => {
+      if (!this.plugin.running || leaf !== this.app.workspace.activeLeaf || leaf.view !== view ||
+          view.file?.path !== path || view.getMode?.() !== 'source' || this.modeSwitches.has(leaf)) {
+        cancel(); return;
+      }
+      placeInitialWritingCursor(view, useDefault);
+      if (++attempts < 12) timer = setTimeout(apply, 32);
+      else cancel();
+    };
+    this.cancelWritingCursor = cancel;
+    for (const event of events) doc.addEventListener(event, cancel, true);
+    apply();
+  }
   wrap(object, key, factory) {
     if (!object || typeof object[key] !== 'function') return;
     const original = object[key], descriptor = Object.getOwnPropertyDescriptor(object, key), replacement = factory(original);
@@ -2108,7 +2201,15 @@ class SearchNavigation {
     record.loading = false;
     if (this.records.get(leaf) !== record || !this.plugin.running) return;
     if (this.app.workspace.activeLeaf === leaf && leaf.view?.file?.path === record.path) {
-      if (record.welcomePosition != null) this.plugin.autofocus?.suppressCoordinates({ leaf });
+      if (record.welcomeTransition) this.plugin.autofocus?.suppressCoordinates({ leaf });
+      if (leaf.view.getMode?.() === 'source') this.scheduleWritingCursor(leaf, false);
+      else if (leaf.view.getMode?.() === 'preview') {
+        const scroll = noteScroll(leaf.view);
+        if (Number.isFinite(scroll)) {
+          const safe = positionOutsideElements(leaf.view.getViewData(), scroll);
+          if (safe !== null && safe !== scroll) leaf.view.setEphemeralState({ scroll: safe });
+        }
+      }
       this.plugin.autofocus?.refresh(); this.plugin.controls?.enter(true);
     }
     setTimeout(() => { record.initializing = false; }, 0);
@@ -2137,10 +2238,8 @@ class SearchNavigation {
     this.wrap(WorkspaceLeaf?.prototype, 'openFile', original => function(file, state, ...args) {
       if (!navigation.plugin.running) return original.call(this, file, state, ...args);
       const previous = navigation.records.get(this);
-      const welcome = navigation.welcomeOpenings.get(this);
-      const welcomePosition = welcome?.path === file?.path ? welcome.position : null;
-      const record = { path: file?.path, loading: true, initializing: true, directed: welcomePosition != null || openingDestination(state?.eState) || navigation.forced.has(file?.path) || [...navigation.links].some(link => link.path === file?.path) };
-      if (welcomePosition != null) { record.welcomePosition = welcomePosition; record.welcomePoint = welcome.point; }
+      const welcomeTransition = navigation.welcomeOpenings.get(this)?.path === file?.path;
+      const record = { path: file?.path, loading: true, initializing: true, welcomeTransition, directed: welcomeTransition || openingDestination(state?.eState) || navigation.forced.has(file?.path) || [...navigation.links].some(link => link.path === file?.path) };
       navigation.records.set(this, record);
       if (record.directed && navigation.plugin.autofocus?.current?.leaf === this) navigation.plugin.autofocus.interaction();
       let result;
@@ -2163,38 +2262,75 @@ class SearchNavigation {
         try { result = original.call(this, state, ephemeral, ...args); } catch (error) { record.loading = false; if (current) navigation.records.set(this, current); else navigation.records.delete(this); throw error; }
         return Promise.resolve(result).then(value => { navigation.complete(this, record); return value; }, error => { record.loading = false; if (current) navigation.records.set(this, current); else navigation.records.delete(this); throw error; });
       }
-      if (anchorDestination(ephemeral) || !current?.initializing && openingDestination(ephemeral)) navigation.mark(this, path);
-      const result = original.call(this, state, ephemeral, ...args);
-      return Promise.resolve(result).finally(() => { navigation.plugin.autofocus?.refresh(); navigation.plugin.controls?.enter(); });
+      const mode = state?.state?.mode;
+      const switching = state?.type === 'markdown' && path === this.view?.file?.path &&
+        (mode === 'preview' || mode === 'source') && (mode !== this.view?.getMode?.() || navigation.modeSwitches.has(this));
+      const scroll = switching ? noteScroll(this.view) : undefined;
+      const token = switching ? { scroll: Number.isFinite(scroll) ? scroll : undefined } : null;
+      if (token) {
+        navigation.cancelWritingCursor?.();
+        navigation.modeSwitches.set(this, token);
+        if (navigation.plugin.autofocus?.current?.leaf === this) navigation.plugin.autofocus.stop();
+        if (navigation.plugin.controls?.positionTask?.leaf === this) navigation.plugin.controls.cancelPosition();
+        navigation.plugin.autofocus?.suppressCoordinates({ leaf: this });
+        if (token.scroll !== undefined && !anchorDestination(ephemeral)) {
+          token.scroll = positionOutsideElements(this.view.getViewData(), token.scroll) ?? undefined;
+          ephemeral = { ...ephemeral, scroll: token.scroll, line: undefined, cursor: undefined };
+        }
+      }
+      if (anchorDestination(ephemeral) || !switching && !current?.initializing && openingDestination(ephemeral)) navigation.mark(this, path);
+      let result;
+      try { result = original.call(this, state, ephemeral, ...args); }
+      catch (error) {
+        if (token && navigation.modeSwitches.get(this) === token) navigation.modeSwitches.delete(this);
+        throw error;
+      }
+      return Promise.resolve(result).finally(() => {
+        if (token) {
+          if (navigation.modeSwitches.get(this) !== token) return;
+          navigation.modeSwitches.delete(this);
+          if (this.view?.file?.path === path && this.view.getMode?.() === mode) {
+            const entry = { view: this.view, path, mode, opening: current?.path === path ? current : null };
+            navigation.plugin.autofocus?.entries.set(this, entry);
+            navigation.plugin.controls?.positionEntries.set(this, entry);
+            navigation.plugin.autofocus?.suppressCoordinates({ leaf: this });
+            if (mode === 'source') navigation.scheduleWritingCursor(this, !anchorDestination(ephemeral));
+            return;
+          }
+        }
+        navigation.plugin.autofocus?.refresh(); navigation.plugin.controls?.enter();
+      });
     });
     for (const prototype of [WorkspaceLeaf?.prototype, MarkdownView.prototype]) this.wrap(prototype, 'setEphemeralState', original => function(state, ...args) {
+      const transition = navigation.modeSwitches.get(this.leaf || this);
+      if (transition?.scroll !== undefined && state && !anchorDestination(state)) {
+        state = { ...state, scroll: transition.scroll, line: undefined, cursor: undefined };
+      }
       if (navigation.plugin.running && !navigation.plugin.autofocus?.positioning && destinationState(state)) {
         const leaf = this.leaf || this;
         const record = navigation.records.get(leaf);
-        if (anchorDestination(state) || !record?.loading && !record?.initializing && openingDestination(state)) navigation.mark(leaf, this.file?.path || leaf.view?.file?.path);
+        if (anchorDestination(state) || !navigation.modeSwitches.has(leaf) && !record?.loading && !record?.initializing && openingDestination(state)) navigation.mark(leaf, this.file?.path || leaf.view?.file?.path);
       }
       return original.call(this, state, ...args);
     });
-    this.plugin.register(() => { this.links.clear(); this.forced.clear(); });
+    this.plugin.register(() => { this.cancelWritingCursor?.(); this.links.clear(); this.forced.clear(); });
   }
-  async openWelcome(file, sourcePath, origin, position) {
-    if (position == null || String(position).trim().toLowerCase() === 'nenhum') return this.app.workspace.openLinkText(file.path, sourcePath, false);
-    const leaf = this.app.workspace.getLeavesOfType('markdown').find(item => item.view.containerEl.contains(origin)) || this.app.workspace.getLeaf(false);
-    const intent = { path: file.path, position };
+  async openWelcome(file, origin) {
+    const workspace = this.app.workspace;
+    const leaf = workspace.getLeavesOfType('markdown').find(item => item.view.containerEl.contains(origin)) || workspace.getLeaf(false);
+    const mode = leaf.view.getMode?.();
+    const scroll = noteScroll(leaf.view);
+    const intent = { path: file.path };
     this.welcomeOpenings.set(leaf, intent);
     this.plugin.autofocus?.interaction(); this.plugin.controls?.cancelPosition();
     try {
-      const source = await referenceSource(this.plugin, file);
+      if (workspace.activeLeaf !== leaf) workspace.setActiveLeaf?.(leaf, { focus: false });
+      const state = mode === 'preview' || mode === 'source' ? { mode } : undefined;
+      const source = Number.isFinite(scroll) ? await referenceSource(this.plugin, file) : null;
       if (!this.plugin.running || this.welcomeOpenings.get(leaf) !== intent) return;
-      const point = welcomePositionPoint(source, position);
-      if (!point) { await this.app.workspace.openLinkText(file.path, sourcePath, false); return; }
-      intent.point = point;
-      if (this.app.workspace.activeLeaf !== leaf) this.app.workspace.setActiveLeaf?.(leaf, { focus: false });
-      const eState = { cursor: { from: point, to: point } };
-      if (leaf.view.getMode?.() === 'preview') eState.scroll = point.line;
-      await this.app.workspace.openLinkText(file.path, sourcePath, false, { active: true, eState });
-      const record = this.records.get(leaf);
-      if (this.welcomeOpenings.get(leaf) === intent && record?.path === file.path && record.welcomePosition === position) this.plugin.autofocus?.suppressCoordinates({ leaf });
+      const safe = source === null ? null : positionOutsideElements(source, scroll);
+      const eState = safe === null ? undefined : { scroll: safe };
+      await leaf.openFile(file, { active: false, state, eState });
     } finally { if (this.welcomeOpenings.get(leaf) === intent) this.welcomeOpenings.delete(leaf); }
   }
   async open(target, sourcePath, newLeaf = false) {
@@ -3103,15 +3239,14 @@ class Welcome extends MarkdownRenderChild {
         const file = this.neighbours?.[index]; if (!file || slot.hidden) return;
         SearchPlugin.nativeTools.confirmIcon(glyph, 'link', index ? 'chevron-right' : 'chevron-left', this);
         const popup = this.root.closest('.hover-popover');
-        const behavior = this.local.behavior !== undefined ? this.local.behavior : this.effectiveOptions?.behavior;
-        const open = popup ? this.plugin.search.floatingNavigation.open(popup, file.path, this.sourcePath, behavior) : behavior != null ? this.plugin.search.navigation.openWelcome(file, this.sourcePath, this.root, behavior) : this.plugin.app.workspace.openLinkText(file.path, this.sourcePath, false);
+        const open = popup ? this.plugin.search.floatingNavigation.open(popup, file.path, this.sourcePath, true) : this.plugin.search.navigation.openWelcome(file, this.root);
         Promise.resolve(open).catch(() => {});
       });
       return { slot, button };
     });
     for (const image of [this.left, this.right]) {
       this.registerDomEvent(image, 'load', () => this.refresh());
-      this.registerDomEvent(image, 'error', () => { image.hidden = true; this.updateVisibility(); this.updateLayout(); });
+      this.registerDomEvent(image, 'error', () => { image.hidden = true; this.updateVisibility(); this.updateLayout(); this.scheduleNavigation(); });
     }
     const Observer = this.root.ownerDocument.defaultView?.ResizeObserver;
     if (Observer) {
@@ -3143,6 +3278,10 @@ class Welcome extends MarkdownRenderChild {
     const effective = await this.plugin.resolveProfile(this.local, this.sourcePath) || this.local;
     if (this.disposed || this.request !== request || !this.plugin.running) return;
     this.effectiveOptions = effective;
+    if (!this.miniReady) {
+      const hasMini = SearchPlugin.nativeTools.welcomeSearchLabel(effective.phrase) !== null;
+      this.root.classList.toggle('bv-mini-settling', hasMini);
+    }
     this.hasPhrase = !!effective.phrase;
     this.neighbours = SearchPlugin.nativeTools.folderNeighbours(this.plugin.app.vault.getAbstractFileByPath(this.sourcePath));
     this.navigation.forEach(({ slot, button }, index) => { if (!this.hasPhrase || this.phraseError) slot.hidden = true; button.disabled = !this.neighbours[index]; });
@@ -3268,6 +3407,12 @@ class Welcome extends MarkdownRenderChild {
       }
     }
     this.syncPngVisibility();
+    if (!this.miniReady && this.root.classList.contains('bv-mini-settling') && this.root.clientWidth > 0 &&
+        (toolbar || this.phrase.querySelector('.pn-search-reference, .pn-config-error, .bv-error') || this.phraseError) &&
+        [this.left, this.right].every(image => image.hidden || !image.hasAttribute('src') || image.complete)) {
+      this.miniReady = true;
+      this.root.classList.remove('bv-mini-settling');
+    }
     const failed = this.phraseError || !!this.phrase.querySelector('.pn-config-error, .bv-error, [role="alert"]');
     const searches = [...this.phrase.querySelectorAll('.pn-search')];
     const target = searches.find(node => node.offsetHeight > 0) || (searches.length ? null : this.phrase);
@@ -3409,9 +3554,9 @@ return pe;
 })();
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
-const POSITION_COMMAND = 'Posicionamento desligado';
+const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
-const ELEMENT_POSITION_CYCLE = [0, 4, 1, 2, 3];
+const ELEMENT_POSITION_CYCLE = [4, 1, 0, 2, 3];
 function renderedSectionText(heading, level) {
   try {
     const host = heading.closest('.markdown-preview-view, .markdown-embed-content, .hover-popover');
@@ -3508,7 +3653,7 @@ class ElementControls extends ElementComponent {
     super(); this.plugin = plugin; this.app = plugin.app; this.documents = new Map(); this.headings = new WeakMap(); this.positionTask = null; this.positionEntries = new WeakMap(); this.plainPaste = new WeakMap();
     const saved = plugin.controlData?.controls || this.app.loadLocalStorage?.('prisma:controles') || {};
     this.copyVisible = typeof saved.copyVisible === 'boolean' ? saved.copyVisible : true;
-    this.position = Number.isInteger(saved.position) && saved.position >= 0 && saved.position < ELEMENT_POSITIONS.length ? saved.position : 0;
+    this.position = Number.isInteger(saved.position) && saved.position >= 0 && saved.position < ELEMENT_POSITIONS.length ? saved.position : ELEMENT_POSITION_CYCLE[0];
     const controls = this;
     this.copyProvider = { settings: ELEMENT_COPY_SETTINGS, get _loaded() { return controls.copyVisible && !externalCopier(controls.app); }, displayLevels: () => [1, 2, 3, 4, 5, 6], copyAt: (file, source, line) => this.copyAt(file, source, line) };
   }
@@ -3516,7 +3661,7 @@ class ElementControls extends ElementComponent {
     this.running = true;
     SearchPlugin.nativeTools.installEditorCopiers(this);
     this.copyRibbon = this.plugin.addRibbonIcon(this.copyVisible ? 'copy' : 'hash', 'Exibindo copiadores', () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); });
-    this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[0], () => this.togglePosition());
+    this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[this.position], () => this.togglePosition());
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
     this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar os copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.togglePosition() });
@@ -3532,11 +3677,11 @@ class ElementControls extends ElementComponent {
     this.position = ELEMENT_POSITION_CYCLE[(ELEMENT_POSITION_CYCLE.indexOf(this.position) + 1) % ELEMENT_POSITION_CYCLE.length];
     this.cancelPosition();
     const leaf = this.app.workspace.activeLeaf;
-    if (leaf?.view?.file) this.positionEntries.set(leaf, { view: leaf.view, path: leaf.view.file.path });
+    if (leaf?.view?.file) this.positionEntries.set(leaf, { view: leaf.view, path: leaf.view.file.path, mode: leaf.view.getMode?.() });
     this.save(); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
   }
   applySaved(saved = {}) {
-    const position = Number.isInteger(saved.position) && saved.position >= 0 && saved.position < ELEMENT_POSITIONS.length ? saved.position : 0;
+    const position = Number.isInteger(saved.position) && saved.position >= 0 && saved.position < ELEMENT_POSITIONS.length ? saved.position : ELEMENT_POSITION_CYCLE[0];
     if (this.position !== position) this.cancelPosition();
     this.position = position;
     this.copyVisible = typeof saved.copyVisible === 'boolean' ? saved.copyVisible : true;
@@ -3553,7 +3698,7 @@ class ElementControls extends ElementComponent {
     element.setAttribute('aria-label', label);
     elementTooltip?.(element, label, { placement: 'right' });
     if (element === this.copyRibbon) { element.classList.remove('is-active'); element.classList.add('prisma-copy-ribbon'); elementIcon(element, this.copyVisible ? 'copy' : 'hash'); }
-    else { element.classList.add('prisma-position-ribbon'); element.classList.toggle('is-active', this.position !== 0); }
+    else element.classList.add('prisma-position-ribbon');
     this.app.mobileNavbar?.updateRibbonMenuItem?.();
     for (const doc of this.documents.keys()) this.updateMobileRibbon(doc.body);
   }
@@ -3564,6 +3709,12 @@ class ElementControls extends ElementComponent {
     for (const entry of entries) {
       const title = entry.querySelector('.menu-item-title');
       const text = title?.textContent;
+      if (text === this.plugin.prismaVersionLabel || text === 'Prisma') {
+        const label = this.plugin.prismaPage ? 'Prisma' : this.plugin.prismaVersionLabel;
+        if (text !== label) title.textContent = label;
+        entry.classList.toggle('prisma-page-note', !!this.plugin.prismaPage);
+        continue;
+      }
       const navigation = text === 'Avançar' ? 1 : text === 'Voltar' ? 0 : null;
       if (navigation !== null) {
         setFolderNavigationState(entry, navigation, !!this.plugin.navigationAvailability?.[navigation]);
@@ -3574,7 +3725,6 @@ class ElementControls extends ElementComponent {
       if (!position && !copy) continue;
       entry.classList.toggle('prisma-position-ribbon', position);
       entry.classList.toggle('prisma-copy-ribbon', copy);
-      entry.classList.toggle('is-active', position && this.position !== 0);
       const label = position ? ELEMENT_POSITIONS[this.position] : this.copyLabel();
       if (text !== label) title.textContent = label;
       const icon = position ? 'binary' : this.copyVisible ? 'copy' : 'hash';
@@ -3594,8 +3744,9 @@ class ElementControls extends ElementComponent {
         setFolderNavigationState(button, navigation, !!this.plugin.navigationAvailability?.[navigation]);
         continue;
       }
-      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : matches('abrir-pagina-plugin', 'Abrir a página do plugin', pageLabel) ? pageLabel : null;
+      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : matches('abrir-pagina-plugin', 'Abrir a página do plugin', pageLabel, this.plugin.prismaVersionLabel, 'Prisma') ? pageLabel : null;
       if (!label) continue;
+      if (label === pageLabel) button.classList.toggle('prisma-page-note', !!this.plugin.prismaPage);
       if (title !== label) button.setAttribute('aria-label', label);
       if (button.hasAttribute('title') && button.getAttribute('title') !== label) button.setAttribute('title', label);
     }
@@ -3605,7 +3756,7 @@ class ElementControls extends ElementComponent {
     const button = navbar?.ribbonMenuItemEl;
     if (button) {
       button.classList.toggle('prisma-position-ribbon', !!item && item.buttonEl === this.positionRibbon);
-      button.classList.toggle('is-active', !!item && item.buttonEl === this.positionRibbon && this.position !== 0);
+      button.classList.toggle('prisma-page-note', !!this.plugin.prismaPage && item?.buttonEl === this.plugin.pageRibbon);
       const step = item && [this.plugin.backRibbon, this.plugin.advanceRibbon].indexOf(item.buttonEl);
       if (step === 0 || step === 1) setFolderNavigationState(button, step, !!this.plugin.navigationAvailability?.[step]);
       else if (button.hasAttribute('data-prisma-folder-step')) {
@@ -3894,29 +4045,37 @@ class ElementControls extends ElementComponent {
     const record = this.plugin.search.navigation.records?.get(leaf), opening = record?.path === view.file.path ? record : null;
     if (opening?.loading) { this.cancelPosition(); return; }
     if (this.positionTask?.leaf !== leaf) this.cancelPosition();
-    if (previous?.path === view.file.path && (previous.opening || null) === opening) return;
-    this.positionEntries.set(leaf, { view, path: view.file.path, opening }); this.cancelPosition();
-    if (opening?.welcomePoint && SearchPlugin.nativeTools.welcomePositionApplied(view, opening.welcomePoint)) return;
-    if (opening?.welcomePosition != null || this.positionFor(view) && (opened || previous || opening)) this.beginPosition();
+    if (this.plugin.search.navigation.modeSwitches.has(leaf)) return;
+    const mode = view.getMode();
+    if (previous?.path === view.file.path && (previous.opening || null) === opening) {
+      if (previous.mode !== mode) {
+        this.positionEntries.set(leaf, { view, path: view.file.path, mode, opening });
+        if (previous.mode === 'preview' && mode === 'source') this.plugin.search.navigation.scheduleWritingCursor(leaf);
+      }
+      return;
+    }
+    this.positionEntries.set(leaf, { view, path: view.file.path, mode, opening }); this.cancelPosition();
+    if (opening?.welcomeTransition) return;
+    if (this.positionFor(view) && (opened || previous || opening)) this.beginPosition();
   }
   cancelPosition() { const task = this.positionTask; if (!task) return; task.cancelled = true; clearTimeout(task.timer); task.cleanup?.(); this.positionTask = null; }
   beginPosition() {
     const leaf = this.app.workspace.activeLeaf, view = leaf?.view;
     if (!(view instanceof ElementMarkdownView) || !view.file) return;
     const opening = this.plugin.search.navigation.records?.get(leaf);
-    const elective = opening?.path === view.file.path && opening.welcomePosition != null;
-    const position = elective ? opening.welcomePosition : this.positionFor(view);
-    if (!elective && !position) return;
-    const task = { leaf, view, path: view.file.path, mode: view.getMode(), position, elective, opening, attempts: 0 };
-    if (elective || !this.plugin.search.navigation.isDirected(task)) this.plugin.search.autofocus.suppressCoordinates(task);
+    const position = this.positionFor(view);
+    if (!position) return;
+    const task = { leaf, view, path: view.file.path, mode: view.getMode(), position, opening, attempts: 0 };
+    if (!this.plugin.search.navigation.isDirected(task)) this.plugin.search.autofocus.suppressCoordinates(task);
     this.positionTask = task;
     const doc = view.containerEl.ownerDocument, cancel = () => this.cancelPosition();
     for (const event of ['pointerdown','keydown','wheel','touchstart']) doc.addEventListener(event, cancel, true);
     task.cleanup = () => { for (const event of ['pointerdown','keydown','wheel','touchstart']) doc.removeEventListener(event, cancel, true); };
-    task.timer = setTimeout(() => this.applyPosition(task), 40);
+    if (task.mode === 'preview') this.applyPosition(task);
+    else task.timer = setTimeout(() => this.applyPosition(task), 40);
   }
   async applyPosition(task) {
-    const valid = () => this.running && !task.cancelled && this.positionTask === task && (task.elective || this.positionFor(task.view) === task.position) && this.app.workspace.activeLeaf === task.leaf && task.leaf.view === task.view && task.view.file?.path === task.path && task.view.getMode() === task.mode && (!task.opening || this.plugin.search.navigation.records?.get(task.leaf) === task.opening);
+    const valid = () => this.running && !task.cancelled && this.positionTask === task && this.positionFor(task.view) === task.position && this.app.workspace.activeLeaf === task.leaf && task.leaf.view === task.view && task.view.file?.path === task.path && task.view.getMode() === task.mode && (!task.opening || this.plugin.search.navigation.records?.get(task.leaf) === task.opening);
     if (!valid()) { task.cleanup(); return; }
     try {
       const source = task.view.getViewData();
@@ -3926,14 +4085,12 @@ class ElementControls extends ElementComponent {
         if (++task.attempts < 50) { task.timer = setTimeout(() => this.applyPosition(task), 40); return; }
         task.cleanup(); return;
       }
-      if (!task.elective) {
-        if (this.plugin.search.navigation.isDirected(task)) { task.cleanup(); return; }
-        const focus = await SearchPlugin.nativeTools.firstFocusTarget(this.plugin.search, source, task.path, task.mode);
-        if (focus || !valid()) { task.cleanup(); return; }
-      } else this.plugin.search.autofocus.suppressCoordinates(task);
+      if (this.plugin.search.navigation.isDirected(task)) { task.cleanup(); return; }
+      const focus = await SearchPlugin.nativeTools.firstFocusTarget(this.plugin.search, source, task.path, task.mode);
+      if (focus || !valid()) { task.cleanup(); return; }
       const lines = source.split(/\r\n?|\n/);
       const point = SearchPlugin.nativeTools.welcomePositionPoint(source, task.position);
-      if (!point || task.elective && SearchPlugin.nativeTools.welcomePositionApplied(task.view, point)) { task.cleanup(); return; }
+      if (!point || task.mode === 'preview' && SearchPlugin.nativeTools.welcomePositionApplied(task.view, point)) { task.cleanup(); return; }
       const { line } = point;
       this.plugin.search.autofocus.interaction();
       this.plugin.search.autofocus.positioning = true;
@@ -3941,15 +4098,60 @@ class ElementControls extends ElementComponent {
         if (task.mode === 'source') {
           const editor = task.view.editor, position = { line, ch: lines[line].length };
           editor.setCursor(position);
-        } else task.view.setEphemeralState(task.elective ? { scroll: line, cursor: { from: point, to: point } } : { line, cursor: { from: point, to: point } });
+        } else task.view.setEphemeralState({ scroll: line });
       } finally { this.plugin.search.autofocus.positioning = false; }
     } catch (_) {}
     task.cleanup();
   }
-  onunload() { this.running = false; this.cancelPosition(); this.hideAll(); this.documents.clear(); this.app.mobileNavbar?.ribbonMenuItemEl?.classList.remove('prisma-position-ribbon', 'is-active'); }
+  onunload() { this.running = false; this.cancelPosition(); this.hideAll(); this.documents.clear(); this.app.mobileNavbar?.ribbonMenuItemEl?.classList.remove('prisma-position-ribbon'); }
 }
 
 module.exports = class Prisma extends Plugin {
+  schedulePrismaPage() {
+    clearTimeout(this.prismaPageTimer);
+    this.prismaPageTimer = setTimeout(() => this.refreshPrismaPage(), 80);
+  }
+  refreshPrismaPage() {
+    const { vault, metadataCache, workspace } = this.app;
+    const candidates = vault.getMarkdownFiles().filter(file => {
+      const properties = metadataCache.getFileCache(file)?.frontmatter || {};
+      return Object.keys(properties).some(key => key.toLowerCase() === 'prisma' && properties[key] === true);
+    });
+    const ranks = new Map();
+    if (candidates.length > 1) {
+      const explorer = workspace.getLeavesOfType('file-explorer')[0]?.view?.containerEl;
+      explorer?.querySelectorAll('.nav-file-title[data-path]').forEach((entry, index) => ranks.set(entry.getAttribute('data-path'), index));
+      candidates.sort((a, b) => {
+        const depth = a.path.split('/').length - b.path.split('/').length;
+        if (depth) return depth;
+        const rankA = ranks.get(a.path) ?? Infinity, rankB = ranks.get(b.path) ?? Infinity;
+        if (rankA !== rankB) return rankA - rankB;
+        return a.path.localeCompare(b.path, 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path);
+      });
+    }
+    this.prismaPage = candidates[0] || null;
+    const ribbon = this.pageRibbon;
+    const label = this.prismaPage ? 'Prisma' : this.prismaVersionLabel;
+    if (ribbon && ribbon.getAttribute('aria-label') !== label) {
+      const item = workspace.leftRibbon?.items?.find(item => item.buttonEl === ribbon);
+      if (item) item.title = label;
+      ribbon.setAttribute('aria-label', label);
+      elementTooltip?.(ribbon, label, { placement: 'right' });
+      ribbon.classList.toggle('prisma-page-note', !!this.prismaPage);
+      this.app.mobileNavbar?.updateRibbonMenuItem?.();
+    }
+    return this.prismaPage;
+  }
+  openPrismaPage() {
+    const file = this.refreshPrismaPage();
+    if (file) {
+      const { workspace } = this.app;
+      const active = workspace.getActiveFile?.();
+      if (active?.path !== file.path) return workspace.openLinkText(file.path, active?.path || '', false);
+      return;
+    }
+    window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer');
+  }
   prefersBeta() {
     if (this.manifest.id !== 'prisma') return false;
     const manager = this.app.plugins, beta = manager?.getPlugin?.('prisma-beta');
@@ -3965,7 +4167,7 @@ module.exports = class Prisma extends Plugin {
     if (!Array.isArray(ribbon?.items)) return;
     const items = ribbon.items.filter(item => item.id?.startsWith(this.manifest.id + ':'));
     if (!items.length) return;
-    const elements = [this.search?.insertRibbon, this.clock?.insertRibbon, this.welcome?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon];
+    const elements = [this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon];
     const navigation = [this.backRibbon, this.advanceRibbon];
     const buttons = [this.pageRibbon, ...elements, ...navigation].filter(Boolean);
     const rank = item => { const index = buttons.indexOf(item.buttonEl); return index < 0 ? buttons.length : index; };
@@ -3975,6 +4177,12 @@ module.exports = class Prisma extends Plugin {
     const others = ribbon.items.filter(item => !items.includes(item));
     const arrangeFront = !initialized && (mobile || (!this.controlData.desktopRibbonOrder && (!this.controlData.ribbonInitialized || this.controlData.ribbonOrder !== 'prisma-unified-135')));
     let ordered = arrangeFront ? [...items, ...others] : [...ribbon.items];
+    const welcome = this.welcome?.insertRibbon, search = this.search?.insertRibbon;
+    const searchIndex = ordered.findIndex(item => item.buttonEl === search);
+    const welcomeIndex = ordered.findIndex(item => item.buttonEl === welcome);
+    if (searchIndex >= 0 && welcomeIndex > searchIndex) {
+      [ordered[searchIndex], ordered[welcomeIndex]] = [ordered[welcomeIndex], ordered[searchIndex]];
+    }
     if (position && steps.length) {
       ordered = ordered.filter(item => !steps.includes(item));
       ordered.splice(ordered.indexOf(position) + 1, 0, ...steps);
@@ -3986,6 +4194,13 @@ module.exports = class Prisma extends Plugin {
     if (arrangeFront) for (const item of [...items].reverse()) item.buttonEl?.parentElement?.prepend(item.buttonEl);
     if (placePrismaFirst && page) page.buttonEl?.parentElement?.prepend(page.buttonEl);
     let moved = false;
+    if (search?.parentElement && search.parentElement === welcome?.parentElement && (search.compareDocumentPosition(welcome) & 4)) {
+      const slot = search.ownerDocument.createTextNode('');
+      search.before(slot);
+      welcome.before(search);
+      slot.replaceWith(welcome);
+      moved = true;
+    }
     let anchor = position?.buttonEl;
     for (const { buttonEl } of steps) {
       if (!anchor || !buttonEl) break;
@@ -4003,7 +4218,7 @@ module.exports = class Prisma extends Plugin {
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
-    const names = ['Abrir a página do plugin', 'Inserir a pesquisa nativa', 'Inserir o relógio transparente', 'Inserir boas-vindas', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
+    const names = ['Abrir a página do plugin', 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -4072,7 +4287,7 @@ module.exports = class Prisma extends Plugin {
     const current = vault.getConfig('mobileToolbarCommands');
     if (!Array.isArray(current)) return;
     const prefix = this.manifest.id + ':';
-    const commands = ['abrir-pagina-plugin', 'inserir-pesquisa-nativa', 'inserir-relogio', 'inserir-boas-vindas', 'alternar-copiador', 'alternar-posicionamento', 'voltar-nota', 'avancar-nota'];
+    const commands = ['abrir-pagina-plugin', 'inserir-boas-vindas', 'inserir-relogio', 'inserir-pesquisa-nativa', 'alternar-copiador', 'alternar-posicionamento', 'voltar-nota', 'avancar-nota'];
     const ordered = [...current.filter(id => typeof id !== 'string' || !id.startsWith(prefix)), ...commands.map(id => prefix + id)];
     try {
       if (current.length !== ordered.length || current.some((id, index) => id !== ordered[index])) {
@@ -4093,11 +4308,16 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     if (!this.controlData.positionDefault150) {
       const saved = this.controlData.controls || this.app.loadLocalStorage?.('prisma:controles') || {};
-      this.controlData = { ...this.controlData, positionDefault150: true, controls: { ...saved, position: 0 } };
+      this.controlData = { ...this.controlData, positionDefault150: true, controls: { ...saved, position: saved.position ?? ELEMENT_POSITION_CYCLE[0] } };
       await this.saveData(this.controlData);
     }
-    this.addCommand({ id: 'abrir-pagina-plugin', name: 'Abrir a página do plugin', icon: 'pyramid', callback: () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer') });
-    this.pageRibbon = this.addRibbonIcon('pyramid', this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version, () => window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer'));
+    this.prismaVersionLabel = this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version;
+    this.addCommand({ id: 'abrir-pagina-plugin', name: 'Abrir a página do plugin', icon: 'pyramid', callback: () => this.openPrismaPage() });
+    this.pageRibbon = this.addRibbonIcon('pyramid', this.prismaVersionLabel, () => this.openPrismaPage());
+    this.refreshPrismaPage();
+    for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
+    for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.schedulePrismaPage()));
+    this.register(() => clearTimeout(this.prismaPageTimer));
     this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 0));
     this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 1));
     this.updateNavigation();
@@ -4109,13 +4329,14 @@ module.exports = class Prisma extends Plugin {
     this.controls = new ElementControls(this);
     this.search.controls = this.controls;
     this.registerEvent(this.app.workspace.on('editor-paste', (event, editor) => this.controls.handlePaste(event, editor)));
-    for (const component of [this.search, this.clock, this.welcome]) this.addChild(component);
+    for (const component of [this.welcome, this.clock, this.search]) this.addChild(component);
     this.addChild(this.controls);
     this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 0) });
     this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 1) });
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
+      this.refreshPrismaPage();
       this.updateNavigation();
       this.initializeRibbon(); this.initializeMobileToolbar(); this.initializeHotkeyOrder();
     });
@@ -4140,4 +4361,5 @@ module.exports = class Prisma extends Plugin {
 
 /* nosourcemap */
 
+/* nosourcemap */
 /* nosourcemap */
