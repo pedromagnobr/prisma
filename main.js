@@ -3216,25 +3216,32 @@ class Welcome extends MarkdownRenderChild {
     const { width, height } = this.root.getBoundingClientRect();
     if (!(width > 0 && height > 0)) return;
     const input = this.phrase.querySelector('.pn-generic-search .pn-search input[type="search"]');
-    const hide = input?.clientWidth > 0
-      ? !SearchPlugin.nativeTools.fitsSearchText(input, '1234567890123456')
-      : width < 344 || width * 96 < height * 344;
-    const { scale = 100, tightScale = scale } = this.effectiveOptions || {};
+    const { phrase = '', scale = 100, tightScale = scale } = this.effectiveOptions || {};
+    const hasSearch = !!input || SearchPlugin.nativeTools.welcomeSearchLabel(phrase) !== null;
     const usesShortText = this.renderedShortPhrase || !!this.phrase.querySelector('[data-prisma-using-short-text]');
-    const compact = (hide || usesShortText) && tightScale < scale;
     const images = [this.left, this.right];
-    for (const [index, image] of images.entries()) {
-      image.style.scale = compact ? String(tightScale / scale) : '';
-      image.style.transformOrigin = compact ? (index === 0 ? 'left center' : 'right center') : '';
-    }
-    let fits = !hide;
-    if (hide && compact) {
+    const applyScale = compact => {
+      for (const [index, image] of images.entries()) {
+        image.style.scale = compact ? String(tightScale / scale) : '';
+        image.style.transformOrigin = compact ? (index === 0 ? 'left center' : 'right center') : '';
+      }
+    };
+    const imagesFit = () => {
       const bounds = this.root.getBoundingClientRect();
       const icon = this.icon.hidden ? null : this.icon.getBoundingClientRect();
       const [left, right] = images.map(image => image.hidden ? null : image.getBoundingClientRect());
-      fits = (!left || (left.left >= bounds.left - 1 && left.right <= (icon?.width ? icon.left - 8 : bounds.right))) &&
+      return (!left || (left.left >= bounds.left - 1 && left.right <= (icon?.width ? icon.left - 8 : bounds.right))) &&
         (!right || (right.right <= bounds.right + 1 && right.left >= (icon?.width ? icon.right + 8 : bounds.left))) &&
         (!left || !right || right.left - left.right >= 8);
+    };
+    const useCompact = usesShortText && tightScale < scale;
+    applyScale(useCompact);
+    let fits = hasSearch
+      ? (input?.clientWidth > 0 ? SearchPlugin.nativeTools.fitsSearchText(input, '1234567890123456') : width >= 344 && width * 96 >= height * 344)
+      : imagesFit();
+    if (!fits && tightScale < scale) {
+      if (!useCompact) applyScale(true);
+      fits = imagesFit();
     }
     this.root.classList.toggle('bv-hide-pngs', !fits);
   }
@@ -3513,7 +3520,7 @@ class ElementControls extends ElementComponent {
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
     this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar os copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.togglePosition() });
-    this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
+    this.registerEvent(this.app.workspace.on('file-open', file => { this.sync(false, file); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
     this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
     this.plugin.registerMarkdownPostProcessor((element, context) => this.trackHeadings(element, context));
@@ -3558,7 +3565,10 @@ class ElementControls extends ElementComponent {
       const title = entry.querySelector('.menu-item-title');
       const text = title?.textContent;
       const navigation = text === 'Avançar' ? 1 : text === 'Voltar' ? 0 : null;
-      if (navigation !== null) { const disabled = !this.plugin.navigationAvailability?.[navigation]; entry.classList.toggle('prisma-navigation-unavailable', disabled); entry.setAttribute('aria-disabled', String(disabled)); continue; }
+      if (navigation !== null) {
+        setFolderNavigationState(entry, navigation, !!this.plugin.navigationAvailability?.[navigation]);
+        continue;
+      }
       const position = ELEMENT_POSITIONS.includes(text);
       const copy = text === 'Exibindo copiadores' || text === 'Ocultando copiadores';
       if (!position && !copy) continue;
@@ -3596,12 +3606,20 @@ class ElementControls extends ElementComponent {
     if (button) {
       button.classList.toggle('prisma-position-ribbon', !!item && item.buttonEl === this.positionRibbon);
       button.classList.toggle('is-active', !!item && item.buttonEl === this.positionRibbon && this.position !== 0);
+      const step = item && [this.plugin.backRibbon, this.plugin.advanceRibbon].indexOf(item.buttonEl);
+      if (step === 0 || step === 1) setFolderNavigationState(button, step, !!this.plugin.navigationAvailability?.[step]);
+      else if (button.hasAttribute('data-prisma-folder-step')) {
+        button.removeAttribute('data-prisma-folder-step');
+        button.removeAttribute('aria-disabled');
+        button.classList.remove('prisma-navigation-unavailable');
+        if (button.tagName === 'BUTTON') button.disabled = false;
+      }
     }
   }
   save() { this.plugin.saveControls({ copyVisible: this.copyVisible, position: this.position }); }
-  sync(refresh = false) {
+  sync(refresh = false, file) {
     if (!this.running) return;
-    this.plugin.updateNavigation?.();
+    this.plugin.updateNavigation?.(file);
     if (this.plugin.prefersBeta?.()) { this.plugin.unload(); return; }
     for (const state of this.documents.values()) if (state.target && this.isEditingSection(state.target, state.heading)) this.hide(state);
     const external = externalCopier(this.app), changed = this.external !== external;
@@ -4010,8 +4028,8 @@ module.exports = class Prisma extends Plugin {
     this.register(() => observer.disconnect());
     reorder();
   }
-  updateNavigation() {
-    const app = this.app, active = app.workspace.getActiveFile?.();
+  updateNavigation(file = this.app.workspace.getActiveFile?.()) {
+    const app = this.app, active = this.navigationReady ? file : null;
     const cache = new Map();
     const available = path => {
       const key = path || active?.path || '';
@@ -4022,7 +4040,8 @@ module.exports = class Prisma extends Plugin {
       }
       return cache.get(key);
     };
-    this.navigationAvailability = available(active?.path);
+    this.navigationAvailability = SearchPlugin.nativeTools.folderNeighbours(active).map(Boolean);
+    if (active?.path) cache.set(active.path, this.navigationAvailability);
     for (const [index, button] of [this.backRibbon, this.advanceRibbon].entries()) {
       if (button) setFolderNavigationState(button, index, this.navigationAvailability[index]);
     }
@@ -4034,10 +4053,13 @@ module.exports = class Prisma extends Plugin {
         const id = button.getAttribute('data-command-id') || button.getAttribute('data-command');
         const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
         const index = id === this.manifest.id + ':avancar-nota' || /(?:^|: )Avançar$/.test(title) ? 1 : id === this.manifest.id + ':voltar-nota' || /(?:^|: )Voltar$/.test(title) ? 0 : null;
-        if (index !== null) { button.setAttribute('data-prisma-folder-step', String(index)); buttons.add(button); }
+        if (index !== null) setFolderNavigationState(button, index, this.navigationAvailability[index]);
       }
+      this.controls?.updateMobileRibbon(doc.body);
       for (const button of buttons) {
-        const path = button.closest('[data-prisma-source-path]')?.getAttribute('data-prisma-source-path');
+        if (!button.hasAttribute('data-prisma-folder-step')) continue;
+        if (button.matches('.menu-item') || button === app.mobileNavbar?.ribbonMenuItemEl) continue;
+        const path = button.closest('.pn-box[data-prisma-source-path]')?.getAttribute('data-prisma-source-path');
         const index = Number(button.getAttribute('data-prisma-folder-step'));
         setFolderNavigationState(button, index, available(path)[index]);
       }
@@ -4091,7 +4113,12 @@ module.exports = class Prisma extends Plugin {
     this.addChild(this.controls);
     this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 0) });
     this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 1) });
-    this.app.workspace.onLayoutReady(() => { this.initializeRibbon(); this.initializeMobileToolbar(); this.initializeHotkeyOrder(); this.updateNavigation(); });
+    for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
+    this.app.workspace.onLayoutReady(() => {
+      this.navigationReady = true;
+      this.updateNavigation();
+      this.initializeRibbon(); this.initializeMobileToolbar(); this.initializeHotkeyOrder();
+    });
     if (!this.controlData.controls) await this.saveControls({ copyVisible: this.controls.copyVisible, position: this.controls.position });
   }
   saveControls(controls) {
