@@ -252,9 +252,9 @@ body .pn-box [hidden][hidden][hidden] { display: none; }
 .boas-vindas[data-bv-recuo="3"] { --bv-inset: 1; }
 .boas-vindas .bv-left { grid-column: 1; grid-row: 1; justify-self: start; position: relative; left: calc((50cqi - 33px) * var(--bv-inset)); transform: translateX(calc(-100% * var(--bv-inset))); }
 .boas-vindas .bv-right { grid-column: 3; grid-row: 1; justify-self: end; position: relative; right: calc((50cqi - 33px) * var(--bv-inset)); transform: translateX(calc(100% * var(--bv-inset))); }
-.boas-vindas .bv-center { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 42px; gap: 5px; text-align: center; }
-.boas-vindas .bv-icon { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; color: var(--interactive-accent); }
-.boas-vindas .bv-icon svg { width: 32px; height: 32px; }
+.boas-vindas .bv-center { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: var(--bv-icon-row-height, 42px); gap: 5px; text-align: center; }
+.boas-vindas .bv-icon { display: flex; align-items: center; justify-content: center; width: max(42px, var(--bv-icon-size, 32px)); height: max(42px, var(--bv-icon-size, 32px)); color: var(--interactive-accent); }
+.boas-vindas .bv-icon svg { width: var(--bv-icon-size, 32px); height: var(--bv-icon-size, 32px); }
 .boas-vindas .bv-icon svg, .boas-vindas .bv-icon svg * { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .boas-vindas .bv-phrase { font: inherit; font-size: 1em; margin: 0; padding: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .boas-vindas .bv-phrase a { pointer-events: auto; }
@@ -411,17 +411,17 @@ body.prisma-elements .pn-box .markdown-embed .markdown-preview-view:not(.pn-nati
 
 .boas-vindas { position: relative; }
 .boas-vindas > .bv-nav.bv-nav-left, .boas-vindas > .bv-nav.bv-nav-right { position: absolute; grid-area: auto; top: var(--bv-nav-top, 0px); margin-block-start: 0; translate: none; }
-.boas-vindas[data-bv-recuo="0"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
+.boas-vindas[data-bv-nav-recuo="0"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
 
 body .prisma-navigation-unavailable, body .prisma-navigation-unavailable .menu-item-icon { color: var(--background-modifier-border) !important; --icon-color: var(--background-modifier-border); opacity: 1 !important; }
 
 body .prisma-copy-popover, body .prisma-copier .plugin-copy-section-button { background: transparent !important; box-shadow: none; }
-body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) > .bv-nav { width: 40px; transform: none; }
-body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) > .bv-nav-left { left: calc(var(--bv-search-nav-center, 20px) - 20px); }
-body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) > .bv-nav-right { right: calc(var(--bv-search-nav-center, 20px) - 20px); }
+body.is-mobile .boas-vindas:is([data-bv-nav-recuo="0"], [data-bv-nav-recuo="1"]) > .bv-nav { width: 40px; transform: none; }
+body.is-mobile .boas-vindas:is([data-bv-nav-recuo="0"], [data-bv-nav-recuo="1"]) > .bv-nav-left { left: calc(var(--bv-search-nav-center, 20px) - 20px); }
+body.is-mobile .boas-vindas:is([data-bv-nav-recuo="0"], [data-bv-nav-recuo="1"]) > .bv-nav-right { right: calc(var(--bv-search-nav-center, 20px) - 20px); }
 body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) .pn-generic-search .pn-search { gap: 6px; padding-inline: 10px; }
 body.is-mobile .boas-vindas:is([data-bv-recuo="0"], [data-bv-recuo="1"]) .pn-generic-search .pn-search input[type=search] { flex: 1 1 0; width: 0; min-width: 0; }
-body.is-mobile .boas-vindas[data-bv-recuo="0"] .bv-phrase .pn-generic-search .pn-search-tools { width: min(var(--bv-search-width, 100%), calc(100% - 16px)); }
+body.is-mobile .boas-vindas[data-bv-nav-recuo="0"] .bv-phrase .pn-generic-search .pn-search-tools { width: min(var(--bv-search-width, 100%), calc(100% - 16px)); }
 
 .boas-vindas .bv-phrase > .bv-markdown:not(:has(.pn-box)) { width: min(var(--bv-search-width, 100%), 100%); max-width: min(var(--bv-search-width, 100%), 100%); margin-inline: auto; overflow: hidden; }
 .boas-vindas .bv-markdown:not(:has(.pn-box)) :is(p,h1,h2,h3,h4,h5,h6) { flex: 0 1 auto; min-width: 0; padding-inline-start: var(--bv-icon-offset, 0px); padding-inline-end: 0; }
@@ -434,14 +434,14 @@ body:not(.is-mobile) .boas-vindas[data-bv-recuo="2"] { --bv-inset: .3333333333; 
 body:not(.is-mobile) .boas-vindas[data-bv-recuo="3"] { --bv-inset: .6666666667; }
 body:not(.is-mobile) .boas-vindas[data-bv-recuo="0"] > .bv-side.bv-left { justify-content: flex-start; }
 body:not(.is-mobile) .boas-vindas[data-bv-recuo="0"] > .bv-side.bv-right { justify-content: flex-end; }
-body:not(.is-mobile) .boas-vindas[data-bv-recuo="0"] > .bv-nav { width: 40px; transform: none; }
-body:not(.is-mobile) .boas-vindas[data-bv-recuo="0"] > .bv-nav-left { left: 0; }
-body:not(.is-mobile) .boas-vindas[data-bv-recuo="0"] > .bv-nav-right { right: 0; }
-body:not(.is-mobile) .boas-vindas[data-bv-recuo="1"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
+body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="0"] > .bv-nav { width: 40px; transform: none; }
+body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="0"] > .bv-nav-left { left: 0; }
+body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="0"] > .bv-nav-right { right: 0; }
+body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="1"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
 body:not(.is-mobile) .boas-vindas > .bv-nav button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
 
-.metadata-property[data-property-key="posicionamento"] :is(.metadata-input-number, input[type="number"]),
-.metadata-property[data-property-key="posicionamento"][data-property-type="number"] .metadata-property-value :is(input, [contenteditable="true"]) {
+.metadata-property[data-property-key="posicionar"] :is(.metadata-input-number, input[type="number"]),
+.metadata-property[data-property-key="posicionar"][data-property-type="number"] .metadata-property-value :is(input, [contenteditable="true"]) {
   color: var(--text-accent, var(--interactive-accent)) !important;
 }
 
