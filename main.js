@@ -274,14 +274,14 @@ function boxOptions(source, configPath = '') {
   for (const element of boxElements(source)) if (/^[ns][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
   const placeholder = fields.texto || DEFAULT_TEXT;
   const shortPlaceholder = ProfileSettings.shortText(placeholder, ProfileSettings.alternativeText(fields.trecho));
-  const focus = focusValue(fields.foco, 'foco');
-  return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido, 'invertido'), profile: profileValue(fields.perfil), focus };
+  const focus = focusValue(fields.foco);
+  return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido), profile: profileValue(fields.perfil), focus };
 }
-function focusValue(value, field) {
+function focusValue(value) {
   const text = (value || '').trim().toLocaleLowerCase('pt-BR');
-  if (!text || text === 'falso') return false;
+  if (value === undefined || text === 'falso') return false;
   if (text === 'verdadeiro') return true;
-  throw new Error('Use ' + field + ': verdadeiro ou ' + field + ': falso.');
+  throw new Error('Use verdadeiro ou falso.');
 }
 const profileBlocks = text => ProfileSettings.blocks(text, LANGUAGE);
 async function firstFocusTarget(plugin, source, path) {
@@ -2198,6 +2198,7 @@ class SearchNavigation {
     record.loading = false;
     if (this.records.get(leaf) !== record || !this.plugin.running) return;
     if (this.app.workspace.activeLeaf === leaf && leaf.view?.file?.path === record.path) {
+      this.plugin.controls?.plugin.updateNavigation(leaf.view.file);
       if (record.welcomeTransition) this.plugin.autofocus?.suppressCoordinates({ leaf });
       if (leaf.view.getMode?.() === 'source') this.scheduleWritingCursor(leaf, false);
       else if (leaf.view.getMode?.() === 'preview') {
@@ -2834,8 +2835,8 @@ function parseOptions(source, configPath = "") {
   const raw = rawOptions(source);
   const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil", "linhas"].includes(key));
   if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas perfil, linhas, ajuste, formato e fuso.`);
-  const linhas = (raw.linhas || "verdadeiro").toLocaleLowerCase("pt-BR");
-  if (linhas !== "verdadeiro" && linhas !== "falso") throw new Error("Use linhas: verdadeiro ou linhas: falso.");
+  const linhas = (raw.linhas ?? "verdadeiro").toLocaleLowerCase("pt-BR");
+  if (linhas !== "verdadeiro" && linhas !== "falso") throw new Error("Use verdadeiro ou falso.");
   const formato = raw.formato || "24h";
   if (formato !== "24h" && formato !== "12h") throw new Error("Use formato: 24h ou formato: 12h.");
   let offsetMinutes;
@@ -3072,8 +3073,9 @@ function options(source, configPath = '') {
   const insets = /^([0-3])(?:-([0-3]))?$/.exec(raw.recuo ?? '0');
   if (!insets) throw Error('Use recuo de 0 a 3 ou um par como recuo: 0-1.');
   const inset = Number(insets[1]), tightInset = Number(insets[2] ?? insets[1]);
+  if (tightInset < inset) throw Error('O segundo recuo deve ser igual ou maior que o primeiro.');
   const arrows = (raw.setas ?? 'verdadeiro').toLowerCase();
-  if (arrows !== 'verdadeiro' && arrows !== 'falso') throw Error('Use setas: verdadeiro ou setas: falso.');
+  if (arrows !== 'verdadeiro' && arrows !== 'falso') throw Error('Use verdadeiro ou falso.');
   const behaviorText = raw.comportamento?.toLowerCase();
   if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
   const behavior = behaviorText === undefined ? undefined : !behaviorText || behaviorText === 'nenhum' ? null : behaviorText;
@@ -3248,6 +3250,7 @@ class Welcome extends MarkdownRenderChild {
       const slot = this.root.createDiv({ cls: 'bv-nav ' + side });
       slot.hidden = true;
       const button = slot.createEl('button', { attr: { type: 'button' } });
+      button.disabled = true;
       const glyph = button.createSpan({ cls: 'bv-nav-glyph' });
       require('obsidian').setIcon(glyph, index ? 'chevron-right' : 'chevron-left');
       const label = button.createSpan({ cls: 'bv-sr-only', text: index ? 'Avançar' : 'Voltar' });
@@ -3376,8 +3379,9 @@ class Welcome extends MarkdownRenderChild {
     const { phrase = '', scale = 100, tightScale = scale } = this.effectiveOptions || {};
     const hasSearch = !!input || SearchPlugin.nativeTools.welcomeSearchLabel(phrase) !== null;
     const usesShortText = this.renderedShortPhrase || !!this.phrase.querySelector('[data-prisma-using-short-text]');
-    if (!!this.compactLayout !== usesShortText) {
-      this.compactLayout = usesShortText;
+    const useSecondary = !!require('obsidian').Platform?.isMobile || usesShortText;
+    if (!!this.compactLayout !== useSecondary) {
+      this.compactLayout = useSecondary;
       this.updateLayout();
     }
     const images = [this.left, this.right];
@@ -3398,7 +3402,7 @@ class Welcome extends MarkdownRenderChild {
         (!right || (right.right <= bounds.right + 1 && right.left >= (icon?.width ? icon.right + 7.5 : bounds.left))) &&
         (!left || !right || right.left - left.right >= 8);
     };
-    const useCompact = usesShortText && tightScale < scale;
+    const useCompact = useSecondary && tightScale < scale;
     applyScale(useCompact);
     const fits = hasSearch && !usesShortText && this.activeInset !== 3
       ? (input?.clientWidth > 0 ? SearchPlugin.nativeTools.fitsSearchText(input, '1234567890123456') : width >= 344 && width * 96 >= height * 344)
@@ -3462,7 +3466,7 @@ class Welcome extends MarkdownRenderChild {
     const hasMini = SearchPlugin.nativeTools.welcomeSearchLabel(phrase) !== null;
     this.layoutInset = welcomeLayoutInset(inset, mobile);
     const primary = welcomeWidthPlan(width, metrics.width, inset, mobile, hasMini, arrows);
-    const activeInset = this.activeInset = this.compactLayout ? tightInset : inset;
+    const activeInset = this.activeInset = mobile || this.compactLayout ? tightInset : inset;
     const active = activeInset === inset ? primary : welcomeWidthPlan(width, metrics.width, activeInset, mobile, hasMini, arrows);
     this.root.setAttribute('data-bv-recuo', String(activeInset));
     this.root.setAttribute('data-bv-nav-recuo', String(active.navigationInset));
@@ -4264,8 +4268,12 @@ module.exports = class Prisma extends Plugin {
     this.register(() => observer.disconnect());
     reorder();
   }
-  updateNavigation(file = this.app.workspace.getActiveFile?.()) {
-    const app = this.app, active = this.navigationReady ? file : null;
+  updateNavigation(file) {
+    const app = this.app, view = app.workspace.activeLeaf?.view;
+    if (file === undefined) file = view ? view.file : app.workspace.getActiveFile?.();
+    const active = this.navigationReady && file?.extension === 'md'
+      ? app.vault.getAbstractFileByPath(file.path) || file
+      : null;
     const cache = new Map();
     const available = path => {
       const key = path || active?.path || '';
@@ -4340,6 +4348,7 @@ module.exports = class Prisma extends Plugin {
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.schedulePrismaPage()));
     this.register(() => clearTimeout(this.prismaPageTimer));
     this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 0));
+    setFolderNavigationState(this.backRibbon, 0, false);
     this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 1));
     this.updateNavigation();
     this.controlSave = Promise.resolve();
@@ -4358,8 +4367,8 @@ module.exports = class Prisma extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
       this.refreshPrismaPage();
-      this.updateNavigation();
       this.initializeRibbon(); this.initializeMobileToolbar(); this.initializeHotkeyOrder();
+      this.updateNavigation();
     });
     if (!this.controlData.controls) await this.saveControls({ copyVisible: this.controls.copyVisible, position: this.controls.position });
   }
