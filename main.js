@@ -3054,7 +3054,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\ntexto: **Boas-vindas**\ntrecho: nenhum\nicone: sol\npng-esquerdo: nenhum\npng-direito: nenhum\nrecuo: nenhum\ncomportamento: nenhum\nescala: 100%-100%\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\ntexto: **Boas-vindas**\ntrecho: nenhum\nicone: sol\npng-esquerdo: nenhum\npng-direito: nenhum\nrecuo: nenhum\nsetas: ligado\ncomportamento: nenhum\nescala: 100%-100%\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...SearchPlugin.nativeTools.icons, limpar: ['x']
@@ -3066,14 +3066,16 @@ const DRAWINGS = {
   lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
 };
 
-function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'escala', 'trecho']); }
+function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'setas', 'escala', 'trecho']); }
 const profileValue = ProfileSettings.value;
 function options(source, configPath = '') {
   const raw = fields(source);
   const icon = (raw.icone || 'sol').toLowerCase();
   if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, sol, lua, leitura, edicao, cafe, cha, nota, cofre, relogio e um ícone da pesquisa nativa, exceto cabeçalhos.');
   const inset = (raw.recuo || 'nenhum').toLowerCase();
-  if (!/^(?:nenhum|[0-3])$/.test(inset)) throw Error('Use recuo: nenhum, 1, 2 e 3.');
+  if (!/^(?:nenhum|[1-3])$/.test(inset)) throw Error('Use recuo: nenhum, 1, 2 e 3.');
+  const arrows = (raw.setas ?? 'ligado').toLowerCase();
+  if (arrows !== 'ligado' && arrows !== 'desligado') throw Error('Use setas: ligado ou setas: desligado.');
   const behaviorText = raw.comportamento?.toLowerCase();
   if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
   const behavior = behaviorText === undefined ? undefined : !behaviorText || behaviorText === 'nenhum' ? null : behaviorText;
@@ -3092,7 +3094,7 @@ function options(source, configPath = '') {
   const scale = Number(scales[1]);
   const tightScale = Number(scales[2] ?? scales[1]);
   if (tightScale > scale) throw Error('A segunda escala deve ser igual ou menor que a primeira.');
-  return { source, configPath, profile: profileValue(raw.perfil), phrase, shortPhrase, shortSearch, scale, tightScale, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, inset: inset === 'nenhum' ? 0 : Number(inset) };
+  return { source, configPath, profile: profileValue(raw.perfil), phrase, shortPhrase, shortSearch, scale, tightScale, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, arrows: arrows === 'ligado', inset: inset === 'nenhum' ? 0 : Number(inset) };
 }
 
 function imageTarget(value) {
@@ -3360,6 +3362,8 @@ class Welcome extends MarkdownRenderChild {
     const usesShortText = this.renderedShortPhrase || !!this.phrase.querySelector('[data-prisma-using-short-text]');
     const images = [this.left, this.right];
     const applyScale = compact => {
+      const iconSize = 32 * (compact ? tightScale : scale) / 100;
+      this.root.style.setProperty('--bv-icon-size', iconSize + 'px');
       for (const [index, image] of images.entries()) {
         image.style.scale = compact ? String(tightScale / scale) : '';
         image.style.transformOrigin = compact ? (index === 0 ? 'left center' : 'right center') : '';
@@ -3419,13 +3423,13 @@ class Welcome extends MarkdownRenderChild {
     const top = welcomeNavigationTop(this.root, target);
     if (top !== null) this.root.style.setProperty('--bv-nav-top', top + 'px');
     for (const [index, { slot, button }] of this.navigation.entries()) {
-      slot.hidden = !this.hasPhrase || !!failed || top === null;
+      slot.hidden = this.effectiveOptions?.arrows === false || !this.hasPhrase || !!failed || top === null;
       slot.style.marginBlockStart = '0px'; slot.style.translate = 'none';
       slot.style.gridArea = 'auto'; slot.style.top = 'var(--bv-nav-top)';
       button.disabled = !this.neighbours?.[index];
     }
     const obstacles = this.root.classList.contains('bv-hide-pngs') ? [this.icon] : [this.icon, this.left, this.right];
-    if (top !== null && this.hasPhrase && !failed && !welcomeNavigationFits(this.root, target, this.navigation, obstacles)) {
+    if (this.effectiveOptions?.arrows !== false && top !== null && this.hasPhrase && !failed && !welcomeNavigationFits(this.root, target, this.navigation, obstacles)) {
       for (const { slot } of this.navigation) slot.hidden = true;
     }
   }
@@ -3439,23 +3443,29 @@ class Welcome extends MarkdownRenderChild {
     const requestedInset = this.effectiveOptions?.inset || 0;
     const mobile = !!require('obsidian').Platform?.isMobile;
     const inset = this.layoutInset = welcomeLayoutInset(requestedInset, mobile);
-    const edgeDesktop = !mobile && requestedInset === 0;
-    const mobileSearch = mobile && inset <= 1 && /^!\(\(/.test(SearchPlugin.nativeTools.welcomePhrase(this.effectiveOptions?.phrase || '', inset).trim());
-    const balancedMobile = mobile && inset <= 1;
+    const isMini = inset <= 1 && SearchPlugin.nativeTools.welcomeSearchLabel(this.effectiveOptions?.phrase || '') !== null;
+    const searchInset = mobile && isMini && requestedInset <= 1 ? 1 - requestedInset : requestedInset;
+    const navigationInset = welcomeLayoutInset(searchInset, mobile);
+    this.root.setAttribute('data-bv-nav-recuo', String(searchInset));
+    const edgeDesktop = !mobile && searchInset === 0;
+    const mobileSearch = mobile && isMini;
+    const balancedMobile = mobile && navigationInset <= 1;
     const navigationWidth = balancedMobile ? 32 : edgeDesktop ? 40 : metrics.width;
-    let available = welcomeSearchWidth(width, inset === 0 && !balancedMobile ? Math.max(44, navigationWidth) : navigationWidth, inset);
+    let available = welcomeSearchWidth(width, navigationInset === 0 && !balancedMobile ? Math.max(44, navigationWidth) : navigationWidth, navigationInset);
     if (edgeDesktop) available = Math.max(0, width - 96);
     if (balancedMobile && width > 0) {
-      const navInset = inset - 1;
+      const navInset = navigationInset - 1;
       const preferredCenter = navigationWidth / 2 + (width / 2 - 33 - navigationWidth) * navInset / 3;
       const baseCenter = Math.max(20, Math.min(preferredCenter, (width - 56 - 180) / 2));
-      const center = inset === 0 ? Math.max(22, baseCenter - 12) : baseCenter;
+      const center = navigationInset === 0 ? Math.max(22, baseCenter - 12) : baseCenter;
       available = Math.max(0, width - 2 * center - 56);
       this.root.style.setProperty('--bv-search-nav-center', center + 'px');
     } else this.root.style.removeProperty('--bv-search-nav-center');
+    if (this.effectiveOptions?.arrows === false) available = Math.min(width, available + (edgeDesktop ? 96 : 56));
     this.searchTooNarrow = width > 0 && available < (mobileSearch ? 156 : 140);
     if (width > 0) this.root.style.setProperty('--bv-search-width', available + 'px');
     const pngScale = (this.effectiveOptions?.scale ?? 100) / 100;
+    this.root.style.setProperty('--bv-icon-row-height', (this.icon.hidden ? 42 : Math.max(42, 32 * pngScale)) + 'px');
     this.root.classList.toggle('bv-scaled-pngs', pngScale > 1 && (!this.left.hidden || !this.right.hidden));
     for (const image of [this.left, this.right]) {
       const ratio = image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1;
@@ -3554,6 +3564,7 @@ return pe;
 })();
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
+const PRISMA_OPEN_COMMAND = 'Abrir';
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
 const ELEMENT_POSITION_CYCLE = [4, 1, 0, 2, 3];
@@ -3744,9 +3755,10 @@ class ElementControls extends ElementComponent {
         setFolderNavigationState(button, navigation, !!this.plugin.navigationAvailability?.[navigation]);
         continue;
       }
-      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : matches('abrir-pagina-plugin', 'Abrir a página do plugin', pageLabel, this.plugin.prismaVersionLabel, 'Prisma') ? pageLabel : null;
+      const opensPrisma = matches('abrir-pagina-plugin', PRISMA_OPEN_COMMAND, 'Abrir a página do plugin', pageLabel, this.plugin.prismaVersionLabel, 'Prisma');
+      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : opensPrisma ? this.plugin.manifest.name + ': ' + PRISMA_OPEN_COMMAND : null;
       if (!label) continue;
-      if (label === pageLabel) button.classList.toggle('prisma-page-note', !!this.plugin.prismaPage);
+      if (opensPrisma) button.classList.toggle('prisma-page-note', !!this.plugin.prismaPage);
       if (title !== label) button.setAttribute('aria-label', label);
       if (button.hasAttribute('title') && button.getAttribute('title') !== label) button.setAttribute('title', label);
     }
@@ -4030,11 +4042,11 @@ class ElementControls extends ElementComponent {
       const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(source);
       if (frontmatter) {
         try {
-          value = require('obsidian').parseYaml(frontmatter[1])?.posicionamento;
-          if (typeof value === 'number') value = /^posicionamento:[ \t]*([0-9](?:\.[0-9])?)[ \t]*(?:#.*)?\r?$/m.exec(frontmatter[1])?.[1] ?? value;
+          value = require('obsidian').parseYaml(frontmatter[1])?.posicionar;
+          if (typeof value === 'number') value = /^posicionar:[ \t]*([0-9](?:\.[0-9])?)[ \t]*(?:#.*)?\r?$/m.exec(frontmatter[1])?.[1] ?? value;
         } catch (_) {}
       }
-    } else value = this.app.metadataCache.getFileCache(view.file)?.frontmatter?.posicionamento;
+    } else value = this.app.metadataCache.getFileCache(view.file)?.frontmatter?.posicionar;
     const position = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';
     return /^[0-9](?:\.[0-9])?$/.test(position) ? position : this.position === 4 ? '0' : this.position;
   }
@@ -4218,7 +4230,7 @@ module.exports = class Prisma extends Plugin {
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
-    const names = ['Abrir a página do plugin', 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
+    const names = [PRISMA_OPEN_COMMAND, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -4312,7 +4324,7 @@ module.exports = class Prisma extends Plugin {
       await this.saveData(this.controlData);
     }
     this.prismaVersionLabel = this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version;
-    this.addCommand({ id: 'abrir-pagina-plugin', name: 'Abrir a página do plugin', icon: 'pyramid', callback: () => this.openPrismaPage() });
+    this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', callback: () => this.openPrismaPage() });
     this.pageRibbon = this.addRibbonIcon('pyramid', this.prismaVersionLabel, () => this.openPrismaPage());
     this.refreshPrismaPage();
     for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
