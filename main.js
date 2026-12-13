@@ -95,7 +95,7 @@ const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, 
 const LANGUAGE = 'pesquisa-nativa';
 const DEFAULT_FAVORITE = 'https://community.obsidian.md/plugins/prisma';
 const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
-const INSERT = '```pesquisa-nativa\nperfil: nenhum\nfoco: desligado\ntexto: Pesquisar na nota\ntrecho: nenhum\nelementos: todos\ninvertido: falso\nfavorito: [Pedro Azevedo](https://pedromx.com)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\n```\n';
+const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: todos\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const DEFAULT_TEXT = 'Pesquisar na nota';
 const linkContentCache = new WeakMap();
 const nativeEditorClasses = new WeakMap();
@@ -146,7 +146,7 @@ function silenceHoverHints(root) {
     element.removeAttribute('aria-label');
   }
 }
-function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'foco', 'foco-escrita', 'foco-leitura', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'inverter', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'foco', 'texto', 'trecho', 'elementos', 'pagina-inicial', 'favorito', 'invertido', 'n1-6', 's1-6']); }
+function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'pagina-inicial', 'favorito', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 's' + number])], ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'pagina-inicial', 'favorito', 'n1-6', 's1-6']); }
 function boxText(source) {
   return configFields(source).texto || DEFAULT_TEXT;
 }
@@ -274,13 +274,8 @@ function boxOptions(source, configPath = '') {
   for (const element of boxElements(source)) if (/^[ns][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
   const placeholder = fields.texto || DEFAULT_TEXT;
   const shortPlaceholder = ProfileSettings.shortText(placeholder, ProfileSettings.alternativeText(fields.trecho));
-  let focus;
-  if (fields.foco !== undefined) {
-    const value = fields.foco.toLowerCase();
-    if (value !== 'ligado' && value !== 'desligado') throw Error('Use foco: ligado ou foco: desligado.');
-    focus = value === 'ligado';
-  }
-  return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido ?? fields.inverter, 'invertido'), profile: profileValue(fields.perfil), focusWriting: focus ?? focusValue(fields['foco-escrita'], 'foco-escrita'), focusReading: focus ?? focusValue(fields['foco-leitura'], 'foco-leitura') };
+  const focus = focusValue(fields.foco, 'foco');
+  return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido, 'invertido'), profile: profileValue(fields.perfil), focus };
 }
 function focusValue(value, field) {
   const text = (value || '').trim().toLocaleLowerCase('pt-BR');
@@ -289,12 +284,12 @@ function focusValue(value, field) {
   throw new Error('Use ' + field + ': verdadeiro ou ' + field + ': falso.');
 }
 const profileBlocks = text => ProfileSettings.blocks(text, LANGUAGE);
-async function firstFocusTarget(plugin, source, path, mode) {
+async function firstFocusTarget(plugin, source, path) {
   for (const block of profileBlocks(source)) {
     try {
       const local = boxOptions(block.source, path);
       const options = await plugin.resolveProfile(local, path) || local;
-      if (mode === 'preview' ? options.focusReading : options.focusWriting) return { ...block, line: block.line - 1 };
+      if (options.focus) return { ...block, line: block.line - 1 };
     } catch (_) {}
   }
   return null;
@@ -355,7 +350,7 @@ class SearchAutofocus {
       state.fileSource ??= this.app.vault?.cachedRead?.(state.view.file).catch(() => null);
       savedSource = await state.fileSource;
       const first = state.force ? referenceBlock(source, state.referenceProfile) : null;
-      target = state.force ? first ? { ...first, line: first.line - 1 } : null : await firstFocusTarget(this.plugin, source, state.path, state.mode);
+      target = state.force ? first ? { ...first, line: first.line - 1 } : null : await firstFocusTarget(this.plugin, source, state.path);
     }
     catch (_) { state.cleanup(); return; }
     if (!this.valid(state)) { state.cleanup(); return; }
@@ -1216,12 +1211,14 @@ class SearchBox extends MarkdownRenderChild {
     });
   }
   fitSearchText() {
-    if (this.disposed || !this.input?.isConnected || !this.input.clientWidth) return;
+    if (this.disposed || !this.input?.isConnected) return;
     const input = this.input, win = input.ownerDocument.defaultView, style = win.getComputedStyle(input);
+    if (!input.clientWidth && !input.closest?.('.boas-vindas')) return;
     const width = searchTextWidth(input, style);
     const measure = textMeasure(input);
     const short = this.remoteReference?.shortPlaceholder || this.effectiveOptions.shortPlaceholder;
-    const usesShortText = !!short && (Platform?.isMobile || measure(this.placeholder) > width);
+    const delta = Number.parseFloat(style.getPropertyValue('--bv-primary-width-delta')) || 0;
+    const usesShortText = !!short && (Platform?.isMobile || measure(this.placeholder) > width + delta);
     if (input.closest?.('.boas-vindas')) input.toggleAttribute('data-prisma-using-short-text', usesShortText);
     const text = usesShortText ? short : this.placeholder;
     input.style.setProperty('--pn-placeholder-width', Math.ceil(measure(Platform?.isMobile && short ? short : this.placeholder)) + 'px');
@@ -2069,7 +2066,7 @@ class FloatingNavigation {
     state.pending.add(render); this.plugin.addChild(owner);
     try {
       await MarkdownRenderer.render(this.app, source, preview, file.path, owner);
-      const focus = !subpath && !preserveScroll ? await firstFocusTarget(this.plugin, source, file.path, 'preview') : null;
+      const focus = !subpath && !preserveScroll ? await firstFocusTarget(this.plugin, source, file.path) : null;
       if (state.closed || request !== state.generation || !popup.isConnected) { this.discard(render); return; }
       this.discard(state.current); state.current = render; state.original.style.display = 'none'; host.style.display = '';
       if (subpath) {
@@ -2969,7 +2966,7 @@ class RelogioTransparente extends Plugin {
   insertClock(editor) {
     const pos = editor.getCursor("from");
     const prefix = pos.ch > 0 ? "\n" : "";
-    editor.replaceSelection(`${prefix}\`\`\`${LANGUAGE}\nperfil: nenhum\nlinhas: verdadeiro\najuste: 0ms\nformato: 24h\nfuso: UTC-03:00\n\`\`\`\n`);
+    editor.replaceSelection(`${prefix}\`\`\`${LANGUAGE}\nperfil: nenhum\najuste: 0ms\nformato: 24h\nfuso: UTC-03:00\nlinhas: verdadeiro\n\`\`\`\n`);
   }
 
   async resolveProfile(options, sourcePath, visited = new Set()) { return ProfileSettings.resolve(this, options, sourcePath, LANGUAGE, parseOptions, rawOptions, visited); }
@@ -3054,7 +3051,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\ntexto: **Boas-vindas**\ntrecho: nenhum\nicone: sol\npng-esquerdo: nenhum\npng-direito: nenhum\nrecuo: nenhum\nsetas: ligado\ncomportamento: nenhum\nescala: 100%-100%\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\ncomportamento: nenhum\nrecuo: 0\nescala: 150%-125%\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...SearchPlugin.nativeTools.icons, limpar: ['x']
@@ -3072,10 +3069,11 @@ function options(source, configPath = '') {
   const raw = fields(source);
   const icon = (raw.icone || 'sol').toLowerCase();
   if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, sol, lua, leitura, edicao, cafe, cha, nota, cofre, relogio e um ícone da pesquisa nativa, exceto cabeçalhos.');
-  const inset = (raw.recuo || 'nenhum').toLowerCase();
-  if (!/^(?:nenhum|[1-3])$/.test(inset)) throw Error('Use recuo: nenhum, 1, 2 e 3.');
-  const arrows = (raw.setas ?? 'ligado').toLowerCase();
-  if (arrows !== 'ligado' && arrows !== 'desligado') throw Error('Use setas: ligado ou setas: desligado.');
+  const insets = /^([0-3])(?:-([0-3]))?$/.exec(raw.recuo ?? '0');
+  if (!insets) throw Error('Use recuo de 0 a 3 ou um par como recuo: 0-1.');
+  const inset = Number(insets[1]), tightInset = Number(insets[2] ?? insets[1]);
+  const arrows = (raw.setas ?? 'verdadeiro').toLowerCase();
+  if (arrows !== 'verdadeiro' && arrows !== 'falso') throw Error('Use setas: verdadeiro ou setas: falso.');
   const behaviorText = raw.comportamento?.toLowerCase();
   if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
   const behavior = behaviorText === undefined ? undefined : !behaviorText || behaviorText === 'nenhum' ? null : behaviorText;
@@ -3088,13 +3086,13 @@ function options(source, configPath = '') {
   const shortSearch = searchLabel === null ? '' : ProfileSettings.shortText(searchLabel || 'Pesquisa', alternativeLabel ?? alternative);
   const shortPhrase = searchLabel === null && ProfileSettings.shortText(plainText(welcomeText), plainText(alternative)) ? alternative : '';
   if (shortPhrase) SearchPlugin.nativeTools.welcomePhrase(shortPhrase);
-  const scaleText = raw.escala ?? '100%-100%';
+  const scaleText = raw.escala ?? '150%-125%';
   const scales = /^(100|125|150|175|200)%(?:-(100|125|150|175|200)%)?$/.exec(scaleText);
   if (!scales) throw Error('Use escala com valores de 100%, 125%, 150%, 175% ou 200%, como 200%-150%.');
   const scale = Number(scales[1]);
   const tightScale = Number(scales[2] ?? scales[1]);
   if (tightScale > scale) throw Error('A segunda escala deve ser igual ou menor que a primeira.');
-  return { source, configPath, profile: profileValue(raw.perfil), phrase, shortPhrase, shortSearch, scale, tightScale, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, arrows: arrows === 'ligado', inset: inset === 'nenhum' ? 0 : Number(inset) };
+  return { source, configPath, profile: profileValue(raw.perfil), phrase, shortPhrase, shortSearch, scale, tightScale, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, arrows: arrows === 'verdadeiro', inset, tightInset };
 }
 
 function imageTarget(value) {
@@ -3182,6 +3180,25 @@ function welcomeSearchWidth(width, sideWidth, inset) {
   const gap = 8;
   const leftCenter = sideWidth / 2 + (width / 2 - 33 - sideWidth) * inset / 3;
   return Math.max(0, width - 2 * leftCenter - 40 - 2 * gap);
+}
+function welcomeWidthPlan(width, sideWidth, inset, mobile, hasMini, arrows) {
+  const navigationInset = mobile && hasMini && inset <= 1 ? 1 - inset : inset;
+  const layoutInset = welcomeLayoutInset(navigationInset, mobile);
+  const edgeDesktop = !mobile && navigationInset === 0;
+  const balancedMobile = mobile && layoutInset <= 1;
+  const navigationWidth = balancedMobile ? 32 : edgeDesktop ? 40 : sideWidth;
+  let available = welcomeSearchWidth(width, layoutInset === 0 && !balancedMobile ? Math.max(44, navigationWidth) : navigationWidth, layoutInset);
+  let center = null;
+  if (edgeDesktop) available = Math.max(0, width - 96);
+  if (balancedMobile && width > 0) {
+    const preferred = navigationWidth / 2 + (width / 2 - 33 - navigationWidth) * (layoutInset - 1) / 3;
+    const base = Math.max(20, Math.min(preferred, (width - 56 - 180) / 2));
+    center = layoutInset === 0 ? Math.max(22, base - 12) : base;
+    available = Math.max(0, width - 2 * center - 56);
+  }
+  if (!arrows) available = Math.min(width, available + (edgeDesktop ? 96 : 56));
+  if (mobile && hasMini && navigationInset === 0) available = Math.min(available, Math.max(0, width - 16));
+  return { navigationInset, balancedMobile, available, center };
 }
 function welcomeNavigationTop(root, target) {
   if (!root?.isConnected || !target?.isConnected) return null;
@@ -3287,7 +3304,6 @@ class Welcome extends MarkdownRenderChild {
     this.hasPhrase = !!effective.phrase;
     this.neighbours = SearchPlugin.nativeTools.folderNeighbours(this.plugin.app.vault.getAbstractFileByPath(this.sourcePath));
     this.navigation.forEach(({ slot, button }, index) => { if (!this.hasPhrase || this.phraseError) slot.hidden = true; button.disabled = !this.neighbours[index]; });
-    this.root.setAttribute('data-bv-recuo', String(effective.inset));
     if (this.iconName !== effective.icon) {
       this.icon.empty(); const svg = iconElement(this.root.ownerDocument, effective.icon);
       if (svg) this.icon.appendChild(svg);
@@ -3348,7 +3364,7 @@ class Welcome extends MarkdownRenderChild {
   }
   useShortPhrase() {
     const options = this.effectiveOptions;
-    const available = Number.parseFloat(this.root.style.getPropertyValue('--bv-search-width'));
+    const available = this.primarySearchWidth;
     const width = Math.min(this.phrase.clientWidth, Number.isFinite(available) ? available : this.phrase.clientWidth);
     return !!(options?.shortPhrase &&
       (require('obsidian').Platform?.isMobile || width > 0 && this.fullPhraseWidth > width));
@@ -3360,36 +3376,38 @@ class Welcome extends MarkdownRenderChild {
     const { phrase = '', scale = 100, tightScale = scale } = this.effectiveOptions || {};
     const hasSearch = !!input || SearchPlugin.nativeTools.welcomeSearchLabel(phrase) !== null;
     const usesShortText = this.renderedShortPhrase || !!this.phrase.querySelector('[data-prisma-using-short-text]');
+    if (!!this.compactLayout !== usesShortText) {
+      this.compactLayout = usesShortText;
+      this.updateLayout();
+    }
     const images = [this.left, this.right];
     const applyScale = compact => {
       const iconSize = 32 * (compact ? tightScale : scale) / 100;
       this.root.style.setProperty('--bv-icon-size', iconSize + 'px');
       for (const [index, image] of images.entries()) {
         image.style.scale = compact ? String(tightScale / scale) : '';
-        image.style.transformOrigin = compact ? (index === 0 ? 'left center' : 'right center') : '';
+        const innerAligned = this.activeInset === 3;
+        image.style.transformOrigin = compact ? ((index === 0) === innerAligned ? 'right center' : 'left center') : '';
       }
     };
     const imagesFit = () => {
       const bounds = this.root.getBoundingClientRect();
       const icon = this.icon.hidden ? null : this.icon.getBoundingClientRect();
       const [left, right] = images.map(image => image.hidden ? null : image.getBoundingClientRect());
-      return (!left || (left.left >= bounds.left - 1 && left.right <= (icon?.width ? icon.left - 8 : bounds.right))) &&
-        (!right || (right.right <= bounds.right + 1 && right.left >= (icon?.width ? icon.right + 8 : bounds.left))) &&
+      return (!left || (left.left >= bounds.left - 1 && left.right <= (icon?.width ? icon.left - 7.5 : bounds.right))) &&
+        (!right || (right.right <= bounds.right + 1 && right.left >= (icon?.width ? icon.right + 7.5 : bounds.left))) &&
         (!left || !right || right.left - left.right >= 8);
     };
     const useCompact = usesShortText && tightScale < scale;
     applyScale(useCompact);
-    let fits = hasSearch
+    const fits = hasSearch && !usesShortText && this.activeInset !== 3
       ? (input?.clientWidth > 0 ? SearchPlugin.nativeTools.fitsSearchText(input, '1234567890123456') : width >= 344 && width * 96 >= height * 344)
       : imagesFit();
-    if (!fits && tightScale < scale) {
-      if (!useCompact) applyScale(true);
-      fits = imagesFit();
-    }
     this.root.classList.toggle('bv-hide-pngs', !fits);
   }
   syncNavigation() {
     if (this.disposed || !this.navigation) return;
+    this.syncPngVisibility();
     const requiredWidth = SearchPlugin.nativeTools.fitWelcomeLabels(this.phrase);
     if (requiredWidth !== undefined && this.effectiveOptions?.shortPhrase &&
         this.renderedPhrase === this.effectiveOptions.phrase && this.phraseRenderRequest !== this.request) {
@@ -3410,7 +3428,6 @@ class Welcome extends MarkdownRenderChild {
         if (Math.abs(left - current) > .1) node.style.translate = left + 'px 0';
       }
     }
-    this.syncPngVisibility();
     if (!this.miniReady && this.root.classList.contains('bv-mini-settling') && this.root.clientWidth > 0 &&
         (toolbar || this.phrase.querySelector('.pn-search-reference, .pn-config-error, .bv-error') || this.phraseError) &&
         [this.left, this.right].every(image => image.hidden || !image.hasAttribute('src') || image.complete)) {
@@ -3440,30 +3457,23 @@ class Welcome extends MarkdownRenderChild {
     const metrics = sideMetrics(ratio);
     this.root.style.setProperty('--bv-side-width', metrics.width + 'px');
     const width = this.root.clientWidth || this.root.getBoundingClientRect().width;
-    const requestedInset = this.effectiveOptions?.inset || 0;
+    const { inset = 0, tightInset = inset, phrase = '', arrows = true } = this.effectiveOptions || {};
     const mobile = !!require('obsidian').Platform?.isMobile;
-    const inset = this.layoutInset = welcomeLayoutInset(requestedInset, mobile);
-    const isMini = inset <= 1 && SearchPlugin.nativeTools.welcomeSearchLabel(this.effectiveOptions?.phrase || '') !== null;
-    const searchInset = mobile && isMini && requestedInset <= 1 ? 1 - requestedInset : requestedInset;
-    const navigationInset = welcomeLayoutInset(searchInset, mobile);
-    this.root.setAttribute('data-bv-nav-recuo', String(searchInset));
-    const edgeDesktop = !mobile && searchInset === 0;
-    const mobileSearch = mobile && isMini;
-    const balancedMobile = mobile && navigationInset <= 1;
-    const navigationWidth = balancedMobile ? 32 : edgeDesktop ? 40 : metrics.width;
-    let available = welcomeSearchWidth(width, navigationInset === 0 && !balancedMobile ? Math.max(44, navigationWidth) : navigationWidth, navigationInset);
-    if (edgeDesktop) available = Math.max(0, width - 96);
-    if (balancedMobile && width > 0) {
-      const navInset = navigationInset - 1;
-      const preferredCenter = navigationWidth / 2 + (width / 2 - 33 - navigationWidth) * navInset / 3;
-      const baseCenter = Math.max(20, Math.min(preferredCenter, (width - 56 - 180) / 2));
-      const center = navigationInset === 0 ? Math.max(22, baseCenter - 12) : baseCenter;
-      available = Math.max(0, width - 2 * center - 56);
-      this.root.style.setProperty('--bv-search-nav-center', center + 'px');
-    } else this.root.style.removeProperty('--bv-search-nav-center');
-    if (this.effectiveOptions?.arrows === false) available = Math.min(width, available + (edgeDesktop ? 96 : 56));
-    this.searchTooNarrow = width > 0 && available < (mobileSearch ? 156 : 140);
-    if (width > 0) this.root.style.setProperty('--bv-search-width', available + 'px');
+    const hasMini = SearchPlugin.nativeTools.welcomeSearchLabel(phrase) !== null;
+    this.layoutInset = welcomeLayoutInset(inset, mobile);
+    const primary = welcomeWidthPlan(width, metrics.width, inset, mobile, hasMini, arrows);
+    const activeInset = this.activeInset = this.compactLayout ? tightInset : inset;
+    const active = activeInset === inset ? primary : welcomeWidthPlan(width, metrics.width, activeInset, mobile, hasMini, arrows);
+    this.root.setAttribute('data-bv-recuo', String(activeInset));
+    this.root.setAttribute('data-bv-nav-recuo', String(active.navigationInset));
+    if (active.center !== null) this.root.style.setProperty('--bv-search-nav-center', active.center + 'px');
+    else this.root.style.removeProperty('--bv-search-nav-center');
+    this.primarySearchWidth = primary.available;
+    this.searchTooNarrow = width > 0 && primary.available < (mobile && hasMini ? 156 : 140);
+    if (width > 0) {
+      this.root.style.setProperty('--bv-search-width', active.available + 'px');
+      this.root.style.setProperty('--bv-primary-width-delta', (primary.available - active.available) + 'px');
+    }
     const pngScale = (this.effectiveOptions?.scale ?? 100) / 100;
     this.root.style.setProperty('--bv-icon-row-height', (this.icon.hidden ? 42 : Math.max(42, 32 * pngScale)) + 'px');
     this.root.classList.toggle('bv-scaled-pngs', pngScale > 1 && (!this.left.hidden || !this.right.hidden));
@@ -3477,12 +3487,11 @@ class Welcome extends MarkdownRenderChild {
       image.style.setProperty('--bv-image-height', height + 'px');
       const slot = image.parentElement;
       if (pngScale !== 1 && !image.hidden) slot.style.width = Math.max(32, scaledWidth) + 'px';
-      else if (balancedMobile) slot.style.width = Math.max(32, size.width) + 'px';
+      else if (active.balancedMobile) slot.style.width = Math.max(32, size.width) + 'px';
       else slot.style.removeProperty('width');
       if (height > 42 && !image.hidden) slot.style.height = height + 'px';
       else slot.style.removeProperty('height');
     }
-    this.syncPngVisibility();
   }
   onunload() { this.disposed = true; this.request = null; this.plugin.elements.delete(this); this.root?.remove(); }
 }
@@ -4098,7 +4107,7 @@ class ElementControls extends ElementComponent {
         task.cleanup(); return;
       }
       if (this.plugin.search.navigation.isDirected(task)) { task.cleanup(); return; }
-      const focus = await SearchPlugin.nativeTools.firstFocusTarget(this.plugin.search, source, task.path, task.mode);
+      const focus = await SearchPlugin.nativeTools.firstFocusTarget(this.plugin.search, source, task.path);
       if (focus || !valid()) { task.cleanup(); return; }
       const lines = source.split(/\r\n?|\n/);
       const point = SearchPlugin.nativeTools.welcomePositionPoint(source, task.position);
