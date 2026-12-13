@@ -453,3 +453,14 @@ body .prisma-page-note, body .prisma-page-note .menu-item-icon { color: var(--te
 .markdown-preview-view .boas-vindas .pn-generic-search .pn-search { box-sizing: border-box; }
 
 .boas-vindas.bv-mini-settling > .bv-phrase { min-height: 40px; visibility: hidden; }
+
+.boas-vindas[data-bv-recuo="3"] > .bv-side.bv-left {
+  left: calc(50cqi - max(21px, var(--bv-icon-size, 32px) / 2) - 8px);
+  transform: translateX(-100%);
+  justify-content: flex-end;
+}
+.boas-vindas[data-bv-recuo="3"] > .bv-side.bv-right {
+  right: calc(50cqi - max(21px, var(--bv-icon-size, 32px) / 2) - 8px);
+  transform: translateX(100%);
+  justify-content: flex-start;
+}
