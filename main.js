@@ -2198,7 +2198,7 @@ class SearchNavigation {
     record.loading = false;
     if (this.records.get(leaf) !== record || !this.plugin.running) return;
     if (this.app.workspace.activeLeaf === leaf && leaf.view?.file?.path === record.path) {
-      this.plugin.controls?.plugin.updateNavigation(leaf.view.file);
+      this.plugin.controls?.plugin.updateNavigation();
       if (record.welcomeTransition) this.plugin.autofocus?.suppressCoordinates({ leaf });
       if (leaf.view.getMode?.() === 'source') this.scheduleWritingCursor(leaf, false);
       else if (leaf.view.getMode?.() === 'preview') {
@@ -3580,7 +3580,7 @@ const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHov
 const PRISMA_OPEN_COMMAND = 'Abrir';
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
-const ELEMENT_POSITION_CYCLE = [4, 1, 0, 2, 3];
+const ELEMENT_POSITION_CYCLE = [4, 1, 2, 3, 0];
 function renderedSectionText(heading, level) {
   try {
     const host = heading.closest('.markdown-preview-view, .markdown-embed-content, .hover-popover');
@@ -3689,7 +3689,7 @@ class ElementControls extends ElementComponent {
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
     this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar os copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.togglePosition() });
-    this.registerEvent(this.app.workspace.on('file-open', file => { this.sync(false, file); this.enter(true); }));
+    this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
     this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
     this.plugin.registerMarkdownPostProcessor((element, context) => this.trackHeadings(element, context));
@@ -3727,6 +3727,7 @@ class ElementControls extends ElementComponent {
     for (const doc of this.documents.keys()) this.updateMobileRibbon(doc.body);
   }
   updateMobileRibbon(root) {
+    const availability = this.plugin.navigationAvailabilityByDocument?.get(root?.ownerDocument);
     if (!root?.ownerDocument?.body?.classList.contains('is-mobile')) return;
     const entries = new Set(root.querySelectorAll?.('.menu-item') || []);
     const containing = root.closest?.('.menu-item'); if (containing) entries.add(containing);
@@ -3741,7 +3742,7 @@ class ElementControls extends ElementComponent {
       }
       const navigation = text === 'Avançar' ? 1 : text === 'Voltar' ? 0 : null;
       if (navigation !== null) {
-        setFolderNavigationState(entry, navigation, !!this.plugin.navigationAvailability?.[navigation]);
+        setFolderNavigationState(entry, navigation, !!availability?.[navigation]);
         continue;
       }
       const position = ELEMENT_POSITIONS.includes(text);
@@ -3765,7 +3766,7 @@ class ElementControls extends ElementComponent {
       const pageLabel = this.plugin.app.workspace.leftRibbon?.items?.find(item => item.buttonEl === this.plugin.pageRibbon)?.title || this.plugin.manifest.name + ' ' + this.plugin.manifest.version;
       const navigation = matches('avancar-nota', 'Avançar') ? 1 : matches('voltar-nota', 'Voltar') ? 0 : null;
       if (navigation !== null) {
-        setFolderNavigationState(button, navigation, !!this.plugin.navigationAvailability?.[navigation]);
+        setFolderNavigationState(button, navigation, !!availability?.[navigation]);
         continue;
       }
       const opensPrisma = matches('abrir-pagina-plugin', PRISMA_OPEN_COMMAND, 'Abrir a página do plugin', pageLabel, this.plugin.prismaVersionLabel, 'Prisma');
@@ -3783,7 +3784,7 @@ class ElementControls extends ElementComponent {
       button.classList.toggle('prisma-position-ribbon', !!item && item.buttonEl === this.positionRibbon);
       button.classList.toggle('prisma-page-note', !!this.plugin.prismaPage && item?.buttonEl === this.plugin.pageRibbon);
       const step = item && [this.plugin.backRibbon, this.plugin.advanceRibbon].indexOf(item.buttonEl);
-      if (step === 0 || step === 1) setFolderNavigationState(button, step, !!this.plugin.navigationAvailability?.[step]);
+      if (step === 0 || step === 1) setFolderNavigationState(button, step, !!availability?.[step]);
       else if (button.hasAttribute('data-prisma-folder-step')) {
         button.removeAttribute('data-prisma-folder-step');
         button.removeAttribute('aria-disabled');
@@ -3793,9 +3794,9 @@ class ElementControls extends ElementComponent {
     }
   }
   save() { this.plugin.saveControls({ copyVisible: this.copyVisible, position: this.position }); }
-  sync(refresh = false, file) {
+  sync(refresh = false) {
     if (!this.running) return;
-    this.plugin.updateNavigation?.(file);
+    this.plugin.updateNavigation?.();
     if (this.plugin.prefersBeta?.()) { this.plugin.unload(); return; }
     for (const state of this.documents.values()) if (state.target && this.isEditingSection(state.target, state.heading)) this.hide(state);
     const external = externalCopier(this.app), changed = this.external !== external;
@@ -3833,6 +3834,10 @@ class ElementControls extends ElementComponent {
     const ownerKey = Symbol.for('prisma-element-controls');
     const owners = doc[ownerKey] ||= new Set(); owners.add(this);
     this.updateMobileRibbon(doc.body);
+    if (doc.defaultView) this.registerDomEvent(doc.defaultView, 'focus', () => {
+      this.plugin.navigationDocument = doc;
+      this.plugin.updateNavigation();
+    });
     const Observer = doc.defaultView?.MutationObserver;
     if (Observer) {
       const observer = new Observer(records => {
@@ -4268,44 +4273,61 @@ module.exports = class Prisma extends Plugin {
     this.register(() => observer.disconnect());
     reorder();
   }
-  updateNavigation(file) {
-    const app = this.app, view = app.workspace.activeLeaf?.view;
-    if (file === undefined) file = view ? view.file : app.workspace.getActiveFile?.();
-    const active = this.navigationReady && file?.extension === 'md'
-      ? app.vault.getAbstractFileByPath(file.path) || file
-      : null;
+  navigationLeaf(doc) {
+    if (!doc) return null;
+    const workspace = this.app.workspace, active = workspace.activeLeaf;
+    const leaves = workspace.getLeavesOfType('markdown');
+    const belongsToDocument = leaf => leaf?.view?.containerEl?.ownerDocument === doc;
+    if (belongsToDocument(active) && leaves.includes(active)) {
+      if (active.view.file?.extension === 'md') this.navigationLeaves.set(doc, active);
+      return active;
+    }
+    const previous = this.navigationLeaves.get(doc);
+    if (belongsToDocument(previous) && leaves.includes(previous) && previous.view.file?.extension === 'md') return previous;
+    const local = leaves.filter(leaf => belongsToDocument(leaf) && leaf.view.file?.extension === 'md');
+    const next = local.find(leaf => leaf.containerEl?.classList.contains('mod-active')) || local[0];
+    if (next) this.navigationLeaves.set(doc, next);
+    return next || null;
+  }
+  openFolderStep(index, doc = this.navigationDocument) {
+    const workspace = this.app.workspace;
+    const leaf = this.navigationLeaf(doc || workspace.activeLeaf?.view?.containerEl?.ownerDocument);
+    if (!leaf?.view.file) return;
+    if (workspace.activeLeaf !== leaf) workspace.setActiveLeaf?.(leaf, { focus: false });
+    return SearchPlugin.nativeTools.navigateSibling(this.app, index, null, leaf.view.file.path);
+  }
+  updateNavigation() {
+    const app = this.app;
     const cache = new Map();
     const available = path => {
-      const key = path || active?.path || '';
-      if (!key) return [false, false];
-      if (!cache.has(key)) {
-        const file = app.vault.getAbstractFileByPath(key) || app.metadataCache.getFirstLinkpathDest(key, key);
-        cache.set(key, SearchPlugin.nativeTools.folderNeighbours(file).map(Boolean));
+      if (!path) return [false, false];
+      if (!cache.has(path)) {
+        const file = app.vault.getAbstractFileByPath(path) || app.metadataCache.getFirstLinkpathDest(path, path);
+        cache.set(path, SearchPlugin.nativeTools.folderNeighbours(file).map(Boolean));
       }
-      return cache.get(key);
+      return cache.get(path);
     };
-    this.navigationAvailability = SearchPlugin.nativeTools.folderNeighbours(active).map(Boolean);
-    if (active?.path) cache.set(active.path, this.navigationAvailability);
-    for (const [index, button] of [this.backRibbon, this.advanceRibbon].entries()) {
-      if (button) setFolderNavigationState(button, index, this.navigationAvailability[index]);
-    }
     const docs = new Set(this.controls?.documents?.keys() || []);
-    if (this.pageRibbon?.ownerDocument) docs.add(this.pageRibbon.ownerDocument);
+    for (const leaf of app.workspace.getLeavesOfType('markdown')) {
+      if (leaf.view.containerEl?.ownerDocument) docs.add(leaf.view.containerEl.ownerDocument);
+    }
+    for (const ribbon of [this.pageRibbon, this.backRibbon, this.advanceRibbon]) {
+      if (ribbon?.ownerDocument) docs.add(ribbon.ownerDocument);
+    }
     for (const doc of docs) {
-      const buttons = new Set(doc.querySelectorAll('[data-prisma-folder-step]'));
-      for (const button of doc.querySelectorAll('.mobile-toolbar .mobile-toolbar-option, .mobile-toolbar button')) {
-        const id = button.getAttribute('data-command-id') || button.getAttribute('data-command');
-        const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
-        const index = id === this.manifest.id + ':avancar-nota' || /(?:^|: )Avançar$/.test(title) ? 1 : id === this.manifest.id + ':voltar-nota' || /(?:^|: )Voltar$/.test(title) ? 0 : null;
-        if (index !== null) setFolderNavigationState(button, index, this.navigationAvailability[index]);
+      if (doc.hasFocus?.()) this.navigationDocument = doc;
+      const file = this.navigationReady ? this.navigationLeaf(doc)?.view.file : null;
+      const availability = available(file?.path);
+      this.navigationAvailabilityByDocument.set(doc, availability);
+      for (const [index, button] of [this.backRibbon, this.advanceRibbon].entries()) {
+        if (button?.ownerDocument === doc) setFolderNavigationState(button, index, availability[index]);
       }
       this.controls?.updateMobileRibbon(doc.body);
-      for (const button of buttons) {
-        if (!button.hasAttribute('data-prisma-folder-step')) continue;
+      for (const button of doc.querySelectorAll('[data-prisma-folder-step]')) {
         if (button.matches('.menu-item') || button === app.mobileNavbar?.ribbonMenuItemEl) continue;
         const path = button.closest('.pn-box[data-prisma-source-path]')?.getAttribute('data-prisma-source-path');
         const index = Number(button.getAttribute('data-prisma-folder-step'));
-        setFolderNavigationState(button, index, available(path)[index]);
+        setFolderNavigationState(button, index, (path ? available(path) : availability)[index]);
       }
     }
   }
@@ -4341,15 +4363,17 @@ module.exports = class Prisma extends Plugin {
       await this.saveData(this.controlData);
     }
     this.prismaVersionLabel = this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version;
-    this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', callback: () => this.openPrismaPage() });
+    this.navigationLeaves = new WeakMap();
+    this.navigationAvailabilityByDocument = new WeakMap();
+    this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.openPrismaPage() });
     this.pageRibbon = this.addRibbonIcon('pyramid', this.prismaVersionLabel, () => this.openPrismaPage());
     this.refreshPrismaPage();
     for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.schedulePrismaPage()));
     this.register(() => clearTimeout(this.prismaPageTimer));
-    this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 0));
+    this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', event => this.openFolderStep(0, event?.currentTarget?.ownerDocument || this.backRibbon?.ownerDocument));
     setFolderNavigationState(this.backRibbon, 0, false);
-    this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', () => SearchPlugin.nativeTools.navigateSibling(this.app, 1));
+    this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', event => this.openFolderStep(1, event?.currentTarget?.ownerDocument || this.advanceRibbon?.ownerDocument));
     this.updateNavigation();
     this.controlSave = Promise.resolve();
     this.search = new SearchPlugin(this.app, this.manifest);
@@ -4361,8 +4385,8 @@ module.exports = class Prisma extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-paste', (event, editor) => this.controls.handlePaste(event, editor)));
     for (const component of [this.welcome, this.clock, this.search]) this.addChild(component);
     this.addChild(this.controls);
-    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 0) });
-    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => SearchPlugin.nativeTools.navigateSibling(this.app, 1) });
+    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => this.openFolderStep(0) });
+    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => this.openFolderStep(1) });
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
