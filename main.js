@@ -586,7 +586,11 @@ async function openAction(app, action, source, sourcePath, external = target => 
     if (!app.commands.executeCommandById('switcher:open')) throw new Error('Ative o plugin nativo Troca rápida nas configurações do Obsidian.');
     return;
   }
-  if (action === 'prisma') { external(DEFAULT_FAVORITE); return; }
+  if (action === 'prisma') {
+    if (!app.commands.executeCommandById('prisma-beta:abrir-pagina-plugin') &&
+        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Abrir indisponível.');
+    return;
+  }
   if (['home', 'favorite'].includes(action) || /^[ns][1-6]$/.test(action)) {
     const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : action);
     if (action === 'favorite' && [DEFAULT_README, pluginReadmePath(app)].includes(home.target)) { external(DEFAULT_FAVORITE); return; }
@@ -2828,7 +2832,7 @@ function folderNeighbours(file) {
   const index = files.findIndex(item => item.path === file?.path);
   return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
 }
-module.exports.nativeTools = { configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { openAction, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -3592,6 +3596,16 @@ const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, Ma
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
 const PRISMA_OPEN_COMMAND = 'Abrir';
 const PRISMA_ACCESS_COMMAND = 'Acessar';
+const PRISMA_DESTINATION_COMMANDS = [
+  { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial' },
+  { field: 'favorito', action: 'favorite', name: 'Abrir favorito' },
+  ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
+    field: 'n' + (index + 1), action: 'n' + (index + 1), name: 'Abrir a ' + ordinal + ' nota'
+  })),
+  ...['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto'].map((ordinal, index) => ({
+    field: 's' + (index + 1), action: 's' + (index + 1), name: 'Abrir o ' + ordinal + ' site'
+  }))
+];
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
 const ELEMENT_POSITION_CYCLE = [4, 1, 2, 3, 0];
@@ -4196,6 +4210,20 @@ module.exports = class Prisma extends Plugin {
     }
     window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer');
   }
+  async openPrismaDestination({ field, action }) {
+    const file = this.refreshPrismaPage();
+    if (!file) throw new Error('Marque uma nota com a caixa de seleção prisma.');
+    const source = await this.app.vault.cachedRead(file);
+    const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
+    for (const block of ProfileSettings.blocks(source, 'pesquisa-nativa')) {
+      const line = block.source.match(fieldLine)?.[0];
+      if (!line) continue;
+      const value = ProfileSettings.alternativeText(ProfileSettings.fields(line, [field])[field]);
+      if (value) return SearchPlugin.nativeTools.openAction(this.app, action, line, file.path);
+      break;
+    }
+    throw new Error('Configure ' + field + ' na Pesquisa Nativa da nota marcada.');
+  }
   async accessPrisma() {
     const file = this.refreshPrismaPage();
     const openExternal = url => window.open(url, '_blank', 'noopener,noreferrer');
@@ -4309,7 +4337,7 @@ module.exports = class Prisma extends Plugin {
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
-    const names = [PRISMA_OPEN_COMMAND, PRISMA_ACCESS_COMMAND, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
+    const names = [PRISMA_OPEN_COMMAND, PRISMA_ACCESS_COMMAND, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar', ...PRISMA_DESTINATION_COMMANDS.map(({ name }) => name)];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -4444,6 +4472,13 @@ module.exports = class Prisma extends Plugin {
     this.addChild(this.controls);
     this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => this.openFolderStep(0) });
     this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => this.openFolderStep(1) });
+    for (const destination of PRISMA_DESTINATION_COMMANDS) {
+      this.addCommand({
+        id: 'abrir-destino-' + destination.field,
+        name: destination.name,
+        callback: () => this.openPrismaDestination(destination).catch(error => new ElementNotice('Prisma: ' + error.message))
+      });
+    }
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
