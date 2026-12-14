@@ -3578,6 +3578,7 @@ return pe;
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
 const PRISMA_OPEN_COMMAND = 'Abrir';
+const PRISMA_ACCESS_COMMAND = 'Acessar';
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
 const ELEMENT_POSITION_CYCLE = [4, 1, 2, 3, 0];
@@ -3675,7 +3676,7 @@ async function writeElementCopy(payload, doc) {
 class ElementControls extends ElementComponent {
   constructor(plugin) {
     super(); this.plugin = plugin; this.app = plugin.app; this.documents = new Map(); this.headings = new WeakMap(); this.positionTask = null; this.positionEntries = new WeakMap(); this.plainPaste = new WeakMap();
-    const saved = plugin.controlData?.controls || this.app.loadLocalStorage?.('prisma:controles') || {};
+    const saved = plugin.controlData?.controls || {};
     this.copyVisible = typeof saved.copyVisible === 'boolean' ? saved.copyVisible : true;
     this.position = Number.isInteger(saved.position) && saved.position >= 0 && saved.position < ELEMENT_POSITIONS.length ? saved.position : ELEMENT_POSITION_CYCLE[0];
     const controls = this;
@@ -4182,6 +4183,40 @@ module.exports = class Prisma extends Plugin {
     }
     window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer');
   }
+  async accessPrisma() {
+    const file = this.refreshPrismaPage();
+    const openExternal = url => window.open(url, '_blank', 'noopener,noreferrer');
+    if (file) {
+      const { vault, workspace } = this.app;
+      const owner = new ElementComponent();
+      const root = window.document.createElement('div');
+      let link;
+      try {
+        owner.load();
+        const source = await vault.cachedRead(file);
+        const markdown = source.replace(/^\uFEFF?---[\t ]*\r?\n(?:[^\r\n]*\r?\n)*?---[\t ]*(?:\r?\n|$)/, '')
+          .replace(/^ {0,3}(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1[`~]*[\t ]*(?:\r?\n|$)|(?![\s\S]))/gm, '');
+        await ElementRenderer.render(this.app, markdown, root, file.path, owner);
+        for (const anchor of root.querySelectorAll('a[href]')) {
+          if (anchor.matches('.tag, .footnote-link, .footnote-backref') || anchor.closest('.internal-embed, .external-embed')) continue;
+          const href = anchor.getAttribute('href');
+          if (anchor.classList.contains('internal-link')) {
+            const target = anchor.getAttribute('data-href') || href;
+            if (target) { link = { target, internal: true }; break; }
+          } else if (/^(?:https?:\/\/|mailto:|obsidian:\/\/)/i.test(href)) {
+            link = { target: href, internal: false }; break;
+          }
+        }
+      } finally {
+        owner.unload();
+      }
+      if (link) {
+        if (link.internal) return workspace.openLinkText(link.target, file.path, false);
+        return openExternal(link.target);
+      }
+    }
+    return openExternal('https://pedromx.com');
+  }
   prefersBeta() {
     if (this.manifest.id !== 'prisma') return false;
     const manager = this.app.plugins, beta = manager?.getPlugin?.('prisma-beta');
@@ -4248,7 +4283,7 @@ module.exports = class Prisma extends Plugin {
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
-    const names = [PRISMA_OPEN_COMMAND, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
+    const names = [PRISMA_OPEN_COMMAND, PRISMA_ACCESS_COMMAND, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar'];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -4335,18 +4370,18 @@ module.exports = class Prisma extends Plugin {
     if (!require('obsidian').Platform?.isMobile) return;
     const vault = this.app.vault;
     if (typeof vault.getConfig !== 'function' || typeof vault.setConfig !== 'function') return;
+    if (this.controlData.mobileToolbarOrder === 'prisma-unified-135') return;
     const current = vault.getConfig('mobileToolbarCommands');
     if (!Array.isArray(current)) return;
     const prefix = this.manifest.id + ':';
     const commands = ['abrir-pagina-plugin', 'inserir-boas-vindas', 'inserir-relogio', 'inserir-pesquisa-nativa', 'alternar-copiador', 'alternar-posicionamento', 'voltar-nota', 'avancar-nota'];
-    const ordered = [...current.filter(id => typeof id !== 'string' || !id.startsWith(prefix)), ...commands.map(id => prefix + id)];
+    const ordered = [...current.filter(id => typeof id !== 'string' || !commands.some(command => id === prefix + command)), ...commands.map(id => prefix + id)];
     try {
       if (current.length !== ordered.length || current.some((id, index) => id !== ordered[index])) {
         vault.setConfig('mobileToolbarCommands', ordered);
         this.app.mobileToolbar?.update?.();
       }
     } catch (_) { return; }
-    if (this.controlData.mobileToolbarOrder === 'prisma-unified-135') return;
     this.controlSave = this.controlSave.then(async () => {
       const data = await this.loadData() || {};
       this.controlData = { ...data, mobileToolbarInitialized: true, mobileToolbarOrder: 'prisma-unified-135' };
@@ -4357,15 +4392,11 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     this.controlData = await this.loadData() || {};
     if (this.prefersBeta()) return;
-    if (!this.controlData.positionDefault150) {
-      const saved = this.controlData.controls || this.app.loadLocalStorage?.('prisma:controles') || {};
-      this.controlData = { ...this.controlData, positionDefault150: true, controls: { ...saved, position: saved.position ?? ELEMENT_POSITION_CYCLE[0] } };
-      await this.saveData(this.controlData);
-    }
     this.prismaVersionLabel = this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version;
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.openPrismaPage() });
+    this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.accessPrisma().catch(error => { new ElementNotice('Prisma: Não foi possível acessar o link. ' + error.message); }) });
     this.pageRibbon = this.addRibbonIcon('pyramid', this.prismaVersionLabel, () => this.openPrismaPage());
     this.refreshPrismaPage();
     for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
@@ -4408,7 +4439,7 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     await this.controlSave;
     this.controlData = await this.loadData() || {};
-    this.controls?.applySaved(this.controlData.controls);
+    this.controls?.applySaved(this.controlData.controls || {});
   }
 };
 
