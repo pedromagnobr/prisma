@@ -491,6 +491,19 @@ function navigationTarget(source, field) {
   if (/^n[1-6]$/.test(field) && scheme) throw new Error('O campo ' + field + ': aceita somente link interno.');
   return { kind: scheme ? 'external' : 'internal', target };
 }
+function configuredSearchLinks(source) {
+  let fields;
+  try { fields = configFields(source); } catch (_) { return []; }
+  return Object.entries(fields).flatMap(([field, value]) => {
+    if (!['pagina-inicial', 'favorito'].includes(field) && !/^[ns][1-6]$/.test(field)) return [];
+    if (!value || /^nenhum$/i.test(value) || /^comando:/i.test(value)) return [];
+    try {
+      const { kind, target } = navigationTarget(source, field);
+      if (kind === 'external' && !/^(?:https?:\/\/|mailto:|obsidian:\/\/)/i.test(target)) return [];
+      return [{ target, internal: kind === 'internal' }];
+    } catch (_) { return []; }
+  });
+}
 const homeTarget = source => navigationTarget(source, 'pagina-inicial');
 function dailyNoteInfo(app) {
   const plugin = app.internalPlugins?.getPluginById?.('daily-notes');
@@ -2815,7 +2828,7 @@ function folderNeighbours(file) {
   const index = files.findIndex(item => item.path === file?.path);
   return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
 }
-module.exports.nativeTools = { navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -4194,12 +4207,25 @@ module.exports = class Prisma extends Plugin {
       try {
         owner.load();
         const source = await vault.cachedRead(file);
+        const destinations = new Map();
+        const placeholder = 'https://prisma.invalid/acessar/' + Math.random().toString(36).slice(2) + '/';
         const markdown = source.replace(/^\uFEFF?---[\t ]*\r?\n(?:[^\r\n]*\r?\n)*?---[\t ]*(?:\r?\n|$)/, '')
-          .replace(/^ {0,3}(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1[`~]*[\t ]*(?:\r?\n|$)|(?![\s\S]))/gm, '');
+          .replace(/^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n([\s\S]*?)(^ {0,3}\1[`~]*[\t ]*(?:\r?\n|$)|(?![\s\S]))/gm, (block, fence, language, body, end) => {
+            if (!end || language.trim() !== 'pesquisa-nativa') return '\n';
+            const links = SearchPlugin.nativeTools.configuredSearchLinks(body);
+            if (!links.length) return '\n';
+            const markers = links.map(destination => {
+              const url = placeholder + destinations.size;
+              destinations.set(url, destination);
+              return '[Prisma](<' + url + '>)';
+            });
+            return '\n' + markers.join('\n\n') + '\n\n';
+          });
         await ElementRenderer.render(this.app, markdown, root, file.path, owner);
         for (const anchor of root.querySelectorAll('a[href]')) {
           if (anchor.matches('.tag, .footnote-link, .footnote-backref') || anchor.closest('.internal-embed, .external-embed')) continue;
           const href = anchor.getAttribute('href');
+          if (destinations.has(href)) { link = destinations.get(href); break; }
           if (anchor.classList.contains('internal-link')) {
             const target = anchor.getAttribute('data-href') || href;
             if (target) { link = { target, internal: true }; break; }
