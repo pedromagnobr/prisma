@@ -440,8 +440,7 @@ body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="0"] > .bv-nav-right { right
 body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="1"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
 body:not(.is-mobile) .boas-vindas > .bv-nav button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
 
-.metadata-property[data-property-key="posicionar"] :is(.metadata-input-number, input[type="number"]),
-.metadata-property[data-property-key="posicionar"][data-property-type="number"] .metadata-property-value :is(input, [contenteditable="true"]) {
+.metadata-property[data-property-key="posicionar"].prisma-position-value-active .metadata-property-value :is(input, [contenteditable="true"], .metadata-input-number) {
   color: var(--text-accent, var(--interactive-accent)) !important;
 }
 
