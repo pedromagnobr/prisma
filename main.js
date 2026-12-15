@@ -2694,9 +2694,7 @@ function sectionCopyButton(doc, controls, target, owner) {
     if (copying || !controls.running || !controls.copyVisible || externalCopier(controls.app)) return;
     copying = true;
     try {
-      const copied = event.type === 'click' && event.ctrlKey
-        ? await controls.copyHash(doc)
-        : await controls.copyTarget(await target());
+      const copied = await controls.copyTarget(await target(), event.type === 'click' && event.ctrlKey, doc);
       if (copied !== false) confirmIcon(icon, 'check', 'copy', owner);
     }
     catch (error) { new Notice('Prisma: ' + error.message); }
@@ -3651,7 +3649,7 @@ function elementCopyText(app, file, source, line, full = false) {
   const facade = { settings: ELEMENT_COPY_SETTINGS, app: { workspace: { activeEditor: { file } }, metadataCache: { getFileCache: () => metadata } } };
   const copied = CopySectionEngine(facade, source, full ? 0 : heading.position.start.offset, full ? { full: true, excludeSubsections: false } : {}).trimEnd();
   if (copied.trim()) return copied;
-  return full ? file.basename || (file.name || file.path).replace(/^.*[\\/]/, '').replace(/\.md$/i, '') : heading.heading || source.split(/\r\n|\r|\n/)[line];
+  return full ? file.basename || (file.name || file.path).replace(/^.*[\\/]/, '').replace(/\.md$/i, '') : heading.heading || '#'.repeat(heading.level);
 }
 function copiedVisibleText(node) {
   if (node.nodeType === 3) return node.nodeValue;
@@ -3663,13 +3661,23 @@ function copiedVisibleText(node) {
   const content = [...node.childNodes].map(copiedVisibleText).join('');
   return /^(?:P|DIV|H[1-6]|LI|TR|BLOCKQUOTE|PRE|UL|OL|TABLE|SECTION)$/.test(node.tagName) ? content + '\n' : node.tagName === 'TD' || node.tagName === 'TH' ? content + '\t' : content;
 }
-async function elementCopyPayload(app, file, source, line, full, doc) {
-  const markdown = elementCopyText(app, file, source, line, full);
+async function elementCopyPayload(app, file, source, line, full, doc, titleOnly = false) {
+  const heading = titleOnly && !full ? SearchPlugin.nativeTools.parseNote(source).find(section => section.level && section.line === line) : null;
+  if (titleOnly && !full && !heading) throw Error('O título da seção mudou. Atualize a nota antes de copiar.');
+  const markdown = !titleOnly ? elementCopyText(app, file, source, line, full)
+    : full ? file.basename || file.name : heading.title;
   const owner = new ElementComponent(), root = doc.createElement('div'); root.className = 'markdown-rendered';
   root.style.cssText = 'position:fixed;left:-100000px;top:0;width:1000px;opacity:0;pointer-events:none'; doc.body.appendChild(root);
   try {
     owner.load?.(); await ElementRenderer.render(app, markdown, root, file.path, owner);
     const plain = copiedVisibleText(root).replace(/\n{3,}/g, '\n\n').trimEnd();
+    if (titleOnly) {
+      const title = (full ? markdown : plain).trim() || '#'.repeat(heading?.level || 1);
+      const html = doc.createElement('span');
+      html.setAttribute('data-prisma-copy', encodeURIComponent(title));
+      html.textContent = title;
+      return { markdown: title, plain: title, html: html.outerHTML };
+    }
     const clone = root.cloneNode(true);
     clone.querySelectorAll('script, style, button, [role="button"], [hidden], .pn-sr-only, .prisma-copier, .pn-result-arrows, .plugin-copy-section-buttons').forEach(node => node.remove());
     const html = doc.createElement('div'); html.setAttribute('data-prisma-copy', encodeURIComponent(markdown)); html.innerHTML = clone.innerHTML;
@@ -3918,7 +3926,7 @@ class ElementControls extends ElementComponent {
       event.preventDefault(); event.stopPropagation();
       if (!state.target || !this.copyVisible || externalCopier(this.app)) return;
       try {
-        const copied = event.ctrlKey ? await this.copyHash(doc) : await this.copyTarget(await this.target(state.heading));
+        const copied = await this.copyTarget(await this.target(state.heading), event.ctrlKey, doc);
         if (copied !== false) SearchPlugin.nativeTools.confirmIcon(state.copyIcon, 'check', 'copy', this);
       } catch (error) { new ElementNotice('Prisma: ' + error.message); }
     });
@@ -4061,21 +4069,13 @@ class ElementControls extends ElementComponent {
     const view = this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof ElementMarkdownView && view.file?.path === file.path);
     return view ? view.getViewData() : this.app.vault.cachedRead(file);
   }
-  copyTarget(target) {
+  copyTarget(target, titleOnly, doc) {
     if (!target) throw new Error('Não foi possível localizar a seção desta prévia.');
-    return this.copyAt(target.file, target.source, target.line, target.full);
+    return this.copyAt(target.file, target.source, target.line, target.full, titleOnly, doc);
   }
-  async copyHash(doc) {
-    this.copyRequest = (this.copyRequest || 0) + 1;
-    const payload = { plain: '#', markdown: '#', html: '<span data-prisma-copy="%23">#</span>' };
-    await writeElementCopy(payload, doc);
-    this.lastCopy = payload;
-    return true;
-  }
-  async copyAt(file, source, line, full = false) {
+  async copyAt(file, source, line, full = false, titleOnly = false, doc = this.app.workspace.activeLeaf?.view?.containerEl?.ownerDocument || document) {
     const request = this.copyRequest = (this.copyRequest || 0) + 1;
-    const doc = this.app.workspace.activeLeaf?.view?.containerEl?.ownerDocument || document;
-    const payload = await elementCopyPayload(this.app, file, source, line, full, doc);
+    const payload = await elementCopyPayload(this.app, file, source, line, full, doc, titleOnly);
     if (this.running !== false && request === this.copyRequest) { await writeElementCopy(payload, doc); this.lastCopy = payload; return true; }
     return false;
   }
@@ -4466,7 +4466,8 @@ module.exports = class Prisma extends Plugin {
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.openPrismaPage() });
     this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.accessPrisma().catch(error => { new ElementNotice('Prisma: Não foi possível acessar o link. ' + error.message); }) });
-    this.pageRibbon = this.addRibbonIcon('pyramid', this.prismaVersionLabel, () => this.openPrismaPage());
+    const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
+    this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.openPrismaPage());
     this.refreshPrismaPage();
     for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.schedulePrismaPage()));
