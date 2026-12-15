@@ -2693,7 +2693,12 @@ function sectionCopyButton(doc, controls, target, owner) {
     keepEditor(event);
     if (copying || !controls.running || !controls.copyVisible || externalCopier(controls.app)) return;
     copying = true;
-    try { const value = await target(); if (!value) throw new Error('Não foi possível localizar a seção desta prévia.'); if (await controls.copyAt(value.file, value.source, value.line, value.full) !== false) confirmIcon(icon, 'check', 'copy', owner); }
+    try {
+      const copied = event.type === 'click' && event.ctrlKey
+        ? await controls.copyHash(doc)
+        : await controls.copyTarget(await target());
+      if (copied !== false) confirmIcon(icon, 'check', 'copy', owner);
+    }
     catch (error) { new Notice('Prisma: ' + error.message); }
     finally { copying = false; }
   };
@@ -3913,9 +3918,8 @@ class ElementControls extends ElementComponent {
       event.preventDefault(); event.stopPropagation();
       if (!state.target || !this.copyVisible || externalCopier(this.app)) return;
       try {
-        const target = await this.target(state.heading);
-        if (!target) throw new Error('Não foi possível localizar a seção desta prévia.');
-        if (await this.copyAt(target.file, target.source, target.line, target.full) !== false) SearchPlugin.nativeTools.confirmIcon(state.copyIcon, 'check', 'copy', this);
+        const copied = event.ctrlKey ? await this.copyHash(doc) : await this.copyTarget(await this.target(state.heading));
+        if (copied !== false) SearchPlugin.nativeTools.confirmIcon(state.copyIcon, 'check', 'copy', this);
       } catch (error) { new ElementNotice('Prisma: ' + error.message); }
     });
     this.register(() => { clearTimeout(state.timer); button.remove(); });
@@ -4056,6 +4060,17 @@ class ElementControls extends ElementComponent {
   async noteSource(file) {
     const view = this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof ElementMarkdownView && view.file?.path === file.path);
     return view ? view.getViewData() : this.app.vault.cachedRead(file);
+  }
+  copyTarget(target) {
+    if (!target) throw new Error('Não foi possível localizar a seção desta prévia.');
+    return this.copyAt(target.file, target.source, target.line, target.full);
+  }
+  async copyHash(doc) {
+    this.copyRequest = (this.copyRequest || 0) + 1;
+    const payload = { plain: '#', markdown: '#', html: '<span data-prisma-copy="%23">#</span>' };
+    await writeElementCopy(payload, doc);
+    this.lastCopy = payload;
+    return true;
   }
   async copyAt(file, source, line, full = false) {
     const request = this.copyRequest = (this.copyRequest || 0) + 1;
@@ -4470,8 +4485,8 @@ module.exports = class Prisma extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-paste', (event, editor) => this.controls.handlePaste(event, editor)));
     for (const component of [this.welcome, this.clock, this.search]) this.addChild(component);
     this.addChild(this.controls);
-    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }], callback: () => this.openFolderStep(0) });
-    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl'], key: 'ArrowRight' }], callback: () => this.openFolderStep(1) });
+    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', hotkeys: [{ modifiers: ['Ctrl', 'Alt'], key: 'ArrowLeft' }], callback: () => this.openFolderStep(0) });
+    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', hotkeys: [{ modifiers: ['Ctrl', 'Alt'], key: 'ArrowRight' }], callback: () => this.openFolderStep(1) });
     for (const destination of PRISMA_DESTINATION_COMMANDS) {
       this.addCommand({
         id: 'abrir-destino-' + destination.field,
