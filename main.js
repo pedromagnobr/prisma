@@ -2742,6 +2742,7 @@ function installEditorCopiers(controls) {
   if (!editorInfoField || typeof controls.plugin.registerEditorExtension !== 'function') return;
   const { StateField, StateEffect } = require('@codemirror/state');
   const { Decoration, EditorView, ViewPlugin, WidgetType } = require('@codemirror/view');
+  const { foldedRanges } = require('@codemirror/language');
   const changed = StateEffect.define(), views = new Set(), owners = new Map(), parsed = new WeakMap();
   class CopierWidget extends WidgetType {
     constructor(path, line, level) { super(); this.path = path; this.line = line; this.level = level; }
@@ -2761,7 +2762,7 @@ function installEditorCopiers(controls) {
   const build = state => {
     const file = state.field(editorInfoField, false)?.file;
     if (!controls.running || !controls.copyVisible || externalCopier(controls.app) || !file?.path) return Decoration.none;
-    const ranges = [];
+    const ranges = [], folds = foldedRanges(state);
     let headings = parsed.get(state.doc);
     if (!headings) { headings = parseNote(state.doc.toString()).filter(heading => heading.level); parsed.set(state.doc, headings); }
     for (let index = 0; index < headings.length; index++) {
@@ -2770,12 +2771,14 @@ function installEditorCopiers(controls) {
       const line = state.doc.line(heading.line + 1);
       const end = state.doc.line(heading.line + heading.headingMarkdown.split('\n').length).to;
       if (state.selection.ranges.some(range => range.from <= end && range.to >= line.from)) continue;
+      let at = line.to;
+      folds.between(line.from, end, (from, to) => { if (from >= line.from && from <= end && to > at) at = to; });
       ranges.push(Decoration.line({ class: 'prisma-copiable-line' }).range(line.from));
-      ranges.push(Decoration.widget({ widget: new CopierWidget(file.path, heading.line, heading.level), side: 1 }).range(line.to));
+      ranges.push(Decoration.widget({ widget: new CopierWidget(file.path, heading.line, heading.level), side: 1 }).range(at));
     }
     return Decoration.set(ranges, true);
   };
-  const field = StateField.define({ create: build, update: (value, transaction) => transaction.docChanged || transaction.selection || transaction.reconfigured || transaction.effects.some(effect => effect.is(changed)) ? build(transaction.state) : value, provide: field => EditorView.decorations.from(field) });
+  const field = StateField.define({ create: build, update: (value, transaction) => transaction.docChanged || transaction.selection || transaction.reconfigured || foldedRanges(transaction.startState) !== foldedRanges(transaction.state) || transaction.effects.some(effect => effect.is(changed)) ? build(transaction.state) : value, provide: field => EditorView.decorations.from(field) });
   const tracker = ViewPlugin.fromClass(class { constructor(view) { this.view = view; views.add(view); } destroy() { views.delete(this.view); } });
   let queued = false;
   controls.refreshEditorCopiers = () => {
