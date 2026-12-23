@@ -17,7 +17,7 @@ A lupa da barra lateral e o comando **Inserir a pesquisa nativa** inserem:
 ````markdown
 ```pesquisa-nativa
 perfil: nenhum
-elementos: todos
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho: nenhum
 invertido: falso
@@ -37,12 +37,12 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 | `texto` | Dica exibida na caixa vazia | `Pesquisar na nota` |
 | `trecho` | Dica mais curta, usada no celular ou quando `texto` não cabe | Sem trecho |
 | `invertido` | `verdadeiro` mostra os resultados acima da caixa | Ausente: `falso` |
-| `elementos` | Botões disponíveis e ordem | `todos` |
+| `elementos` | Botões disponíveis e ordem | [Lista padrão](#botões-padrão) |
 | `pagina-inicial` | Destino interno ou externo da Página Inicial | Ao clicar: Página inicial não configurada |
 | `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | Página do Prisma na comunidade Obsidian |
 | `n1` a `n6` | Notas dos botões `n1` a `n6`, somente links internos | Necessário se o botão estiver em `elementos` |
 | `u1` a `u6` | Endereços dos botões `u1` a `u6`, somente links externos | Necessário se o botão estiver em `elementos` |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL global**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
 
 O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.
@@ -51,7 +51,7 @@ Sem configurações, a caixa se comporta como este bloco:
 
 ````markdown
 ```pesquisa-nativa
-elementos: todos
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho:
 invertido: falso
@@ -139,7 +139,7 @@ O Favorito padrão abre https://community.obsidian.md/plugins/prisma no navegado
 
 ## Elementos
 
-Não existem subdivisões ou grupos. `todos` reúne os botões da lista abaixo e deve ser usado sozinho.
+Não existem subdivisões ou grupos. Liste em `elementos` cada botão que quiser, na ordem desejada.
 
 Use `elementos: nenhum` para exibir somente a caixa de pesquisa, sem a linha de filtros ou botões de navegação. `nenhum` também deve ser usado sozinho. O X dentro do campo continua disponível para limpar o texto.
 
@@ -147,21 +147,25 @@ A linha de filtros não exibe barra de rolagem. No celular, arraste horizontalme
 
 Clicar no espaço vazio fora do campo não ativa a escrita.
 
-Ordem de `todos`:
+### Botões padrão
+
+O bloco inserido pelo Prisma já vem com estes botões, que também aparecem quando o campo `elementos` está vazio ou ausente:
 
 ```text
-pagina-inicial, nota-diaria, prisma, favorito, h1, h2, h3, h4, h5, h6, tags, link-interno, link-externo, anexos, configuracao, troca-rapida, barra-lateral, explorador-de-arquivos, procurar, marcadores
+pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 ```
 
-Outros botões não fazem parte de `todos` e precisam ser listados:
+`retroceder` e `prosseguir` abrem a nota anterior e a seguinte da pasta, ou da pasta vizinha do mesmo nível quando a atual termina, na mesma altura de rolagem em que você estava. As pastas da raiz do cofre não se ligam entre si.
 
-- `retroceder` e `prosseguir` abrem a nota anterior e a seguinte da pasta, ou da pasta vizinha do mesmo nível quando a atual termina, na mesma altura de rolagem em que você estava. As pastas da raiz do cofre não se ligam entre si.
+Estes outros botões podem ser acrescentados à lista:
+
+- `h5` e `h6` filtram os cabeçalhos desses níveis.
 - `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
-- `acessar` abre o mesmo link do comando **Prisma: Acessar a URL**. O campo `acessar:` da própria pesquisa não muda o destino do botão.
+- `acessar` abre o mesmo link do comando **Prisma: Acessar a URL global**. O campo `acessar:` da própria pesquisa não muda o destino do botão.
 - `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
 
 ```text
-elementos: retroceder, prosseguir, acessar, n1, u1, tags
+elementos: retroceder, prosseguir, acessar, h5, n1, u1, tags
 n1: [[Projetos]]
 u1: https://pedromx.com
 ```
@@ -173,7 +177,7 @@ elementos: favorito, pagina-inicial, tags, h2, link-interno
 elementos: h1, h2, h3, h4, h5, h6, tags, link-interno, link-externo, anexos
 ```
 
-Cada linha é uma alternativa. Use apenas uma linha `elementos:` por caixa. Elementos repetidos, desconhecidos ou uma mistura de `todos` com outros nomes geram um aviso para corrigir o bloco.
+Cada linha é uma alternativa. Use apenas uma linha `elementos:` por caixa. Elementos repetidos ou desconhecidos geram um aviso para corrigir o bloco.
 
 O X de limpar filtros aparece automaticamente quando há um filtro selecionado. Ele não precisa ser listado.
 
@@ -186,7 +190,7 @@ O comportamento segue o Relógio Transparente. Um nome identifica um bloco como 
 ````markdown
 ```pesquisa-nativa
 texto: Pesquisar nesta nota
-elementos: todos
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 pagina-inicial: [[Página Inicial]]
 favorito: [[Minha Nota]]
 perfil: perfil
@@ -305,9 +309,9 @@ Consulte `LICENSE` e `NOTICE` para as licenças do Prisma e de cada componente.
 
 ## Atalhos nativos
 
-**Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples. Etiquetas fica depois de h6 na ordem de `todos`.
+**Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples.
 
-Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) executa o comando **Prisma: Abrir**.
+Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) executa o comando **Prisma: Executar**.
 
 `explorador-de-arquivos`, `procurar`, `marcadores` e `configuracao` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
 

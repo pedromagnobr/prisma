@@ -8,7 +8,7 @@ Transforme uma nota diária, um índice ou um painel no ponto de partida do seu 
 
 - **Pesquisar dentro da nota.** Encontre trechos e filtre os resultados por cabeçalhos, etiquetas, links e anexos. Abra ou edite o trecho direto no resultado e incorpore buscas em outras notas.
 - **Criar uma entrada para o seu cofre.** Monte um Boas-vindas com texto, ícone, imagens e setas de navegação. Use um trecho mais curto quando o espaço apertar.
-- **Acessar seus destinos favoritos.** Reúna a página inicial, notas e URLs em botões e atalhos. Marque uma nota com a caixa de seleção `prisma` para torná-la o destino do comando **Prisma: Abrir**.
+- **Acessar seus destinos favoritos.** Reúna a página inicial, notas e URLs em botões e atalhos. Marque uma nota com a caixa de seleção `prisma` para torná-la o destino do comando **Prisma: Executar**.
 - **Copiar seções com precisão.** Copie o conteúdo, apenas o título, a seção completa ou a seção com suas subseções. A cópia também pode ser colada como texto simples.
 - **Escolher onde começar a escrever.** Defina em que linha o cursor deve ficar ao abrir uma nota, como o início, o fim ou uma seção específica.
 - **Adicionar um relógio à nota.** Mostre a hora e a data com um relógio transparente, formato e fuso horário configuráveis.
@@ -48,24 +48,24 @@ Os mesmos elementos podem ser inseridos pelos botões da barra lateral. Por exem
 ````markdown
 ```pesquisa-nativa
 texto: Pesquisar na nota
-elementos: todos
+elementos: pagina-inicial, h1, h2, tags, link-interno
 pagina-inicial: [[Minha página inicial]]
 ```
 ````
 
 Outros comandos úteis:
 
-- **Prisma: Abrir** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
-- **Prisma: Exibir ou ocultar os copiadores** controla os botões de cópia nos cabeçalhos.
+- **Prisma: Executar** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
+- **Prisma: Exibir ou ocultar copiadores** controla os botões de cópia nos cabeçalhos.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
-- **Prisma: Acessar a URL** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na cor de destaque. Quando não há mais notas, ela aponta para uma barra e fica apagada.
-- **Prisma: Abrir a página inicial** e **Abrir favorito** usam os campos `pagina-inicial` e `favorito` dos elementos da nota marcada.
-- **Prisma: Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
+- **Prisma: Abrir a página inicial** e **Abrir o favorito** usam os campos `pagina-inicial` e `favorito` dos elementos da nota marcada.
+- **Prisma: Abrir a primeira nota** até a sexta e **Acessar a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
 
 ### Nota Prisma
 
-Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Abrir**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada e com o elemento Prisma:
+Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Executar**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada e com o elemento Prisma:
 
 ````markdown
 ```prisma
@@ -112,7 +112,7 @@ Para mostrar a data na nota, use o campo `data` do [Boas-vindas](README-boas-vin
 
 ### Campos `acessar`, `pagina-inicial` e `favorito`
 
-Os três campos são opcionais e podem ser usados em todos os elementos: Prisma, Pesquisa nativa, Boas-vindas e Relógio transparente. Eles definem o que **Prisma: Acessar a URL**, **Abrir a página inicial** e **Abrir favorito** abrem:
+Os três campos são opcionais e podem ser usados em todos os elementos: Prisma, Pesquisa nativa, Boas-vindas e Relógio transparente. Eles definem o que **Prisma: Acessar a URL global**, **Abrir a página inicial** e **Abrir o favorito** abrem:
 
 ````markdown
 ```relogio-transparente
@@ -135,8 +135,8 @@ Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em 
 
 | Link | O que faz |
 | --- | --- |
-| `obsidian://prisma` ou `obsidian://prisma?abrir` | **Prisma: Abrir** |
-| `obsidian://prisma?acessar` | **Prisma: Acessar a URL** |
+| `obsidian://prisma` ou `obsidian://prisma?executar` | **Prisma: Executar** |
+| `obsidian://prisma?acessar` | **Prisma: Acessar a URL global** |
 | `obsidian://prisma?pagina-inicial` | Abre a página inicial |
 | `obsidian://prisma?favorito` | Abre o favorito |
 | `obsidian://prisma?nota1` a `obsidian://prisma?nota6` | Abre a nota dos campos `n1` a `n6` |
@@ -146,9 +146,9 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 
 ### Botões da barra lateral
 
-Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
+Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder, Prosseguir, Favorito e Acessar a URL global. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
 
-Também há três botões opcionais, que vêm ocultos: Página inicial, Favorito e Acessar a URL. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL mostra o nome do link quando o campo `acessar` tem um: com `acessar: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL**. Para exibir:
+Três desses botões são opcionais e vêm ocultos: Página inicial, Favorito e Acessar a URL global. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `acessar` tem um: com `acessar: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir:
 
 - No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
 - No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
@@ -212,4 +212,4 @@ To install manually, download `main.js`, `manifest.json` and `styles.css` from t
 3. Move the cursor out of the block, or switch to reading view, to see the element.
 4. Edit the fields inside the block to customize it.
 
-Use **Prisma: Abrir** (`Alt+Home`) to create or open your Prisma note, which stores your shortcuts.
+Use **Prisma: Executar** (`Alt+Home`) to create or open your Prisma note, which stores your shortcuts.

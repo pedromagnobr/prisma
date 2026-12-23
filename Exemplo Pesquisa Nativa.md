@@ -3,7 +3,7 @@ foco: falso
 texto: Pesquisar na nota
 pagina-inicial: [[Exemplo Pesquisa Nativa#Projetos]]
 favorito: [[Exemplo Pesquisa Nativa#Referências]]
-elementos: todos
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 perfil: perfil
 ```
 
@@ -13,7 +13,7 @@ Planejamento da próxima semana. #planejamento
 
 Digite “planejamento” ou selecione um filtro. Experimente também “ágil”,
 “referências” e os níveis de títulos. Troque material.pdf por um anexo do seu cofre.
-Para usar somente a pesquisa, troque `elementos: todos` por `elementos: nenhum`.
+Para usar somente a pesquisa, troque a linha `elementos` por `elementos: nenhum`.
 Para mostrar apenas Barra Lateral e Explorador de Arquivos, use `elementos: barra-lateral, explorador-de-arquivos`.
 Para começar a digitar ao abrir esta nota, use `foco: verdadeiro`.
 Somente a primeira caixa com o foco ativo será escolhida.

@@ -133,7 +133,6 @@ const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, 
 const LANGUAGE = 'pesquisa-nativa';
 const DEFAULT_FAVORITE = 'https://community.obsidian.md/plugins/prisma';
 const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
-const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: todos\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const DEFAULT_TEXT = 'Pesquisar na nota';
 const linkContentCache = new WeakMap();
 const nativeEditorClasses = new WeakMap();
@@ -190,30 +189,32 @@ function boxText(source) {
 }
 const SEARCH_OPTIONS = [
   { name: 'pagina-inicial', action: 'home', label: 'Página Inicial', icon: 'home' },
-  { name: 'nota-diaria', action: 'daily', label: 'Nota Diária', icon: 'calendar-days' },
   { name: 'prisma', action: 'prisma', label: 'Prisma', icon: 'pyramid' },
+  { name: 'nota-diaria', action: 'daily', label: 'Nota Diária', icon: 'calendar-days' },
+  { name: 'retroceder', action: 'previous', label: FOLDER_STEPS[0].label, icon: FOLDER_STEPS[0].icon },
+  { name: 'prosseguir', action: 'next', label: FOLDER_STEPS[1].label, icon: FOLDER_STEPS[1].icon },
   { name: 'favorito', action: 'favorite', label: 'Favorito', icon: 'star' },
-  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level })),
+  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level, optional: level > 4 })),
   { name: 'tags', key: 'tag', label: 'Etiquetas', icon: 'tags', title: 'Etiquetas' },
   { name: 'link-interno', key: 'internal', label: 'Links internos', icon: 'link', title: 'Links internos' },
   { name: 'link-externo', key: 'external', label: 'Links externos', icon: 'external-link', title: 'Links externos' },
   { name: 'anexos', key: 'attachment', label: 'Anexos', icon: 'paperclip', title: 'Anexos' },
   { name: 'configuracao', action: 'settings', label: 'Configurações', icon: 'settings' },
-  { name: 'troca-rapida', action: 'switcher', label: 'Troca rápida', icon: 'arrow-left-right' },
   { name: 'barra-lateral', action: 'sidebar', label: 'Barra Lateral', icon: 'panel-left' },
   { name: 'explorador-de-arquivos', action: 'explorer', label: 'Explorador de Arquivos', icon: 'folder' },
   { name: 'procurar', action: 'search', label: 'Procurar', icon: 'search' },
   { name: 'marcadores', action: 'bookmarks', label: 'Marcadores', icon: 'bookmark' },
+  { name: 'troca-rapida', action: 'switcher', label: 'Troca rápida', icon: 'arrow-left-right' },
   { name: 'voltar', action: 'back', label: 'Voltar', icon: 'chevron-left', optional: true },
   { name: 'avancar', action: 'forward', label: 'Avançar', icon: 'chevron-right', optional: true },
-  { name: 'retroceder', action: 'previous', label: FOLDER_STEPS[0].label, icon: FOLDER_STEPS[0].icon, optional: true },
-  { name: 'prosseguir', action: 'next', label: FOLDER_STEPS[1].label, icon: FOLDER_STEPS[1].icon, optional: true },
-  { name: 'acessar', action: 'access', label: 'Acessar a URL', icon: 'square-arrow-out-up-left', optional: true },
+  { name: 'acessar', action: 'access', label: 'Acessar a URL global', icon: 'square-arrow-out-up-left', optional: true },
   ...[1, 2, 3, 4, 5, 6].flatMap(number => [
     { name: 'n' + number, action: 'n' + number, label: 'Nota ' + number, icon: 'file-text', optional: true },
     { name: 'u' + number, action: 'u' + number, label: 'URL ' + number, icon: 'globe', optional: true }
   ])
 ];
+const DEFAULT_ELEMENTS = SEARCH_OPTIONS.filter(option => !option.optional);
+const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: ' + DEFAULT_ELEMENTS.map(option => option.name).join(', ') + '\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const textCanvases = new WeakMap(), fittedTextNodes = new WeakMap();
 function textMeasure(element) {
   const doc = element.ownerDocument;
@@ -298,10 +299,9 @@ function optionNames(value) {
 }
 function boxElements(source) {
   const value = configFields(source).elementos;
-  const names = optionNames(value || 'todos');
-  if (!names.length || (names.length === 1 && names[0] === 'todos')) return SEARCH_OPTIONS.filter(option => !option.optional);
+  const names = optionNames(value || '');
+  if (!names.length || (names.length === 1 && names[0] === 'todos')) return DEFAULT_ELEMENTS;
   if (names.length === 1 && names[0] === 'nenhum') return [];
-  if (names.includes('todos')) throw new Error('Use elementos: todos sozinho ou liste cada elemento individualmente.');
   if (names.includes('nenhum')) throw new Error('Use elementos: nenhum sozinho ou liste cada elemento individualmente.');
   return names.map(name => {
     const option = SEARCH_OPTIONS.find(option => option.name === name);
@@ -644,7 +644,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
   }
   if (action === 'prisma') {
     if (!app.commands.executeCommandById('prisma-beta:abrir-pagina-plugin') &&
-        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Abrir indisponível.');
+        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Executar indisponível.');
     return;
   }
   if (action === 'back' || action === 'forward') {
@@ -655,7 +655,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
   if (action === 'access') {
     activate();
     if (!app.commands.executeCommandById('prisma-beta:acessar') &&
-        !app.commands.executeCommandById('prisma:acessar')) throw new Error('Comando Prisma: Acessar a URL indisponível.');
+        !app.commands.executeCommandById('prisma:acessar')) throw new Error('Comando Prisma: Acessar a URL global indisponível.');
     return;
   }
   if (['home', 'favorite', 'acessar', 'abrir'].includes(action) || /^[nu][1-6]$/.test(action)) {
@@ -3900,8 +3900,8 @@ return pe;
 })();
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
-const PRISMA_OPEN_COMMAND = 'Abrir';
-const PRISMA_ACCESS_COMMAND = 'Acessar a URL';
+const PRISMA_OPEN_COMMAND = 'Executar';
+const PRISMA_ACCESS_COMMAND = 'Acessar a URL global';
 const PRISMA_ACCESS_RIBBON = 'Acessar';
 const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
@@ -3918,12 +3918,12 @@ const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-1
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
-  { field: 'favorito', action: 'favorite', name: 'Abrir favorito', icon: 'star' },
+  { field: 'favorito', action: 'favorite', name: 'Abrir o favorito', icon: 'star' },
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
-    field: 'n' + (index + 1), action: 'n' + (index + 1), name: 'Abrir a ' + ordinal + ' nota', icon: 'file-text'
+    field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Acessar a ' + ordinal + ' URL', icon: 'globe'
   })),
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
-    field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Abrir a ' + ordinal + ' URL', icon: 'globe'
+    field: 'n' + (index + 1), action: 'n' + (index + 1), name: 'Abrir a ' + ordinal + ' nota', icon: 'file-text'
   }))
 ];
 const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
@@ -4075,7 +4075,7 @@ class ElementControls extends ElementComponent {
     this.copyRibbon = this.plugin.addRibbonIcon(this.copyVisible ? 'copy' : 'hash', 'Exibindo copiadores', () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); });
     this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[ELEMENT_POSITION_CYCLE[0]], () => this.togglePosition());
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
-    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar os copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
+    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.togglePosition() });
     this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
@@ -4158,7 +4158,7 @@ class ElementControls extends ElementComponent {
         continue;
       }
       const opensPrisma = matches('abrir-pagina-plugin', PRISMA_OPEN_COMMAND, 'Abrir a página do plugin', pageLabel, this.plugin.prismaVersionLabel, 'Prisma');
-      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : opensPrisma ? this.plugin.manifest.name + ': ' + PRISMA_OPEN_COMMAND : null;
+      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : opensPrisma ? this.plugin.manifest.name + ': ' + PRISMA_OPEN_COMMAND : null;
       if (!label) continue;
       if (opensPrisma) button.classList.toggle('prisma-page-note', !!this.plugin.prismaPage);
       if (title !== label) button.setAttribute('aria-label', label);
@@ -4773,12 +4773,12 @@ module.exports = class Prisma extends Plugin {
     });
   }
   async openPrismaLink(params) {
-    const [name = 'abrir'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
+    const [name = 'executar'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
     const destination = PRISMA_LINKS.get(name);
-    if (!destination && name !== 'abrir' && name !== 'acessar') throw new Error('Link não reconhecido: obsidian://prisma?' + name);
+    if (!destination && !['executar', 'abrir', 'acessar'].includes(name)) throw new Error('Link não reconhecido: obsidian://prisma?' + name);
     await new Promise(resolve => this.app.workspace.onLayoutReady(resolve));
     await this.whenNotesIndexed();
-    if (name === 'abrir') return this.openPrismaPage();
+    if (name === 'executar' || name === 'abrir') return this.openPrismaPage();
     if (name === 'acessar') return this.accessPrisma();
     return this.openPrismaDestination(destination);
   }
@@ -4845,7 +4845,8 @@ module.exports = class Prisma extends Plugin {
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
-    const buttons = [this.pageRibbon, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon, ...this.optionalRibbons].filter(Boolean);
+    const [home, favorite, access] = this.optionalRibbons;
+    const buttons = [this.pageRibbon, home, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon, favorite, access].filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
     const saved = this.ribbonOrder;
@@ -4924,7 +4925,8 @@ module.exports = class Prisma extends Plugin {
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
-    const names = [PRISMA_OPEN_COMMAND, PRISMA_ACCESS_COMMAND, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, ...FOLDER_STEPS.map(step => step.label), ...PRISMA_DESTINATION_COMMANDS.map(({ name }) => name)];
+    const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar copiadores', POSITION_COMMAND, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
