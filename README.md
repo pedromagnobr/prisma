@@ -62,6 +62,21 @@ Outros comandos úteis:
 - **Prisma: Voltar** e **Prisma: Avançar** abrem a nota anterior e a seguinte da mesma pasta.
 - **Prisma: Abrir a página inicial**, **Abrir favorito**, **Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
 
+### Links para os atalhos
+
+Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em outro app ou na tela inicial do celular:
+
+| Link | O que faz |
+| --- | --- |
+| `obsidian://prisma` ou `obsidian://prisma?abrir` | **Prisma: Abrir** |
+| `obsidian://prisma?acessar` | **Prisma: Acessar** |
+| `obsidian://prisma?pagina-inicial` | Abre a página inicial |
+| `obsidian://prisma?favorito` | Abre o favorito |
+| `obsidian://prisma?nota1` a `obsidian://prisma?nota6` | Abre a nota dos campos `n1` a `n6` |
+| `obsidian://prisma?url1` a `obsidian://prisma?url6` | Abre a URL dos campos `u1` a `u6` |
+
+Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre.
+
 ### Botões da barra lateral
 
 Os botões do Prisma ficam no topo da barra lateral, sempre nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. A ordem é aplicada ao abrir o Obsidian e ao atualizar o plugin, inclusive se algum botão tiver sido arrastado.

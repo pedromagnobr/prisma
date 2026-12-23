@@ -3649,6 +3649,7 @@ const PRISMA_DESTINATION_COMMANDS = [
     field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Abrir a ' + ordinal + ' URL', icon: 'globe'
   }))
 ];
+const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
 const ELEMENT_POSITION_CYCLE = [4, 1, 2, 3, 0];
@@ -4362,6 +4363,26 @@ module.exports = class Prisma extends Plugin {
     }
     return openExternal('https://pedromx.com');
   }
+  whenNotesIndexed() {
+    const { vault, metadataCache } = this.app;
+    if (this.notesIndexed || vault.getMarkdownFiles().every(file => metadataCache.getFileCache(file))) return Promise.resolve();
+    return new Promise(resolve => {
+      const finish = () => { this.notesIndexed = true; clearTimeout(timer); metadataCache.offref(event); resolve(); };
+      const event = metadataCache.on('resolved', finish);
+      const timer = setTimeout(finish, 10000);
+      this.register(finish);
+    });
+  }
+  async openPrismaLink(params) {
+    const [name = 'abrir'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
+    const destination = PRISMA_LINKS.get(name);
+    if (!destination && name !== 'abrir' && name !== 'acessar') throw new Error('Link não reconhecido: obsidian://prisma?' + name);
+    await new Promise(resolve => this.app.workspace.onLayoutReady(resolve));
+    await this.whenNotesIndexed();
+    if (name === 'abrir') return this.openPrismaPage();
+    if (name === 'acessar') return this.accessPrisma();
+    return this.openPrismaDestination(destination);
+  }
   prefersBeta() {
     if (this.manifest.id !== 'prisma') return false;
     const manager = this.app.plugins, beta = manager?.getPlugin?.('prisma-beta');
@@ -4540,6 +4561,7 @@ module.exports = class Prisma extends Plugin {
         callback: () => this.openPrismaDestination(destination).catch(error => new ElementNotice('Prisma: ' + error.message))
       });
     }
+    this.registerObsidianProtocolHandler('prisma', params => this.openPrismaLink(params).catch(error => new ElementNotice('Prisma: ' + error.message)));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
