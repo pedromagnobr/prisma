@@ -4388,21 +4388,112 @@ module.exports = class Prisma extends Plugin {
     const manager = this.app.plugins, beta = manager?.getPlugin?.('prisma-beta');
     return !!(beta && beta._loaded !== false || manager?.enabledPlugins?.has?.('prisma-beta'));
   }
+  ribbonStorageKey() {
+    return this.manifest.id + (require('obsidian').Platform?.isMobile ? ':mobile-ribbon-order' : ':ribbon-order');
+  }
+  async loadRibbonOrder() {
+    const mobile = !!require('obsidian').Platform?.isMobile;
+    const prefix = this.manifest.id + ':';
+    const known = order => Array.isArray(order) && order.some(id => typeof id === 'string' && id.startsWith(prefix));
+    let order;
+    try { order = this.app.loadLocalStorage?.(this.ribbonStorageKey()); } catch (_) {}
+    if (known(order)) return order;
+    order = this.controlData[mobile ? 'mobileRibbonItems' : 'desktopRibbonItems'];
+    if (!known(order)) {
+      try {
+        const layout = JSON.parse(await this.app.vault.adapter.read(this.app.vault.configDir + (mobile ? '/workspace-mobile.json' : '/workspace.json')));
+        order = Object.keys(layout['left-ribbon']?.hiddenItems || {});
+      } catch (_) {}
+    }
+    if (!known(order)) return null;
+    const positions = ELEMENT_POSITIONS.map(name => prefix + name);
+    const current = positions[this.controlData.controls?.position];
+    const position = order.includes(current) ? current : order.filter(id => positions.includes(id)).at(-1);
+    return order.filter(id => id === position || !positions.includes(id)).map(id => id === position ? positions[ELEMENT_POSITION_CYCLE[0]] : id);
+  }
+  readRibbonItems(ribbon) {
+    const items = new Map(ribbon.items.filter(item => item.buttonEl?.parentElement).map(item => [item.buttonEl, item]));
+    const groups = new Map();
+    for (const button of items.keys()) {
+      const parent = button.parentElement;
+      if (!groups.has(parent)) groups.set(parent, [...parent.children].filter(child => items.has(child)));
+    }
+    return ribbon.items.map(item => items.has(item.buttonEl) ? items.get(groups.get(item.buttonEl.parentElement).shift()) : item);
+  }
+  applyRibbonItems(ribbon, ordered) {
+    let changed = ordered.some((item, index) => item !== ribbon.items[index]);
+    if (changed) ribbon.items.splice(0, ribbon.items.length, ...ordered);
+    const groups = new Map();
+    for (const { buttonEl } of ordered) {
+      const parent = buttonEl?.parentElement;
+      if (!parent) continue;
+      if (!groups.has(parent)) groups.set(parent, []);
+      groups.get(parent).push(buttonEl);
+    }
+    for (const [parent, buttons] of groups) {
+      const current = [...parent.children].filter(child => buttons.includes(child));
+      if (current.every((button, index) => button === buttons[index])) continue;
+      const slots = current.map(button => {
+        const slot = parent.ownerDocument.createTextNode('');
+        button.before(slot);
+        return slot;
+      });
+      slots.forEach((slot, index) => slot.replaceWith(buttons[index]));
+      changed = true;
+    }
+    if (changed) this.app.workspace.requestSaveLayout?.();
+  }
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
     const buttons = [this.pageRibbon, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon].filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
-    const ordered = [...items, ...ribbon.items.filter(item => !items.includes(item))];
-    let changed = ordered.some((item, index) => item !== ribbon.items[index]);
-    if (changed) ribbon.items.splice(0, ribbon.items.length, ...ordered);
-    for (const parent of new Set(items.map(item => item.buttonEl.parentElement).filter(Boolean))) {
-      const group = items.map(item => item.buttonEl).filter(button => button.parentElement === parent);
-      if (group.every((button, index) => parent.children[index] === button)) continue;
-      parent.prepend(...group);
-      changed = true;
+    if (!items.length) return;
+    const saved = this.ribbonOrder;
+    let ordered = this.readRibbonItems(ribbon).filter(item => !items.includes(item));
+    if (!saved) ordered = [...items, ...ordered];
+    else {
+      const place = (item, order, minimum = 0) => {
+        const index = order.indexOf(item.id);
+        const find = id => ordered.findIndex(other => other.buttonEl && other.id === id);
+        let target = -1;
+        for (let before = index - 1; before >= 0 && target < 0; before--) target = find(order[before]) + 1 || -1;
+        for (let after = index + 1; after < order.length && target < 0; after++) target = find(order[after]);
+        target = Math.max(minimum, target < 0 ? ordered.length : target);
+        ordered.splice(target, 0, item);
+        return target + 1;
+      };
+      let minimum = 0;
+      for (const item of items.filter(item => saved.includes(item.id)).sort((a, b) => saved.indexOf(a.id) - saved.indexOf(b.id))) minimum = place(item, saved, minimum);
+      const standard = items.map(item => item.id);
+      for (const item of items) if (!saved.includes(item.id)) place(item, standard);
     }
-    if (changed) this.app.workspace.requestSaveLayout?.();
+    this.applyRibbonItems(ribbon, ordered);
+    this.watchRibbon(ribbon, items);
+  }
+  watchRibbon(ribbon, items) {
+    const list = items => items.map(item => item.id).join('\n');
+    let listed = list(ribbon.items), shown = list(this.readRibbonItems(ribbon)), current = false, stored;
+    const remember = () => {
+      if (items.some(item => !ribbon.items.includes(item) || !item.buttonEl)) return;
+      const visible = this.readRibbonItems(ribbon);
+      if (listed !== list(ribbon.items)) current = true;
+      else if (shown !== list(visible)) current = false;
+      listed = list(ribbon.items); shown = list(visible);
+      const order = (current ? ribbon.items : visible).filter(item => item.buttonEl).map(item => item.id);
+      const text = JSON.stringify(order);
+      if (text === stored) return;
+      try { this.app.saveLocalStorage?.(this.ribbonStorageKey(), order); stored = text; } catch (_) {}
+    };
+    const Observer = this.pageRibbon.ownerDocument.defaultView?.MutationObserver;
+    if (Observer) {
+      const observer = new Observer(remember);
+      for (const parent of new Set(items.map(item => item.buttonEl.parentElement).filter(Boolean))) observer.observe(parent, { childList: true });
+      this.register(() => observer.disconnect());
+    }
+    const interval = setInterval(remember, 1000);
+    this.register(() => clearInterval(interval));
+    remember();
   }
   clearObsoleteData() {
     if (!PRISMA_OBSOLETE_DATA.some(key => Object.hasOwn(this.controlData, key))) return;
@@ -4508,7 +4599,8 @@ module.exports = class Prisma extends Plugin {
     if (!Array.isArray(current)) return;
     const prefix = this.manifest.id + ':';
     const commands = ['abrir-pagina-plugin', 'inserir-boas-vindas', 'inserir-relogio', 'inserir-pesquisa-nativa', 'alternar-copiador', 'alternar-posicionamento', 'voltar-nota', 'avancar-nota'];
-    const ordered = [...current.filter(id => typeof id !== 'string' || !commands.some(command => id === prefix + command)), ...commands.map(id => prefix + id)];
+    const placed = commands.some(command => current.includes(prefix + command));
+    const ordered = placed ? current : [...current, ...commands.map(id => prefix + id)];
     try {
       if (current.length !== ordered.length || current.some((id, index) => id !== ordered[index])) {
         vault.setConfig('mobileToolbarCommands', ordered);
@@ -4526,6 +4618,8 @@ module.exports = class Prisma extends Plugin {
     this.controlData = await this.loadData() || {};
     if (this.prefersBeta()) return;
     this.prismaVersionLabel = this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version;
+    this.ribbonOrder = await this.loadRibbonOrder();
+    if (this.prefersBeta()) return;
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.openPrismaPage() });
@@ -4541,7 +4635,6 @@ module.exports = class Prisma extends Plugin {
     this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', event => this.openFolderStep(1, event?.currentTarget?.ownerDocument || this.advanceRibbon?.ownerDocument));
     this.updateNavigation();
     this.controlSave = Promise.resolve();
-    this.clearObsoleteData();
     this.search = new SearchPlugin(this.app, this.manifest);
     this.clock = new ClockPlugin(this.app, this.manifest);
     this.welcome = new WelcomePlugin(this.app, this.manifest);
@@ -4566,7 +4659,7 @@ module.exports = class Prisma extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
       this.refreshPrismaPage();
-      this.initializeRibbon(); this.initializeMobileToolbar(); this.initializeHotkeyOrder();
+      this.initializeRibbon(); this.clearObsoleteData(); this.initializeMobileToolbar(); this.initializeHotkeyOrder();
       this.updateNavigation();
     });
     if (!this.controlData.controls) await this.saveControls({ copyVisible: this.controls.copyVisible, position: this.controls.position });

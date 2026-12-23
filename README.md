@@ -79,7 +79,7 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 
 ### Botões da barra lateral
 
-Os botões do Prisma ficam no topo da barra lateral, sempre nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. A ordem é aplicada ao abrir o Obsidian e ao atualizar o plugin, inclusive se algum botão tiver sido arrastado.
+Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
 
 ### Copiadores
 
@@ -113,7 +113,7 @@ Um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúlti
 
 ### Preferências salvas
 
-O arquivo `data.json` do plugin guarda se os copiadores estão visíveis e o posicionamento escolhido. A ordem dos botões não é salva. No celular, ele também registra que os comandos do Prisma já foram adicionados à barra de ferramentas.
+O arquivo `data.json` do plugin guarda se os copiadores estão visíveis e o posicionamento escolhido. Apagar o arquivo e recarregar o plugin restaura somente essas duas preferências. A ordem dos botões fica fora dele, guardada em cada aparelho. No celular, o arquivo também registra que os comandos do Prisma já foram adicionados à barra de ferramentas.
 
 ## Elementos
 
