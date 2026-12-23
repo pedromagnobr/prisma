@@ -69,9 +69,11 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 
 ````markdown
 ```prisma
-acessar: [Prisma](https://community.obsidian.md/plugins/prisma)
+recuo: 0
+escala: 150%-125%
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
+acessar: [Prisma](https://community.obsidian.md/plugins/prisma)
 ```
 ````
 
@@ -90,7 +92,7 @@ Ele aceita somente estes campos, todos opcionais, e não usa perfis:
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
 
-`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e não vêm na nota criada pelo Prisma.
+`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão.
 
 Se houver mais de uma nota marcada, vale a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos.
 

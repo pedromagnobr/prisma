@@ -3745,10 +3745,10 @@ const PRISMA_OPEN_COMMAND = 'Abrir';
 const PRISMA_ACCESS_COMMAND = 'Acessar';
 const PRISMA_LANGUAGE = 'prisma';
 const PRISMA_ELEMENTS = ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente'];
-const PRISMA_FIELDS = ['acessar', 'pagina-inicial', 'favorito'];
+const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'acessar'];
 const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala'];
 const PRISMA_PAGE_PATH = 'Prisma.md';
-const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
+const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-125%\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\n```\n';
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
@@ -4841,7 +4841,7 @@ module.exports = class Prisma extends Plugin {
     }
     this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element, context) => {
       try {
-        const names = [...PRISMA_FIELDS, ...PRISMA_LAYOUT_FIELDS];
+        const names = [...PRISMA_LAYOUT_FIELDS, ...PRISMA_FIELDS];
         const fields = ProfileSettings.fields(source, [...names, 'abrir'], names);
         SearchPlugin.nativeTools.validateAccess(fields);
         const layout = Object.fromEntries(PRISMA_LAYOUT_FIELDS.filter(field => field in fields).map(field => [field, fields[field]]));
