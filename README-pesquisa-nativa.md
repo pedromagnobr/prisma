@@ -150,7 +150,7 @@ Clicar no espaço vazio fora do campo não ativa a escrita.
 Ordem de `todos`:
 
 ```text
-pagina-inicial, favorito, nota-diaria, tags, h1, h2, h3, h4, h5, h6, link-interno, link-externo, anexos, troca-rapida, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, prisma
+pagina-inicial, nota-diaria, prisma, favorito, h1, h2, h3, h4, h5, h6, tags, link-interno, link-externo, anexos, configuracao, troca-rapida, barra-lateral, explorador-de-arquivos, procurar, marcadores
 ```
 
 Outros botões não fazem parte de `todos` e precisam ser listados: `voltar` e `avancar`, que abrem a nota anterior e a seguinte da pasta, `n1` a `n6` e `u1` a `u6`. Os botões `n` e `u` exigem o campo de mesmo nome:
@@ -300,7 +300,7 @@ Consulte `LICENSE` e `NOTICE` para as licenças do Prisma e de cada componente.
 
 ## Atalhos nativos
 
-**Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples. Etiquetas fica antes de h1 na ordem de `todos`.
+**Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples. Etiquetas fica depois de h6 na ordem de `todos`.
 
 Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) executa o comando **Prisma: Abrir**.
 
