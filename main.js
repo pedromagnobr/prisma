@@ -3640,13 +3640,13 @@ const PRISMA_OPEN_COMMAND = 'Abrir';
 const PRISMA_ACCESS_COMMAND = 'Acessar';
 const PRISMA_RIBBON_ORDER = Symbol.for('prisma.ribbon-order');
 const PRISMA_DESTINATION_COMMANDS = [
-  { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial' },
-  { field: 'favorito', action: 'favorite', name: 'Abrir favorito' },
+  { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
+  { field: 'favorito', action: 'favorite', name: 'Abrir favorito', icon: 'star' },
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
-    field: 'n' + (index + 1), action: 'n' + (index + 1), name: 'Abrir a ' + ordinal + ' nota'
+    field: 'n' + (index + 1), action: 'n' + (index + 1), name: 'Abrir a ' + ordinal + ' nota', icon: 'file-text'
   })),
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
-    field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Abrir a ' + ordinal + ' URL'
+    field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Abrir a ' + ordinal + ' URL', icon: 'globe'
   }))
 ];
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
@@ -4625,7 +4625,7 @@ module.exports = class Prisma extends Plugin {
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.openPrismaPage() });
-    this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.accessPrisma().catch(error => { new ElementNotice('Prisma: Não foi possível acessar o link. ' + error.message); }) });
+    this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: 'external-link', hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.accessPrisma().catch(error => { new ElementNotice('Prisma: Não foi possível acessar o link. ' + error.message); }) });
     const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
     this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.openPrismaPage());
     this.refreshPrismaPage();
@@ -4652,6 +4652,7 @@ module.exports = class Prisma extends Plugin {
       this.addCommand({
         id: 'abrir-destino-' + destination.field,
         name: destination.name,
+        icon: destination.icon,
         callback: () => this.openPrismaDestination(destination).catch(error => new ElementNotice('Prisma: ' + error.message))
       });
     }
