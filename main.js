@@ -521,7 +521,7 @@ function displayedHeading(markdown) {
   return normalize(plainText(markdown.replace(/\[\[([^\]]+)\]\]/g, (_, value) => value.includes('|') ? value.slice(value.indexOf('|') + 1) : value))).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 function navigationTarget(source, field) {
-  let target = (field === 'abrir' ? ProfileSettings.fields(source, ['abrir']) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
+  let target = (field === 'executar' ? ProfileSettings.fields(source, ['executar']) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
   const missingMessage = /^[nu][1-6]$/.test(field) ? 'Configure o campo ' + field + '.' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
   if (!target) throw new Error(missingMessage);
   const wiki = target.match(/^\[\[([^]+)\]\]$/);
@@ -539,7 +539,7 @@ function navigationTarget(source, field) {
   return { kind: scheme ? 'external' : 'internal', target };
 }
 function validateAccess(fields) {
-  for (const field of ['acessar', 'abrir']) if (ProfileSettings.alternativeText(fields[field])) navigationTarget(field + ': ' + fields[field], field);
+  for (const field of ['acessar', 'executar']) if (ProfileSettings.alternativeText(fields[field])) navigationTarget(field + ': ' + fields[field], field);
 }
 function accessLabel(source) {
   try {
@@ -658,7 +658,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
         !app.commands.executeCommandById('prisma:acessar')) throw new Error('Comando Prisma: Acessar a URL global indisponível.');
     return;
   }
-  if (['home', 'favorite', 'acessar', 'abrir'].includes(action) || /^[nu][1-6]$/.test(action)) {
+  if (['home', 'favorite', 'acessar', 'executar'].includes(action) || /^[nu][1-6]$/.test(action)) {
     const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : action);
     if (action === 'favorite' && [DEFAULT_README, pluginReadmePath(app)].includes(home.target)) { external(DEFAULT_FAVORITE); return; }
     if (action === 'favorite' && /^comando:/i.test(home.target)) {
@@ -4644,7 +4644,7 @@ module.exports = class Prisma extends Plugin {
   prismaFieldLine(source, field) {
     const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
     const blocks = ProfileSettings.blocks(source, PRISMA_LANGUAGE);
-    if (field !== 'abrir' && field !== PRISMA_DATE_FIELD) blocks.push(...ProfileSettings.blocks(source, PRISMA_ELEMENTS));
+    if (field !== 'executar' && field !== PRISMA_DATE_FIELD) blocks.push(...ProfileSettings.blocks(source, PRISMA_ELEMENTS));
     for (const block of blocks) {
       const line = block.source.match(fieldLine)?.[0];
       if (line && ProfileSettings.alternativeText(ProfileSettings.fields(line, [field])[field])) return line;
@@ -4678,8 +4678,8 @@ module.exports = class Prisma extends Plugin {
     const { vault, workspace } = this.app;
     let file = this.refreshPrismaPage();
     if (file) {
-      const line = this.prismaFieldLine(await vault.cachedRead(file), 'abrir');
-      if (line) return SearchPlugin.nativeTools.openAction(this.app, 'abrir', line, file.path);
+      const line = this.prismaFieldLine(await vault.cachedRead(file), 'executar');
+      if (line) return SearchPlugin.nativeTools.openAction(this.app, 'executar', line, file.path);
     } else {
       this.prismaPageCreation ||= this.createPrismaPage().finally(() => { this.prismaPageCreation = null; });
       file = await this.prismaPageCreation;
@@ -5093,7 +5093,7 @@ module.exports = class Prisma extends Plugin {
     this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element, context) => {
       try {
         const names = [...PRISMA_LAYOUT_FIELDS, PRISMA_DATE_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS];
-        const fields = ProfileSettings.fields(source, [...names, 'abrir'], names);
+        const fields = ProfileSettings.fields(source, [...names, 'executar', 'abrir'], names);
         SearchPlugin.nativeTools.validateAccess(fields);
         if (!['verdadeiro', 'falso'].includes((fields[PRISMA_DATE_FIELD] ?? 'falso').toLowerCase())) throw Error('Use data: verdadeiro ou data: falso.');
         const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
