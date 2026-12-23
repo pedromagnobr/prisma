@@ -4847,7 +4847,7 @@ module.exports = class Prisma extends Plugin {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
     const [home, favorite, access] = this.optionalRibbons;
-    const buttons = [this.pageRibbon, home, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon, favorite, access].filter(Boolean);
+    const buttons = [this.pageRibbon, home, favorite, access, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon].filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
     const saved = this.ribbonOrder;

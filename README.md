@@ -146,7 +146,7 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 
 ### Botões da barra lateral
 
-Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder, Prosseguir, Favorito e Acessar a URL global. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
+Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
 
 Três desses botões são opcionais e vêm ocultos: Página inicial, Favorito e Acessar a URL global. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `acessar` tem um: com `acessar: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir:
 
