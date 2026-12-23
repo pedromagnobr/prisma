@@ -84,7 +84,13 @@ O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão d
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
 - **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Como nos outros elementos, você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
 
-Ele aceita somente `acessar`, `pagina-inicial` e `favorito`, todos opcionais, e não usa perfis.
+Ele aceita somente estes campos, todos opcionais, e não usa perfis:
+
+- `acessar`, `pagina-inicial` e `favorito`: os destinos dos atalhos.
+- `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. O padrão é `0`.
+- `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
+
+`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e não vêm na nota criada pelo Prisma.
 
 Se houver mais de uma nota marcada, vale a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos.
 

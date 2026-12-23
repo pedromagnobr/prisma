@@ -3659,9 +3659,10 @@ class PrismaElement extends Welcome {
   }
 }
 module.exports = class BoasVindas extends Plugin {
-  prismaElement(container, source, context, text) {
+  prismaElement(container, source, context, text, layout) {
     const { sourcePath } = context;
-    return Object.assign(new PrismaElement(container, this, options('icone: prisma\ntexto: **' + text + '**\nsetas: falso', sourcePath), sourcePath), { blockSource: source, context });
+    const lines = Object.entries(layout).map(([field, value]) => '\n' + field + ': ' + value).join('');
+    return Object.assign(new PrismaElement(container, this, options('icone: prisma\ntexto: **' + text + '**\nsetas: falso' + lines, sourcePath), sourcePath), { blockSource: source, context });
   }
   onload() {
     this.elements = new Set(); this.profileFiles = new Map(); this.running = true;
@@ -3745,6 +3746,7 @@ const PRISMA_ACCESS_COMMAND = 'Acessar';
 const PRISMA_LANGUAGE = 'prisma';
 const PRISMA_ELEMENTS = ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente'];
 const PRISMA_FIELDS = ['acessar', 'pagina-inicial', 'favorito'];
+const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala'];
 const PRISMA_PAGE_PATH = 'Prisma.md';
 const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
@@ -4839,8 +4841,11 @@ module.exports = class Prisma extends Plugin {
     }
     this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element, context) => {
       try {
-        SearchPlugin.nativeTools.validateAccess(ProfileSettings.fields(source, [...PRISMA_FIELDS, 'abrir'], PRISMA_FIELDS));
-        context.addChild(this.welcome.prismaElement(element, source, context, this.prismaVersionLabel));
+        const names = [...PRISMA_FIELDS, ...PRISMA_LAYOUT_FIELDS];
+        const fields = ProfileSettings.fields(source, [...names, 'abrir'], names);
+        SearchPlugin.nativeTools.validateAccess(fields);
+        const layout = Object.fromEntries(PRISMA_LAYOUT_FIELDS.filter(field => field in fields).map(field => [field, fields[field]]));
+        context.addChild(this.welcome.prismaElement(element, source, context, this.prismaVersionLabel, layout));
       }
       catch (error) { element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } }); }
     });
