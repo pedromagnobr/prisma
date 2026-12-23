@@ -471,6 +471,6 @@ body .prisma-page-note, body .prisma-page-note .menu-item-icon { color: var(--te
 .boas-vindas .prisma-element-button svg { width: 26px; height: 26px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .boas-vindas .prisma-element-button.is-enabled svg circle { fill: currentColor; }
 
-.bv-date { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; margin: 0; padding: 4px 0 0; font-family: var(--font-text, var(--font-interface)); font-size: calc(.6em * var(--bv-date-scale, 1)); line-height: 1.35; color: var(--text-normal); white-space: pre; pointer-events: none; user-select: none; overflow-anchor: none; }
+.bv-date { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; margin: 0; padding: 4px 0 0; font-family: var(--font-text, var(--font-interface)); font-size: calc(.6em * var(--bv-date-scale, 1)); font-weight: var(--bold-weight, 700); line-height: 1.35; color: var(--text-normal); white-space: pre; pointer-events: none; user-select: none; overflow-anchor: none; }
 .bv-date > :first-child { text-align: end; }
 .bv-date[hidden] { display: none; }
