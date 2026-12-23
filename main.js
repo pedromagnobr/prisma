@@ -51,7 +51,7 @@ function blocks(text, language) {
         if (selected) result.push({ line: start + 1, endLine: index, source: lines.slice(start + 1, index).join('\n') });
         fence = null;
       }
-    } else { fence = marker[1]; start = index; selected = marker[2].trim() === language; }
+    } else { fence = marker[1]; start = index; selected = [].concat(language).includes(marker[2].trim()); }
   }
   return result;
 }
@@ -146,7 +146,7 @@ function silenceHoverHints(root) {
     element.removeAttribute('aria-label');
   }
 }
-function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'pagina-inicial', 'favorito', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 'u' + number])], ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'pagina-inicial', 'favorito', 'n1-6', 'u1-6']); }
+function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'acessar', 'pagina-inicial', 'favorito', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 'u' + number])], ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'acessar', 'pagina-inicial', 'favorito', 'n1-6', 'u1-6']); }
 function boxText(source) {
   return configFields(source).texto || DEFAULT_TEXT;
 }
@@ -271,6 +271,7 @@ function boxElements(source) {
 const profileValue = ProfileSettings.value;
 function boxOptions(source, configPath = '') {
   const fields = configFields(source);
+  validateAccess(fields);
   for (const element of boxElements(source)) if (/^[nu][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
   const placeholder = fields.texto || DEFAULT_TEXT;
   const shortPlaceholder = ProfileSettings.shortText(placeholder, ProfileSettings.alternativeText(fields.trecho));
@@ -490,10 +491,14 @@ function navigationTarget(source, field) {
   if (/^\/\//.test(target)) target = 'https:' + target;
   const scheme = target.match(/^([a-z][a-z\d+.-]*):/i)?.[1].toLowerCase();
   if (field === 'favorito' && ['javascript', 'data', 'vbscript'].includes(scheme)) throw new Error('Use uma nota, link ou comando do Obsidian no Favorito.');
+  if (field === 'acessar' && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('O campo acessar: aceita somente link externo com protocolo, como https://.');
   if (field !== 'favorito' && scheme && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('Use um link interno ou um endereço http, https, mailto ou obsidian em ' + field + ':.');
   if (/^u[1-6]$/.test(field) && !scheme) throw new Error('O campo ' + field + ': aceita somente link externo com protocolo, como https://.');
   if (/^n[1-6]$/.test(field) && scheme) throw new Error('O campo ' + field + ': aceita somente link interno.');
   return { kind: scheme ? 'external' : 'internal', target };
+}
+function validateAccess(fields) {
+  if (ProfileSettings.alternativeText(fields.acessar)) navigationTarget('acessar: ' + fields.acessar, 'acessar');
 }
 function configuredSearchLinks(source) {
   let fields;
@@ -595,7 +600,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
         !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Abrir indisponível.');
     return;
   }
-  if (['home', 'favorite'].includes(action) || /^[nu][1-6]$/.test(action)) {
+  if (['home', 'favorite', 'acessar'].includes(action) || /^[nu][1-6]$/.test(action)) {
     const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : action);
     if (action === 'favorite' && [DEFAULT_README, pluginReadmePath(app)].includes(home.target)) { external(DEFAULT_FAVORITE); return; }
     if (action === 'favorite' && /^comando:/i.test(home.target)) {
@@ -2873,7 +2878,7 @@ function folderNeighbours(file) {
   const index = files.findIndex(item => item.path === file?.path);
   return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
 }
-module.exports.nativeTools = { sectionCopyMode, openAction, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { sectionCopyMode, openAction, validateAccess, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -2888,11 +2893,12 @@ const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Jul
 const pad = value => String(value).padStart(2, "0");
 
 const profileValue = ProfileSettings.value;
-function rawOptions(source) { return ProfileSettings.fields(source, ["perfil", "linhas", "ajuste", "formato", "fuso"]); }
+function rawOptions(source) { return ProfileSettings.fields(source, ["perfil", "linhas", "ajuste", "formato", "fuso", "acessar"]); }
 function parseOptions(source, configPath = "") {
   const raw = rawOptions(source);
-  const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil", "linhas"].includes(key));
-  if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas perfil, linhas, ajuste, formato e fuso.`);
+  const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil", "linhas", "acessar"].includes(key));
+  if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas perfil, linhas, ajuste, formato, fuso e acessar.`);
+  SearchPlugin.nativeTools.validateAccess(raw);
   const linhas = (raw.linhas ?? "verdadeiro").toLocaleLowerCase("pt-BR");
   if (linhas !== "verdadeiro" && linhas !== "falso") throw new Error("Use verdadeiro ou falso.");
   const formato = raw.formato || "24h";
@@ -3123,10 +3129,11 @@ const DRAWINGS = {
   lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
 };
 
-function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'setas', 'escala', 'trecho']); }
+function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'setas', 'escala', 'trecho', 'acessar']); }
 const profileValue = ProfileSettings.value;
 function options(source, configPath = '') {
   const raw = fields(source);
+  SearchPlugin.nativeTools.validateAccess(raw);
   const icon = (raw.icone || 'sol').toLowerCase();
   if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, sol, lua, leitura, edicao, cafe, cha, nota, URL, cofre, relogio ou um ícone da pesquisa nativa sem numeração.');
   const insets = /^([0-3])(?:-([0-3]))?$/.exec(raw.recuo ?? '0');
@@ -4316,17 +4323,28 @@ module.exports = class Prisma extends Plugin {
     }
     throw new Error('Configure ' + field + ' na Pesquisa Nativa da nota marcada.');
   }
+  runPrismaDestination(destination) {
+    return this.openPrismaDestination(destination).catch(error => new ElementNotice('Prisma: ' + error.message));
+  }
+  runPrismaAccess() {
+    return this.accessPrisma().catch(error => new ElementNotice('Prisma: Não foi possível acessar o link. ' + error.message));
+  }
   async accessPrisma() {
     const file = this.refreshPrismaPage();
     const openExternal = url => window.open(url, '_blank', 'noopener,noreferrer');
     if (file) {
       const { vault, workspace } = this.app;
+      const source = await vault.cachedRead(file);
+      for (const block of ProfileSettings.blocks(source, ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente'])) {
+        const line = block.source.match(/^[\t ]*acessar[\t ]*:[^\r\n]*/im)?.[0];
+        if (!line || !ProfileSettings.alternativeText(ProfileSettings.fields(line, ['acessar']).acessar)) continue;
+        return SearchPlugin.nativeTools.openAction(this.app, 'acessar', line, file.path);
+      }
       const owner = new ElementComponent();
       const root = window.document.createElement('div');
       let link;
       try {
         owner.load();
-        const source = await vault.cachedRead(file);
         const destinations = new Map();
         const placeholder = 'https://prisma.invalid/acessar/' + Math.random().toString(36).slice(2) + '/';
         const markdown = source.replace(/^\uFEFF?---[\t ]*\r?\n(?:[^\r\n]*\r?\n)*?---[\t ]*(?:\r?\n|$)/, '')
@@ -4388,8 +4406,8 @@ module.exports = class Prisma extends Plugin {
     const manager = this.app.plugins, beta = manager?.getPlugin?.('prisma-beta');
     return !!(beta && beta._loaded !== false || manager?.enabledPlugins?.has?.('prisma-beta'));
   }
-  ribbonStorageKey() {
-    return this.manifest.id + (require('obsidian').Platform?.isMobile ? ':mobile-ribbon-order' : ':ribbon-order');
+  ribbonStorageKey(name = 'order') {
+    return this.manifest.id + (require('obsidian').Platform?.isMobile ? ':mobile-ribbon-' : ':ribbon-') + name;
   }
   async loadRibbonOrder() {
     const mobile = !!require('obsidian').Platform?.isMobile;
@@ -4446,7 +4464,7 @@ module.exports = class Prisma extends Plugin {
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
-    const buttons = [this.pageRibbon, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon].filter(Boolean);
+    const buttons = [this.pageRibbon, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon, ...this.optionalRibbons].filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
     const saved = this.ribbonOrder;
@@ -4469,17 +4487,35 @@ module.exports = class Prisma extends Plugin {
       for (const item of items) if (!saved.includes(item.id)) place(item, standard);
     }
     this.applyRibbonItems(ribbon, ordered);
+    this.applyRibbonVisibility(ribbon, items);
     this.watchRibbon(ribbon, items);
+  }
+  addOptionalRibbon(icon, title, callback) {
+    const button = this.addRibbonIcon(icon, title, callback);
+    const item = this.app.workspace.leftRibbon?.items?.find(item => item.buttonEl === button);
+    if (item) item.hidden = true;
+    return button;
+  }
+  applyRibbonVisibility(ribbon, items) {
+    let saved;
+    try { saved = this.app.loadLocalStorage?.(this.ribbonStorageKey('hidden')); } catch (_) {}
+    const optional = items.filter(item => this.optionalRibbons.includes(item.buttonEl));
+    for (const item of optional) if (typeof saved?.[item.id] === 'boolean') item.hidden = saved[item.id];
+    if (typeof ribbon.onChange === 'function') ribbon.onChange(true);
+    else for (const item of optional) item.buttonEl.style.display = item.hidden ? 'none' : '';
   }
   watchRibbon(ribbon, items) {
     const list = items => items.map(item => item.id).join('\n');
-    let listed = list(ribbon.items), shown = list(this.readRibbonItems(ribbon)), current = false, stored;
+    let listed = list(ribbon.items), shown = list(this.readRibbonItems(ribbon)), current = false, stored, storedHidden;
     const remember = () => {
       if (items.some(item => !ribbon.items.includes(item) || !item.buttonEl)) return;
       const visible = this.readRibbonItems(ribbon);
       if (listed !== list(ribbon.items)) current = true;
       else if (shown !== list(visible)) current = false;
       listed = list(ribbon.items); shown = list(visible);
+      const hidden = Object.fromEntries(items.filter(item => this.optionalRibbons.includes(item.buttonEl)).map(item => [item.id, !!item.hidden]));
+      const hiddenText = JSON.stringify(hidden);
+      if (hiddenText !== storedHidden) try { this.app.saveLocalStorage?.(this.ribbonStorageKey('hidden'), hidden); storedHidden = hiddenText; } catch (_) {}
       const order = (current ? ribbon.items : visible).filter(item => item.buttonEl).map(item => item.id);
       const text = JSON.stringify(order);
       if (text === stored) return;
@@ -4623,7 +4659,7 @@ module.exports = class Prisma extends Plugin {
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.openPrismaPage() });
-    this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: 'external-link', hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.accessPrisma().catch(error => { new ElementNotice('Prisma: Não foi possível acessar o link. ' + error.message); }) });
+    this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: 'external-link', hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.runPrismaAccess() });
     const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
     this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.openPrismaPage());
     this.refreshPrismaPage();
@@ -4633,6 +4669,12 @@ module.exports = class Prisma extends Plugin {
     this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', event => this.openFolderStep(0, event?.currentTarget?.ownerDocument || this.backRibbon?.ownerDocument));
     setFolderNavigationState(this.backRibbon, 0, false);
     this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', event => this.openFolderStep(1, event?.currentTarget?.ownerDocument || this.advanceRibbon?.ownerDocument));
+    const [home, favorite] = PRISMA_DESTINATION_COMMANDS;
+    this.optionalRibbons = [
+      this.addOptionalRibbon(home.icon, 'Página inicial', () => this.runPrismaDestination(home)),
+      this.addOptionalRibbon(favorite.icon, 'Favorito', () => this.runPrismaDestination(favorite)),
+      this.addOptionalRibbon('external-link', PRISMA_ACCESS_COMMAND, () => this.runPrismaAccess())
+    ];
     this.updateNavigation();
     this.controlSave = Promise.resolve();
     this.search = new SearchPlugin(this.app, this.manifest);
@@ -4651,7 +4693,7 @@ module.exports = class Prisma extends Plugin {
         id: 'abrir-destino-' + destination.field,
         name: destination.name,
         icon: destination.icon,
-        callback: () => this.openPrismaDestination(destination).catch(error => new ElementNotice('Prisma: ' + error.message))
+        callback: () => this.runPrismaDestination(destination)
       });
     }
     this.registerObsidianProtocolHandler('prisma', params => this.openPrismaLink(params).catch(error => new ElementNotice('Prisma: ' + error.message)));

@@ -42,6 +42,7 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 | `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | Página do Prisma na comunidade Obsidian |
 | `n1` a `n6` | Notas dos botões `n1` a `n6`, somente links internos | Necessário se o botão estiver em `elementos` |
 | `u1` a `u6` | Endereços dos botões `u1` a `u6`, somente links externos | Necessário se o botão estiver em `elementos` |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campo-acessar) | Segue o primeiro link da nota |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
 
 O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.

@@ -58,9 +58,22 @@ Outros comandos úteis:
 - **Prisma: Abrir** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, abre a página do Prisma na comunidade.
 - **Prisma: Exibir ou ocultar os copiadores** controla os botões de cópia nos cabeçalhos.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
-- **Prisma: Acessar** (`Alt+F2`) abre o primeiro link da nota marcada. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Acessar** (`Alt+F2`) abre o link do primeiro campo `acessar` da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Voltar** e **Prisma: Avançar** abrem a nota anterior e a seguinte da mesma pasta.
 - **Prisma: Abrir a página inicial**, **Abrir favorito**, **Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
+
+### Campo `acessar`
+
+O campo `acessar` é opcional e pode ser usado na Pesquisa nativa, no Boas-vindas e no Relógio transparente. Ele define o link que **Prisma: Acessar** abre:
+
+````markdown
+```relogio-transparente
+fuso: UTC-03:00
+acessar: [Pedro Azevedo](https://pedromx.com)
+```
+````
+
+Se a nota marcada tiver mais de um campo `acessar`, vale o primeiro. Ele só aceita link externo com protocolo, como `https://`. Com `nenhum` ou vazio, o campo é ignorado.
 
 ### Links para os atalhos
 
@@ -80,6 +93,13 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 ### Botões da barra lateral
 
 Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
+
+Também há três botões opcionais, que vêm ocultos: Página inicial, Favorito e Acessar. Eles usam a nota marcada, como os comandos de mesmo nome. Para exibir:
+
+- No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
+- No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
+
+A escolha de exibir ou ocultar esses três botões também é mantida ao atualizar o plugin ou apagar o `data.json`.
 
 ### Copiadores
 
@@ -113,7 +133,7 @@ Um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúlti
 
 ### Preferências salvas
 
-O arquivo `data.json` do plugin guarda se os copiadores estão visíveis e o posicionamento escolhido. Apagar o arquivo e recarregar o plugin restaura somente essas duas preferências. A ordem dos botões fica fora dele, guardada em cada aparelho. No celular, o arquivo também registra que os comandos do Prisma já foram adicionados à barra de ferramentas.
+O arquivo `data.json` do plugin guarda se os copiadores estão visíveis e o posicionamento escolhido. Apagar o arquivo e recarregar o plugin restaura somente essas duas preferências. A ordem dos botões e a escolha de exibir os opcionais ficam fora dele, guardadas em cada aparelho. No celular, o arquivo também registra que os comandos do Prisma já foram adicionados à barra de ferramentas.
 
 ## Elementos
 
