@@ -58,7 +58,7 @@ Outros comandos úteis:
 - **Prisma: Abrir** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
 - **Prisma: Exibir ou ocultar os copiadores** controla os botões de cópia nos cabeçalhos.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
-- **Prisma: Acessar** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Acessar a URL** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Voltar** e **Prisma: Avançar** abrem a nota anterior e a seguinte da mesma pasta.
 - **Prisma: Abrir a página inicial** e **Abrir favorito** usam os campos `pagina-inicial` e `favorito` dos elementos da nota marcada.
 - **Prisma: Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
@@ -71,6 +71,7 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 ```prisma
 recuo: 0
 escala: 150%-125%
+data: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
 acessar: [Prisma](https://community.obsidian.md/plugins/prisma)
@@ -91,14 +92,25 @@ Ele aceita somente estes campos, todos opcionais, e não usa perfis:
 - `acessar`, `pagina-inicial` e `favorito`: os destinos dos atalhos.
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
+- `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe a propriedade `data` com a [data de criação](#data-nas-notas-novas). Sem o campo, vale `falso`.
 
-`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão.
+`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão. O campo `data` vem como `verdadeiro`.
 
 Se houver mais de uma nota marcada, vale a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos.
 
+### Data nas notas novas
+
+Com `data: verdadeiro` no elemento Prisma da nota marcada, cada nota criada no Obsidian recebe a propriedade `data` com o dia da criação, como `2026-12-23`. Para desligar, use `data: falso`, remova o campo ou desmarque a nota.
+
+- A propriedade entra logo depois da criação. Se a nota já tiver uma `data` preenchida, como a de um modelo, ela é mantida. Se a propriedade estiver vazia, é preenchida.
+- Notas que já existiam, que chegam por sincronização ou que são copiadas para o cofre por fora do Obsidian não são alteradas.
+- Notas criadas na pasta de modelos do Obsidian ou do Templater também não são alteradas.
+
+Para mostrar a data na nota, use o campo `data` do [Boas-vindas](README-boas-vindas.md#data).
+
 ### Campos `acessar`, `pagina-inicial` e `favorito`
 
-Os três campos são opcionais e podem ser usados em todos os elementos: Prisma, Pesquisa nativa, Boas-vindas e Relógio transparente. Eles definem o que **Prisma: Acessar**, **Abrir a página inicial** e **Abrir favorito** abrem:
+Os três campos são opcionais e podem ser usados em todos os elementos: Prisma, Pesquisa nativa, Boas-vindas e Relógio transparente. Eles definem o que **Prisma: Acessar a URL**, **Abrir a página inicial** e **Abrir favorito** abrem:
 
 ````markdown
 ```relogio-transparente
@@ -122,7 +134,7 @@ Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em 
 | Link | O que faz |
 | --- | --- |
 | `obsidian://prisma` ou `obsidian://prisma?abrir` | **Prisma: Abrir** |
-| `obsidian://prisma?acessar` | **Prisma: Acessar** |
+| `obsidian://prisma?acessar` | **Prisma: Acessar a URL** |
 | `obsidian://prisma?pagina-inicial` | Abre a página inicial |
 | `obsidian://prisma?favorito` | Abre o favorito |
 | `obsidian://prisma?nota1` a `obsidian://prisma?nota6` | Abre a nota dos campos `n1` a `n6` |
@@ -134,7 +146,7 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 
 Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
 
-Também há três botões opcionais, que vêm ocultos: Página inicial, Favorito e Acessar. Eles usam a nota marcada, como os comandos de mesmo nome. Para exibir:
+Também há três botões opcionais, que vêm ocultos: Página inicial, Favorito e Acessar a URL. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL mostra o nome do link quando o campo `acessar` tem um: com `acessar: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL**. Para exibir:
 
 - No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
 - No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.

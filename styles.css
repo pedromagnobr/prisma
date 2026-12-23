@@ -470,3 +470,6 @@ body .prisma-page-note, body .prisma-page-note .menu-item-icon { color: var(--te
 .boas-vindas .prisma-element-button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
 .boas-vindas .prisma-element-button svg { width: 26px; height: 26px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .boas-vindas .prisma-element-button.is-enabled svg circle { fill: currentColor; }
+
+.bv-date { width: 100%; margin: 0; padding: 4px 0 0; font-family: var(--font-text, var(--font-interface)); font-size: calc(.8em * var(--bv-date-scale, 1)); line-height: 1.35; color: var(--text-normal); text-align: center; white-space: nowrap; pointer-events: none; user-select: none; overflow-anchor: none; }
+.bv-date[hidden] { display: none; }

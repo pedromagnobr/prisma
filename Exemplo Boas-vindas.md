@@ -15,6 +15,7 @@ comportamento: nenhum
 recuo: 0
 escala: 150%-125%
 setas: verdadeiro
+data: falso
 png-direito: nenhum
 png-esquerdo: nenhum
 ```
@@ -54,6 +55,17 @@ icone: sol
 recuo: 0-3
 escala: 150%-125%
 setas: verdadeiro
+```
+
+## Data da nota
+
+Mostra acima do ícone a propriedade `data` desta nota, como `Quarta · 23/dez`. Sem a propriedade, nada aparece.
+
+```boas-vindas
+perfil: nenhum
+texto: **Boas-vindas**
+icone: sol
+data: verdadeiro
 ```
 
 ## Mini pesquisa
@@ -98,7 +110,7 @@ recuo: 0
 
 Frase vazia, omitida ou `nenhum` não reserva uma linha adicional.
 
-Se o campo `icone` estiver vazio ou ausente, aparece o sol. Use `icone: nenhum` para ocultar. Para testar a posição das imagens, use `recuo: 0`, `1`, `2` ou `3` em um bloco com imagens: quanto maior o número, mais perto do centro elas ficam. Sem esse campo, o recuo é `0`. Os ícones `nota-diaria` e `relogio` mostram o calendário e o relógio. Os nomes `data` e `hora` não são aceitos em Boas-vindas.
+Se o campo `icone` estiver vazio ou ausente, aparece o sol. Use `icone: nenhum` para ocultar. Para testar a posição das imagens, use `recuo: 0`, `1`, `2` ou `3` em um bloco com imagens: quanto maior o número, mais perto do centro elas ficam. Sem esse campo, o recuo é `0`. Os ícones `nota-diaria` e `relogio` mostram o calendário e o relógio. Os nomes `data` e `hora` não são aceitos como ícone em Boas-vindas.
 
 ## Usar o modelo de outra nota
 

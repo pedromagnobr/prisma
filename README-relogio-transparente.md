@@ -34,7 +34,7 @@ Na visualização ao vivo, tire o cursor de dentro do bloco para renderizá-lo. 
 | `formato` | `24h` ou `12h` | `24h`. |
 | `fuso` | Deslocamento fixo como `UTC-03:00` ou `UTC+04:00` | Fuso local do aparelho. |
 | `linhas` | `verdadeiro` ou `falso`: mostra ou oculta as linhas acima e abaixo do relógio | `verdadeiro`. |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota. |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota. |
 | `pagina-inicial` | Opcional: destino de **Prisma: Abrir a página inicial**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota. |
 | `favorito` | Opcional: destino de **Prisma: Abrir favorito**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota. |
 | `perfil` | Nome, referência a outro bloco ou `nenhum` | Configuração local, sem sincronização. |
