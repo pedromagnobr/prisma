@@ -75,7 +75,7 @@ data: verdadeiro
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
-acessar: [Prisma](https://community.obsidian.md/plugins/prisma)
+acessar: https://community.obsidian.md/plugins/prisma
 ```
 ````
 
@@ -154,6 +154,17 @@ Três desses botões são opcionais e vêm ocultos: Página inicial, Favorito e 
 - No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
 
 A escolha de exibir ou ocultar esses três botões também é mantida ao atualizar o plugin ou apagar o `data.json`.
+
+### Barra de navegação e gesto no celular
+
+A partir do Obsidian 1.16 para celular, com a interface nativa ligada, a barra de navegação aceita comandos. Na primeira vez em que o Prisma abre em cada aparelho, ele define:
+
+- **Barra de navegação:** Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar em todos os arquivos. Os botões que não cabem na largura da tela ficam no menu **•••**.
+- **Puxar para baixo:** **Prisma: Abrir a página inicial**. Em versões anteriores do Obsidian, só este padrão é aplicado.
+
+Se você já tiver escolhido os botões ou a ação, sua escolha é mantida. Para mudar, abra as configurações do Obsidian e vá em **Interface**.
+
+Nessa barra, Retroceder e Prosseguir ficam ocultos quando não há nota para onde ir, e voltam quando houver. Nos outros lugares, continuam visíveis e apagados.
 
 ### Copiadores
 

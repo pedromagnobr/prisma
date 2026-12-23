@@ -3915,7 +3915,7 @@ const PRISMA_MENU_FIELD = 'menu';
 const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
 const PRISMA_PAGE_PATH = 'Prisma.md';
-const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-125%\ndata: verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\n```\n';
+const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-125%\ndata: verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\n```\n';
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }] },
@@ -5009,6 +5009,60 @@ module.exports = class Prisma extends Plugin {
         setFolderNavigationState(button, index, (path ? available(path) : availability)[index]);
       }
     }
+    this.refreshNativeNavbar();
+  }
+  initializeMobileDefaults() {
+    if (!require('obsidian').Platform?.isPhone) return;
+    const vault = this.app.vault, prefix = this.manifest.id + ':';
+    if (!vault.config || typeof vault.getConfig !== 'function' || typeof vault.setConfig !== 'function') return;
+    const defaults = {
+      mobileNavbarCommands: [prefix + 'abrir-pagina-plugin', 'daily-notes', prefix + 'voltar-nota', prefix + 'avancar-nota', 'bookmarks:open', 'global-search:open'],
+      mobilePullAction: prefix + 'abrir-destino-' + PRISMA_DESTINATION_COMMANDS[0].field
+    };
+    for (const [key, value] of Object.entries(defaults)) {
+      const storageKey = this.manifest.id + ':default-' + key;
+      try {
+        if (vault.getConfig(key) === undefined || this.app.loadLocalStorage(storageKey)) continue;
+        if (vault.config[key] === undefined) vault.setConfig(key, value);
+        this.app.saveLocalStorage(storageKey, true);
+      } catch (_) {}
+    }
+  }
+  initializeNativeNavbar() {
+    const chrome = this.app.nativeChrome, commands = this.app.commands;
+    if (typeof chrome?.getNavbarButtons !== 'function' || typeof commands?.findCommand !== 'function') return;
+    const ids = ['voltar-nota', 'avancar-nota'].map(id => this.manifest.id + ':' + id);
+    const replace = (target, name, create) => {
+      const own = Object.getOwnPropertyDescriptor(target, name);
+      const replacement = create(target[name]);
+      target[name] = replacement;
+      return () => {
+        if (target[name] !== replacement) return;
+        if (own) Object.defineProperty(target, name, own); else delete target[name];
+      };
+    };
+    let active = true;
+    const restoreButtons = replace(chrome, 'getNavbarButtons', original => (...args) => {
+      if (!active) return original.apply(chrome, args);
+      const available = this.nativeNavbarAvailability();
+      const hidden = new Set(ids.filter((id, index) => !available[index]));
+      const restore = replace(commands, 'findCommand', find => function (id) { return hidden.has(id) ? undefined : find.call(this, id); });
+      try { return original.apply(chrome, args); } finally { restore(); }
+    });
+    this.register(() => { active = false; restoreButtons(); });
+    this.refreshNativeNavbar();
+  }
+  nativeNavbarAvailability() {
+    const file = this.navigationReady ? this.navigationLeaf(this.app.workspace.containerEl?.ownerDocument)?.view.file : null;
+    return SearchPlugin.nativeTools.folderNeighbours(file).map(Boolean);
+  }
+  refreshNativeNavbar() {
+    const chrome = this.app.nativeChrome;
+    if (typeof chrome?.requestPost !== 'function') return;
+    const state = this.nativeNavbarAvailability().join();
+    if (this.nativeNavbarState === state) return;
+    this.nativeNavbarState = state;
+    chrome.requestPost();
   }
   initializeMobileToolbar() {
     if (!require('obsidian').Platform?.isMobile) return;
@@ -5110,7 +5164,7 @@ module.exports = class Prisma extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
       this.refreshPrismaPage();
-      this.initializeRibbon(); this.clearObsoleteData(); this.initializeMobileToolbar(); this.initializeHotkeyOrder();
+      this.initializeRibbon(); this.clearObsoleteData(); this.initializeMobileToolbar(); this.initializeMobileDefaults(); this.initializeNativeNavbar(); this.initializeHotkeyOrder();
       this.updateNavigation();
     });
     if (!this.controlData.controls) await this.saveControls({ copyVisible: this.controls.copyVisible, position: this.controls.position });
