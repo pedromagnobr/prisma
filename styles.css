@@ -464,4 +464,9 @@ body .prisma-page-note, body .prisma-page-note .menu-item-icon { color: var(--te
   justify-content: flex-start;
 }
 
-.markdown-source-view.mod-cm6 .block-language-prisma { min-height: calc(var(--line-height-normal, 1.5) * 1em); }
+.boas-vindas.prisma-element > .bv-side { width: 40px !important; align-self: center; }
+.boas-vindas .prisma-element-button { display: flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 4px; border: 0; border-radius: 50%; box-shadow: none; background: transparent; color: var(--interactive-accent); pointer-events: auto; cursor: pointer; }
+.boas-vindas .prisma-element-button:hover { background: var(--background-modifier-hover); }
+.boas-vindas .prisma-element-button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
+.boas-vindas .prisma-element-button svg { width: 26px; height: 26px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.boas-vindas .bv-left > .prisma-element-button:not(.is-enabled) { color: var(--text-muted); }

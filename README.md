@@ -79,7 +79,14 @@ Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. Se
 
 ### Elemento Prisma
 
-O elemento Prisma guarda os destinos dos atalhos e não mostra nada na nota. Ele aceita somente `acessar`, `pagina-inicial` e `favorito`, todos opcionais, e não usa perfis. Para editar, leve o cursor até o bloco ou use o modo de código-fonte.
+O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado:
+
+- **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
+- **À direita**, abre as configurações do Obsidian.
+
+Ele aceita somente `acessar`, `pagina-inicial` e `favorito`, todos opcionais, e não usa perfis.
+
+Se houver mais de uma nota marcada, vale a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos.
 
 ### Campos `acessar`, `pagina-inicial` e `favorito`
 

@@ -3565,7 +3565,63 @@ class Welcome extends MarkdownRenderChild {
   }
   onunload() { this.disposed = true; this.request = null; this.plugin.elements.delete(this); this.root?.remove(); }
 }
+class PrismaElement extends Welcome {
+  onload() {
+    super.onload();
+    this.root.classList.add('prisma-element');
+    this.toggle = this.createButton(this.leftSlot, () => this.toggleNote());
+    this.settings = this.createButton(this.rightSlot, () => SearchPlugin.nativeTools.openAction(this.plugin.app, 'settings', '', this.sourcePath));
+    require('obsidian').setIcon(this.settings.glyph, 'settings');
+    this.settings.label.textContent = 'Configurações';
+    const { metadataCache } = this.plugin.app;
+    this.registerEvent(metadataCache.on('changed', file => { if (file.path === this.sourcePath) this.syncToggle(); }));
+    this.registerEvent(metadataCache.on('resolved', () => this.syncToggle()));
+    this.syncToggle();
+  }
+  createButton(slot, action) {
+    const button = slot.createEl('button', { cls: 'prisma-element-button', attr: { type: 'button' } });
+    const glyph = button.createSpan({ cls: 'bv-nav-glyph' });
+    const label = button.createSpan({ cls: 'bv-sr-only' });
+    label.id = 'bv-nav-' + (++phraseLabelId); button.setAttribute('aria-labelledby', label.id);
+    for (const type of ['pointerover', 'mouseover']) this.registerDomEvent(button, type, event => event.stopPropagation());
+    this.registerDomEvent(button, 'click', event => {
+      event.preventDefault(); event.stopPropagation();
+      Promise.resolve().then(action).catch(error => new Notice('Prisma: ' + error.message));
+    });
+    return { button, glyph, label };
+  }
+  propertyKeys(properties) { return Object.keys(properties || {}).filter(key => key.toLowerCase() === 'prisma'); }
+  syncToggle(value) {
+    if (value === undefined) {
+      const file = this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
+      const properties = file && this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+      value = this.propertyKeys(properties).some(key => properties[key] === true);
+    }
+    if (this.enabled === value) return;
+    this.enabled = value;
+    require('obsidian').setIcon(this.toggle.glyph, value ? 'toggle-right' : 'toggle-left');
+    this.toggle.label.textContent = value ? 'Desmarcar a nota Prisma' : 'Marcar como nota Prisma';
+    this.toggle.button.classList.toggle('is-enabled', value);
+  }
+  async toggleNote() {
+    if (this.toggling) return;
+    const file = this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
+    if (!file) throw Error('Nota não encontrada.');
+    this.toggling = true;
+    const value = !this.enabled;
+    try {
+      await this.plugin.app.fileManager.processFrontMatter(file, properties => {
+        const keys = this.propertyKeys(properties);
+        for (const key of keys.length ? keys : ['prisma']) properties[key] = value;
+      });
+      if (!this.disposed) this.syncToggle(value);
+    } finally { this.toggling = false; }
+  }
+}
 module.exports = class BoasVindas extends Plugin {
+  prismaElement(container, sourcePath, text) {
+    return new PrismaElement(container, this, options('icone: prisma\ntexto: **' + text + '**\nsetas: falso', sourcePath), sourcePath);
+  }
   onload() {
     this.elements = new Set(); this.profileFiles = new Map(); this.running = true;
     this.registerMarkdownCodeBlockProcessor(LANGUAGE, (source, element, context) => {
@@ -4740,8 +4796,11 @@ module.exports = class Prisma extends Plugin {
         callback: () => this.runPrismaDestination(destination)
       });
     }
-    this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element) => {
-      try { SearchPlugin.nativeTools.validateAccess(ProfileSettings.fields(source, [...PRISMA_FIELDS, 'abrir'], PRISMA_FIELDS)); }
+    this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element, context) => {
+      try {
+        SearchPlugin.nativeTools.validateAccess(ProfileSettings.fields(source, [...PRISMA_FIELDS, 'abrir'], PRISMA_FIELDS));
+        context.addChild(this.welcome.prismaElement(element, context.sourcePath, this.prismaVersionLabel));
+      }
       catch (error) { element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } }); }
     });
     this.registerObsidianProtocolHandler('prisma', params => this.openPrismaLink(params).catch(error => new ElementNotice('Prisma: ' + error.message)));
