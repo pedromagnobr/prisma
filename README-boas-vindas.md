@@ -24,6 +24,7 @@ comportamento: nenhum
 recuo: 0
 escala: 150%-125%
 setas: verdadeiro
+data: falso
 png-direito: nenhum
 png-esquerdo: nenhum
 ```
@@ -44,12 +45,13 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `recuo` | `0` a `3`, ou um par como `0-3`: aproxima as imagens do ícone | `0` |
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`: tamanho do ícone e das imagens | `150%-125%` |
 | `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
+| `data` | `verdadeiro` ou `falso`: mostra acima do ícone a [data da nota](#data) | `falso` |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
 | `pagina-inicial` | Opcional: destino de **Prisma: Abrir a página inicial**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
 | `favorito` | Opcional: destino de **Prisma: Abrir favorito**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
 | `comportamento` | Aceito por compatibilidade, sem efeito. Use a propriedade `posicionar`, descrita no [README do Prisma](README.md#posicionamento) | Sem efeito |
 
-Os campos não podem se repetir. `recuo`, `escala` e `setas` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
+Os campos não podem se repetir. `recuo`, `escala`, `setas` e `data` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
 
 ## Ícones
 
@@ -65,7 +67,7 @@ São aceitos os nomes dos botões com ícone da Pesquisa nativa:
 pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracao, explorador-de-arquivos, procurar, marcadores, prisma, voltar, avancar
 ```
 
-Também estão disponíveis `leitura`, `edicao`, `nota`, `url`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol` e `lua`. `nota` usa a folha de papel, `url` usa o globo, `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
+Também estão disponíveis `leitura`, `edicao`, `nota`, `url`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol` e `lua`. `nota` usa a folha de papel, `url` usa o globo, `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos como ícone em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
 
 ```text
 icone: prisma
@@ -110,6 +112,18 @@ texto: !((Sumário##link-interno))
 ## Setas
 
 Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Voltar** e **Avançar**, que abrem a nota anterior e a seguinte da mesma pasta, em ordem alfabética. Uma seta sem destino fica desativada. As setas somem quando não cabem ao lado do conteúdo. Com `setas: falso`, o espaço delas fica livre para a frase ou a pesquisa.
+
+## Data
+
+Com `data: verdadeiro`, o elemento mostra acima do ícone, no centro, a data da propriedade `data` da nota onde ele está:
+
+```text
+Quarta · 23/dez
+```
+
+O tamanho acompanha a `escala`, inclusive o segundo valor do par. A propriedade pode ser do tipo data ou data e hora. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `data` vem do modelo, mas a data mostrada é sempre a da nota onde o elemento está.
+
+Para que as notas novas já venham com essa propriedade, veja [Data nas notas novas](README.md#data-nas-notas-novas).
 
 ## Imagens
 
