@@ -58,3 +58,50 @@ Outros comandos úteis:
 - **Prisma: Abrir** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, abre a página do Prisma na comunidade.
 - **Prisma: Exibir ou ocultar os copiadores** controla os botões de cópia nos cabeçalhos.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
+- **Prisma: Acessar** (`Alt+F2`) abre o primeiro link da nota marcada. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Voltar** e **Prisma: Avançar** abrem a nota anterior e a seguinte da mesma pasta.
+- **Prisma: Abrir a página inicial**, **Abrir favorito**, **Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
+
+### Botões da barra lateral
+
+Os botões do Prisma ficam no topo da barra lateral, sempre nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. A ordem é aplicada ao abrir o Obsidian e ao atualizar o plugin, inclusive se algum botão tiver sido arrastado.
+
+### Copiadores
+
+Com os copiadores ativos, cada cabeçalho tem um botão de cópia:
+
+| Ação | O que é copiado |
+| --- | --- |
+| Clique | Conteúdo da seção, sem o título nem as subseções |
+| `Ctrl` + clique | Somente o título |
+| `Ctrl+Alt` + clique | Título e conteúdo, sem as subseções |
+| `Ctrl+Shift` + clique | Título, conteúdo e subseções |
+
+Cole com `Ctrl+Shift+V` para inserir como texto simples. Se o plugin Copy Section ou Copiar Seção estiver ativo, os copiadores do Prisma ficam ocultos.
+
+### Posicionamento
+
+O botão de posicionamento alterna onde o cursor fica ao abrir uma nota: início, fim, primeiro cabeçalho 1, último cabeçalho 1 ou desligado. Para definir uma posição em uma nota específica, use a propriedade numérica `posicionar`, que prevalece sobre o botão:
+
+| Valor | Posição |
+| --- | --- |
+| `0` | Início da nota, depois das propriedades e dos elementos do Prisma |
+| `1` | Última linha da nota |
+| `2` e `3` | Primeiro e último cabeçalho 1 |
+| `4` e `5` | Primeiro e último cabeçalho 2 |
+| `6` e `7` | Primeiro e último cabeçalho 3 |
+| `8` e `9` | Primeiro e último cabeçalho 4 |
+| `10` | Fim da nota, antes das notas de rodapé finais |
+| `20` a `90` | Fim da seção: `20` e `30` para o primeiro e o último cabeçalho 1, `40` e `50` para o cabeçalho 2, `60` e `70` para o 3, `80` e `90` para o 4 |
+
+Um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúltima e `2.3` é a terceira linha da seção, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade.
+
+### Preferências salvas
+
+O arquivo `data.json` do plugin guarda se os copiadores estão visíveis e o posicionamento escolhido. A ordem dos botões não é salva. No celular, ele também registra que os comandos do Prisma já foram adicionados à barra de ferramentas.
+
+## Elementos
+
+- [Pesquisa nativa](README-pesquisa-nativa.md)
+- [Boas-vindas](README-boas-vindas.md)
+- [Relógio transparente](README-relogio-transparente.md)

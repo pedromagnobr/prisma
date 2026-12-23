@@ -17,13 +17,13 @@ A lupa da barra lateral e o comando **Inserir a pesquisa nativa** inserem:
 ````markdown
 ```pesquisa-nativa
 perfil: nenhum
-foco-escrita: falso
-foco-leitura: falso
-texto: Pesquisar na nota
 elementos: todos
+texto: Pesquisar na nota
+trecho: nenhum
+invertido: falso
+foco: falso
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
-favorito: [Prisma](https://community.obsidian.md/plugins/prisma)
-site: [Pedro Azevedo](https://pedromx.com)
+favorito: [Pedro Azevedo](https://pedromx.com)
 ```
 ````
 
@@ -33,27 +33,29 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 
 | Campo | Função | Se vazio ou ausente |
 | --- | --- | --- |
-| `foco-escrita` | Foco automático na visualização ao vivo: `verdadeiro` ou `falso` | `falso` |
-| `foco-leitura` | Foco automático no modo de leitura: `verdadeiro` ou `falso` | `falso` |
+| `foco` | Foco automático ao abrir a nota: `verdadeiro` ou `falso` | Ausente: `falso` |
 | `texto` | Dica exibida na caixa vazia | `Pesquisar na nota` |
+| `trecho` | Dica mais curta, usada no celular ou quando `texto` não cabe | Sem trecho |
+| `invertido` | `verdadeiro` mostra os resultados acima da caixa | Ausente: `falso` |
 | `elementos` | Botões disponíveis e ordem | `todos` |
 | `pagina-inicial` | Destino interno ou externo da Página Inicial | Ao clicar: Página inicial não configurada |
-| `site` | Destino externo do botão Site | Ao clicar: Site não configurado |
 | `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | Página do Prisma na comunidade Obsidian |
+| `n1` a `n6` | Notas dos botões `n1` a `n6`, somente links internos | Necessário se o botão estiver em `elementos` |
+| `u1` a `u6` | Endereços dos botões `u1` a `u6`, somente links externos | Necessário se o botão estiver em `elementos` |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
 
-O comando de inserção preenche Página Inicial, Favorito e Site conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial e Site exigem seus destinos. Nota Diária é um acionamento nativo e não usa campo no bloco.
+O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.
 
 Sem configurações, a caixa se comporta como este bloco:
 
 ````markdown
 ```pesquisa-nativa
-foco-escrita: falso
-foco-leitura: falso
-texto: Pesquisar na nota
 elementos: todos
+texto: Pesquisar na nota
+trecho:
+invertido: falso
+foco: falso
 pagina-inicial:
-site:
 favorito:
 perfil:
 ```
@@ -63,23 +65,24 @@ Exemplos de destinos:
 
 ```text
 pagina-inicial: [[Página Inicial]]
-site: https://pedromx.com
 favorito: [[Pasta/Minha Nota#Seção]]
+n1: [[Projetos]]
+u1: https://pedromx.com
 ```
 
 Cada campo deve aparecer uma única vez. Nomes de campo não diferenciam maiúsculas de minúsculas.
 
 ## Foco ao abrir a nota
 
-Use `foco-escrita: verdadeiro` para chegar à caixa já podendo digitar na visualização ao vivo, ou `foco-leitura: verdadeiro` para fazer o mesmo em leitura. Em cada modo, apenas a primeira caixa com o foco correspondente ativo, na ordem da nota, recebe o foco. Os campos vazios ou ausentes equivalem a `falso`.
+Use `foco: verdadeiro` para abrir a nota já podendo digitar na caixa, tanto na visualização ao vivo quanto em leitura. Apenas a primeira caixa com o foco ativo, na ordem da nota, recebe o foco. O campo ausente equivale a `falso`.
 
-Esses campos fazem parte da configuração herdada do perfil. Eles atuam na abertura comum da nota e ao alternar entre leitura e edição, conforme o modo atual. Links para títulos, blocos, posições específicas, coordenadas da nota e o acesso direto por `((Nota))` preservam o destino solicitado. Quando os campos estão desativados, não alteram a posição nem o foco escolhido por outro plugin. Uma interação do usuário encerra a tentativa automática, para preservar a escolha de onde clicar ou digitar.
+Esse campo faz parte da configuração herdada do perfil e atua ao abrir a nota. Links para títulos, blocos ou posições específicas preservam o destino solicitado. Com `foco: falso`, o plugin não coloca o foco na caixa e vale o posicionamento padrão do Prisma. Uma interação do usuário encerra a tentativa automática, para preservar a escolha de onde clicar ou digitar.
 
-O foco é reavaliado ao entrar na nota, reabrir o aplicativo e alternar leitura e edição. Abrir e fechar menus e painéis laterais não dispara outra tentativa. O retorno nativo ao primeiro caractere não é tratado como navegação direcionada.
+Alternar entre leitura e edição, trocar de guia ou de janela e abrir menus ou painéis laterais preserva a posição, sem aplicar o foco de novo.
 
 ## Incorporar a pesquisa de outra nota
 
-Use `!((Sumário))` para exibir uma pesquisa genérica vinculada ao conteúdo de Sumário. Sem `#perfil`, essa incorporação usa somente `tags`, `link-interno`, `link-externo`, `anexos` e `h1` a `h6`, nessa ordem. Não herda a primeira pesquisa nem qualquer perfil existente. A nota não precisa conter uma caixa de pesquisa. Sem nome personalizado, o campo mostra **Pesquisando em Sumário**.
+Use `!((Sumário))` para exibir uma pesquisa compacta vinculada ao conteúdo de Sumário. Sem `#perfil`, a incorporação mostra somente a caixa, sem a linha de botões, e não herda nenhuma pesquisa da nota. A nota não precisa conter uma caixa de pesquisa. Sem nome personalizado, o campo mostra **Pesquisa**.
 
 ```markdown
 !((Sumário))
@@ -87,6 +90,17 @@ Use `!((Sumário))` para exibir uma pesquisa genérica vinculada ao conteúdo de
 ```
 
 A segunda forma mostra exatamente **Texto personalizado**, sem prefixo. O nome personalizado muda somente o texto exibido; o conteúdo pesquisado continua sendo o da nota citada.
+
+Para acrescentar um único botão à caixa compacta, informe o elemento após `##`:
+
+```markdown
+!((Sumário##link-interno))
+!((Sumário##nota-diaria|Texto personalizado))
+```
+
+Valem os filtros e atalhos de `elementos`, exceto `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6`.
+
+Use `.aqui` no lugar do nome para indicar a nota em que a expressão está escrita, como em `!((.aqui))`, `!((.aqui#perfil))` e `((.aqui#perfil|Texto personalizado))`. `((.aqui))` cria um link com o nome da própria nota.
 
 Para incorporar a configuração de um perfil existente, informe-o após `#`:
 
@@ -106,9 +120,9 @@ A forma sem exclamação abre a nota e focaliza uma pesquisa já existente. Ela 
 
 `((Sumário))` e `((Sumário|Texto personalizado))` exibem, no lugar da citação, um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.** A mensagem termina com ponto final e substitui também qualquer nome personalizado. Não há link nem aviso ao clicar, e nenhuma pesquisa ou cabeçalho é criado na nota. Essa exigência se mantém mesmo que a nota tenha apenas uma pesquisa ou um único perfil.
 
-Sem nome personalizado, `((Sumário#perfil))` mostra **Pesquisar em Sumário** e `!((Sumário#perfil))` mostra **Pesquisando em Sumário**, usando o nome da nota sem a pasta. Com `|texto`, mostram exatamente **texto**, sem prefixo. O nome é herdado da citação, independentemente do campo `texto` ou do perfil de origem.
+Sem nome personalizado, `((Sumário#perfil))` mostra **Pesquisar em Sumário**, usando o nome da nota sem a pasta, e `!((Sumário#perfil))` mostra o campo `texto` do perfil. Com `|texto`, os dois mostram exatamente **texto**, sem prefixo.
 
-Ao digitar `((` ou `!((`, o menu nativo sugere notas. Depois de `#`, sugere somente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Títulos e conteúdo não aparecem nessa lista. As sugestões preservam um nome personalizado já escrito após o cursor. Depois de `|`, a lista continua aberta usando a renderização nativa de **Exibir texto** do Obsidian. Ela mostra o nome digitado, permite confirmá-lo com Enter e oferece aliases da nota quando disponíveis. Tab confirma e seleciona o texto para edição. A nota e o perfil escolhidos são preservados.
+Ao digitar `((` ou `!((`, o menu nativo sugere notas. Depois de `#`, sugere somente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Em `!((`, depois de `##`, sugere os elementos, identificados como **Filtro** ou **Atalho**. Títulos e conteúdo não aparecem nessa lista. As sugestões preservam um nome personalizado já escrito após o cursor. Depois de `|`, a lista continua aberta usando a renderização nativa de **Exibir texto** do Obsidian. Ela mostra o nome digitado, permite confirmá-lo com Enter e oferece aliases da nota quando disponíveis. Tab confirma e seleciona o texto para edição. A nota e o perfil escolhidos são preservados.
 
 Use o caminho completo quando houver notas de mesmo nome, como `!((Pasta/Minha nota))`. Links e incorporações válidos são classificados como **Links internos** no filtro. O perfil após `#` faz parte do destino e não é classificado como etiqueta. Exemplos dentro de blocos de código não são incorporados.
 
@@ -118,38 +132,44 @@ A citação de acesso rápido mantém uma representação em linha enquanto vali
 
 As duas formas renderizam em leitura, visualização ao vivo e resultados da pesquisa. As sugestões também funcionam no editor nativo dos resultados. A incorporação mantém os filtros e a edição dos resultados na nota de origem. O botão de expandir leva ao trecho dessa nota. As preferências do copiador seguem o modo da nota em que a caixa é exibida.
 
-O acesso por um link com perfil válido funciona mesmo com `foco-escrita` e `foco-leitura` desativados e preserva o destino em relação ao posicionamento automático. Ctrl+Clique ou o botão do meio abrem em outra guia. Nenhuma pesquisa ou cabeçalho é criado na nota durante essa navegação.
+O acesso por um link com perfil válido funciona mesmo com `foco: falso` e preserva o destino em relação ao posicionamento automático. Ctrl+Clique ou o botão do meio abrem em outra guia. Nenhuma pesquisa ou cabeçalho é criado na nota durante essa navegação.
 
 O Favorito padrão abre https://community.obsidian.md/plugins/prisma no navegador, sem depender de um README local.
 
-## Prisma
+## Elementos
 
-Não existem subdivisões ou grupos. `todos` é a opção completa e deve ser usado sozinho.
+Não existem subdivisões ou grupos. `todos` reúne os botões da lista abaixo e deve ser usado sozinho.
 
 Use `elementos: nenhum` para exibir somente a caixa de pesquisa, sem a linha de filtros ou botões de navegação. `nenhum` também deve ser usado sozinho. O X dentro do campo continua disponível para limpar o texto.
 
-A linha de filtros não exibe barra de rolagem. No celular, arraste horizontalmente quando necessário. No PC com mouse, ao passar sobre o menu, setas discretas e um desvanecimento nas bordas indicam os filtros fora da área visível. Clique na seta para chegar ao fim ou voltar ao início. Quando todos os filtros cabem, as setas não aparecem. Elas também podem ser usadas pelo teclado.
+A linha de filtros não exibe barra de rolagem. No celular, arraste horizontalmente quando necessário. No PC com mouse, ao passar sobre o menu, setas discretas e um desvanecimento nas bordas indicam os filtros fora da área visível. Com até oito botões visíveis, cada clique avança um botão; com mais, a seta leva ao fim ou ao início. Quando todos os filtros cabem, as setas não aparecem. Elas também podem ser usadas pelo teclado.
 
-Clicar no espaço vazio fora do campo não ativa a escrita; a entrada programada pela Coordenada Inteligente continua levando o foco à pesquisa.
+Clicar no espaço vazio fora do campo não ativa a escrita.
 
 Ordem de `todos`:
 
 ```text
-pagina-inicial, favorito, nota-diaria, tags, h1, h2, h3, h4, h5, h6, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracao, explorador-de-arquivos, procurar, marcadores, site
+pagina-inicial, favorito, nota-diaria, tags, h1, h2, h3, h4, h5, h6, link-interno, link-externo, anexos, troca-rapida, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, prisma
+```
+
+Outros botões não fazem parte de `todos` e precisam ser listados: `voltar` e `avancar`, que abrem a nota anterior e a seguinte da pasta, `n1` a `n6` e `u1` a `u6`. Os botões `n` e `u` exigem o campo de mesmo nome:
+
+```text
+elementos: voltar, avancar, n1, u1, tags
+n1: [[Projetos]]
+u1: https://pedromx.com
 ```
 
 Para mudar a ordem ou escolher apenas alguns botões, liste cada um individualmente:
 
 ```text
-elementos: favorito, site, pagina-inicial, tags, h2, link-interno
+elementos: favorito, pagina-inicial, tags, h2, link-interno
 elementos: h1, h2, h3, h4, h5, h6, tags, link-interno, link-externo, anexos
 ```
 
 Cada linha é uma alternativa. Use apenas uma linha `elementos:` por caixa. Elementos repetidos, desconhecidos ou uma mistura de `todos` com outros nomes geram um aviso para corrigir o bloco.
 
 O X de limpar filtros aparece automaticamente quando há um filtro selecionado. Ele não precisa ser listado.
-
-
 
 ## Perfis
 
@@ -162,7 +182,6 @@ O comportamento segue o Relógio Transparente. Um nome identifica um bloco como 
 texto: Pesquisar nesta nota
 elementos: todos
 pagina-inicial: [[Página Inicial]]
-site: https://pedromx.com
 favorito: [[Minha Nota]]
 perfil: perfil
 ```
@@ -177,7 +196,6 @@ Para usar o modelo da nota Sumário:
 texto: Busca local
 elementos: tags, link-interno
 pagina-inicial:
-site: https://pedromx.com
 favorito:
 perfil: [[Sumário]].perfil.perfil
 ```
@@ -204,15 +222,17 @@ A contagem começa em 1 na linha da abertura do bloco, incluindo YAML e linhas v
 
 A busca percorre os títulos e o conteúdo das seções da própria nota. Ignora diferenças de maiúsculas, minúsculas e acentos. Todas as palavras digitadas devem ocorrer no mesmo resultado.
 
+Clicar na lupa inverte a ordem dos resultados; clicar de novo volta à ordem original. Para mostrar os resultados acima da caixa, use `invertido: verdadeiro`.
+
 Os títulos e o conteúdo são renderizados pelo Markdown nativo. Por exemplo, `# *Importante*` aparece como um título em itálico.
 
-Blocos do Relógio Transparente são renderizados pelo próprio plugin nos resultados, quando ele está ativo. O Copiar Seção também disponibiliza seus botões nos títulos dos resultados, respeitando os níveis, o modo de exibição e as opções de cópia configurados nele. A cópia usa a seção original da nota, incluindo ou excluindo subseções conforme essas opções.
+Os blocos do Relógio Transparente também aparecem nos resultados. Os copiadores do Prisma aparecem nos títulos dos resultados e copiam a seção original da nota, com as mesmas combinações de teclas descritas no [README do Prisma](README.md#copiadores). Se o Copiar Seção ou o Copy Section estiver ativo, valem os botões e as opções dele.
 
 Nos links `[[...]]` e `![[...]]`, o destino sem extensão ou com extensão `.md` pertence a Links internos quando a nota existe. Destinos inexistentes são tratados como texto pelo filtro; sua aparência apagada permanece igual. Qualquer outra extensão pertence a Anexos. A presença de `!` não muda essa classificação. Apelidos e referências a títulos não interferem nela.
 
 Os filtros h1–h6 preservam a prévia completa da seção, incluindo subseções até o próximo título nomeado de nível igual ou superior. Buscar pelo próprio título também pode mostrar a seção completa. Títulos vazios, como `#` puro, e o conteúdo diretamente subordinado a eles ficam fora da busca e da prévia. Eles não bloqueiam subseções nomeadas seguintes.
 
-Os filtros de links, etiquetas e anexos mostram os trechos correspondentes de cada seção, sem limitar sua quantidade; prévias longas permitem rolar todo o conteúdo pela barra lateral. Na busca por texto, se o conteúdo direto da seção tiver até dez linhas e 800 caracteres, a prévia mostra esse conteúdo completo. Seções maiores mostram os trechos que comprovam a correspondência. Listas, tabelas, buscas por data e filtros de tipos mantêm a seleção específica. Resultados no título vêm primeiro, seguidos dos que reúnem as palavras na mesma linha e, depois, dos que as encontram em linhas diferentes. Links e formatação Markdown permanecem completos; o botão de expandir dá acesso à seção original.
+Os filtros de links, etiquetas e anexos mostram os trechos correspondentes de cada seção, sem limitar sua quantidade nem a altura da prévia. Na busca por texto, se o conteúdo direto da seção tiver até dez linhas e 800 caracteres, a prévia mostra esse conteúdo completo. Seções maiores mostram os trechos que comprovam a correspondência. Listas, tabelas, buscas por data e filtros de tipos mantêm a seleção específica. Resultados no título vêm primeiro, seguidos dos que reúnem as palavras na mesma linha e, depois, dos que as encontram em linhas diferentes. Links e formatação Markdown permanecem completos; o botão de expandir dá acesso à seção original.
 
 Buscas mais específicas consideram o início das palavras: `relat` encontra `relatório`, e `data` não encontra `metadados`. As palavras podem aparecer em qualquer ordem, em linhas ou parágrafos diferentes do conteúdo direto da mesma seção. O título da própria seção participa da busca. Conteúdos de subseções distintas, linhas diferentes de uma tabela e itens diferentes de uma lista não são combinados. Números de itens de listas não contam como conteúdo pesquisado. Um número completo, como `2`, não corresponde a `20` ou `12`. Datas precisam aparecer de forma contínua: ao digitar `2026-12-02`, a prévia não inclui os outros dias daquele mês. A digitação parcial de uma data continua funcionando.
 
@@ -220,9 +240,9 @@ Cada trecho é exibido uma única vez. Prévias completas não repetem suas subs
 
 Links para notas ainda não criadas usam o estilo de link não resolvido do tema. Notas existentes, mas vazias ou contendo somente propriedades e comentários, recebem a mesma aparência mais clara. Ao criar ou preencher a nota, o estilo é atualizado. Essa verificação é armazenada em cache para evitar releituras desnecessárias.
 
-As prévias com conteúdo além da altura visível têm uma barra própria à direita, mostrada ao passar o mouse pela seção e sempre disponível no celular, inclusive em links internos, links externos, anexos e filtros de títulos. Setas de subir e descer ficam abaixo dos controles de edição e expansão quando há rolagem. O conteúdo é renderizado antes de medir a rolagem; mover a barra não refaz a pesquisa nem o Markdown. Seções curtas permanecem inteiras. Todos os trechos correspondentes permanecem acessíveis pela rolagem. No computador, use a roda do mouse, arraste a barra, clique nas setas ou use o teclado ao focar a prévia. No celular, arrastar o texto rola a própria seção; arrastar o texto do título também rola essa seção quando há conteúdo escondido. Arrastar a área vazia move a lista de resultados. Se a seção couber na prévia, ou o gesto pelo título partir do limite do conteúdo naquela direção, o gesto move os resultados. Links, edição e expansão continuam disponíveis.
+Quando há vários resultados, prévias longas têm altura limitada; um resultado único aparece maior. Use as setas de subir e descer, ao lado dos controles de edição e expansão, para percorrer o conteúdo. Prévias de filtros de links, etiquetas e anexos, e as de seções curtas, aparecem inteiras, sem essa rolagem.
 
-Citações expandidas, como `![[Nota]]` e `![[Nota#Título]]`, preservam a moldura, identificação, controles e acesso à origem do Obsidian. Conteúdo incorporado maior que a prévia pode ser percorrido pela rolagem do resultado. As dicas ao passar o mouse ficam ocultas em toda a pesquisa e nos seus resultados. Os controles próprios da caixa continuam sem dicas ao passar o mouse.
+Citações expandidas, como `![[Nota]]` e `![[Nota#Título]]`, preservam a moldura, identificação, controles e acesso à origem do Obsidian. As dicas ao passar o mouse ficam ocultas em toda a pesquisa e nos seus resultados. Os controles próprios da caixa continuam sem dicas ao passar o mouse.
 
 O botão de expandir seleciona o título e o conteúdo subordinado no corpo original da mesma nota, fora da busca. A mesma guia entra em edição quando necessário, sem abrir outra nota ou guia.
 
@@ -240,7 +260,7 @@ Uma citação expandida tem seu próprio lápis, que edita a nota citada. Em `![
 
 Se a origem for alterada em outra guia enquanto você edita, o plugin verifica o trecho antes de gravar. Mudanças fora dele são preservadas quando é possível localizar a mesma região com segurança. Um conflito dentro do trecho mantém o rascunho e não sobrescreve a outra edição.
 
-Use **Pesquisa nativa: Recuperar edição de resultado** na paleta de comandos para retomar um rascunho interrompido. A janela permite aplicar a edição ou copiar o rascunho para resolver um conflito. Rascunhos são locais e não fazem parte do kit de distribuição.
+Se a edição for interrompida, o rascunho fica guardado neste aparelho. Clique no lápis do mesmo resultado para retomá-lo. Enquanto houver um rascunho pendente, os outros resultados da mesma nota não abrem para edição.
 
 O editor incorporado utiliza uma interface interna do Obsidian, com detecção de disponibilidade. Caso uma versão do aplicativo não ofereça esse editor, a pesquisa continua funcionando e a tentativa de edição informa a indisponibilidade. A edição direta foi verificada no Obsidian 1.15.1 para Windows.
 
@@ -267,7 +287,7 @@ Os botões ficam à esquerda e na mesma linha, alinhados à borda da caixa. A fa
 
 Não há descrições ao passar o mouse. Os nomes acessíveis dos controles são mantidos para leitores de tela.
 
-Quando a navegação direciona o foco ao próprio bloco, ele é transferido para a escrita. Sem foco automático habilitado, abrir a nota ou passar o mouse não captura o foco. Botões e links escolhidos continuam sendo os alvos da navegação.
+Quando a navegação direciona o foco ao próprio bloco, ele é transferido para a escrita. Sem `foco: verdadeiro`, abrir a nota ou passar o mouse não captura o foco. Botões e links escolhidos continuam sendo os alvos da navegação.
 
 ## Exemplos
 
@@ -275,13 +295,13 @@ Copie `Exemplo Pesquisa Nativa.md` para o cofre para experimentar os filtros e d
 
 A busca é local, não altera a nota e não coleta dados. Destinos externos são abertos apenas quando seus botões são acionados. O código em `main.js` é legível, sem comentários, e não exige compilação.
 
-Licença MIT. Veja `LICENSE`.
+Consulte `LICENSE` e `NOTICE` para as licenças do Prisma e de cada componente.
 
 ## Atalhos nativos
 
-**Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda e vem antes do Explorador de Arquivos. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples. Etiquetas fica antes de h1 na ordem de `todos`.
+**Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples. Etiquetas fica antes de h1 na ordem de `todos`.
 
-Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco.
+Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) executa o comando **Prisma: Abrir**.
 
 `explorador-de-arquivos`, `procurar`, `marcadores` e `configuracao` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
 
@@ -291,4 +311,4 @@ A lupa da faixa lateral mostra a dica **Inserir a pesquisa nativa**. Os controle
 
 O campo `favorito` define o destino do botão de estrela. Aceita `[[Minha nota]]`, links Markdown, endereços externos, protocolos de aplicativos e comandos nativos como `comando: switcher:open`. Um texto simples é tratado como nome de nota.
 
-O padrão de inserção é `[Prisma](https://community.obsidian.md/plugins/prisma)`. O comando já preenche esse link; campo vazio ou omitido usa o mesmo destino. Referências ao antigo README padrão também abrem essa página, sem modificar o texto da nota. Favoritos personalizados continuam usando o destino configurado. Não existe campo `nota` nem elemento `nota`: use o acionamento `nota-diaria` ou configure `favorito`.
+O comando de inserção preenche `[Pedro Azevedo](https://pedromx.com)`. Com o campo vazio ou omitido, o botão abre https://community.obsidian.md/plugins/prisma. Referências ao antigo README padrão também abrem essa página, sem modificar o texto da nota. Favoritos personalizados continuam usando o destino configurado. Não existe campo `nota` nem elemento `nota`: use `nota-diaria`, `favorito` ou os botões `n1` a `n6`.
