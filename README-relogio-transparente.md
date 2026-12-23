@@ -8,7 +8,7 @@ Relógio com segundos e data em português, fundo transparente e aparência adap
 
 ## Instalação
 
-Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma para usar os três blocos. Desative a versão independente deste componente. Consulte o [README do Prisma](README.md).
+Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma para usar todos os blocos. Desative a versão independente deste componente. Consulte o [README do Prisma](README.md).
 
 ## Inserir na nota
 
@@ -34,12 +34,14 @@ Na visualização ao vivo, tire o cursor de dentro do bloco para renderizá-lo. 
 | `formato` | `24h` ou `12h` | `24h`. |
 | `fuso` | Deslocamento fixo como `UTC-03:00` ou `UTC+04:00` | Fuso local do aparelho. |
 | `linhas` | `verdadeiro` ou `falso`: mostra ou oculta as linhas acima e abaixo do relógio | `verdadeiro`. |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campo-acessar) | Segue o primeiro link da nota. |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota. |
+| `pagina-inicial` | Opcional: destino de **Prisma: Abrir a página inicial**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota. |
+| `favorito` | Opcional: destino de **Prisma: Abrir favorito**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota. |
 | `perfil` | Nome, referência a outro bloco ou `nenhum` | Configuração local, sem sincronização. |
 
 Para usar o fuso local, remova a linha `fuso:`; uma linha vazia não é um fuso válido. O intervalo aceito vai de UTC-14:00 a UTC+14:00. O deslocamento é fixo e não acompanha automaticamente alterações sazonais de um local.
 
-`ajuste` desloca somente a hora mostrada pelo relógio; não muda o horário do aparelho. Use inteiros. No formato 12h, aparece AM ou PM. Somente os seis campos acima são aceitos.
+`ajuste` desloca somente a hora mostrada pelo relógio; não muda o horário do aparelho. Use inteiros. No formato 12h, aparece AM ou PM. Somente os oito campos acima são aceitos.
 
 ## Perfis
 
@@ -78,7 +80,7 @@ A referência aplica a configuração completa do modelo; não mescla campo a ca
 
 ## Aparência
 
-A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
+A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos em todos os elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
 
 A hora se adapta à largura disponível. Os divisores usam a cor de destaque; o texto acompanha as cores e a fonte do Obsidian. Com `linhas: falso`, os divisores ficam invisíveis e o relógio ocupa um pouco menos de altura.
 

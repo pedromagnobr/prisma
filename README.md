@@ -55,25 +55,57 @@ pagina-inicial: [[Minha página inicial]]
 
 Outros comandos úteis:
 
-- **Prisma: Abrir** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, abre a página do Prisma na comunidade.
+- **Prisma: Abrir** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
 - **Prisma: Exibir ou ocultar os copiadores** controla os botões de cópia nos cabeçalhos.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
-- **Prisma: Acessar** (`Alt+F2`) abre o link do primeiro campo `acessar` da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Acessar** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Voltar** e **Prisma: Avançar** abrem a nota anterior e a seguinte da mesma pasta.
-- **Prisma: Abrir a página inicial**, **Abrir favorito**, **Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
+- **Prisma: Abrir a página inicial** e **Abrir favorito** usam os campos `pagina-inicial` e `favorito` dos elementos da nota marcada.
+- **Prisma: Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
 
-### Campo `acessar`
+### Nota Prisma
 
-O campo `acessar` é opcional e pode ser usado na Pesquisa nativa, no Boas-vindas e no Relógio transparente. Ele define o link que **Prisma: Acessar** abre:
+Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Abrir**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada e com o elemento Prisma:
+
+````markdown
+```prisma
+acessar: [Prisma](https://community.obsidian.md/plugins/prisma)
+pagina-inicial: [Índice](https://p.pedromx.com/indice/)
+favorito: [Pedro Azevedo](https://pedromx.com)
+```
+````
+
+Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. Se já houver uma nota `Prisma` na raiz sem a caixa marcada, ela é aberta sem alterações, com um aviso para marcar a caixa.
+
+### Elemento Prisma
+
+O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado:
+
+- **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
+- **À direita**, abre as configurações do Obsidian.
+
+Ele aceita somente `acessar`, `pagina-inicial` e `favorito`, todos opcionais, e não usa perfis.
+
+Se houver mais de uma nota marcada, vale a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos.
+
+### Campos `acessar`, `pagina-inicial` e `favorito`
+
+Os três campos são opcionais e podem ser usados em todos os elementos: Prisma, Pesquisa nativa, Boas-vindas e Relógio transparente. Eles definem o que **Prisma: Acessar**, **Abrir a página inicial** e **Abrir favorito** abrem:
 
 ````markdown
 ```relogio-transparente
 fuso: UTC-03:00
 acessar: [Pedro Azevedo](https://pedromx.com)
+pagina-inicial: [[Minha página inicial]]
 ```
 ````
 
-Se a nota marcada tiver mais de um campo `acessar`, vale o primeiro. Ele só aceita link externo com protocolo, como `https://`. Com `nenhum` ou vazio, o campo é ignorado.
+Se a nota marcada tiver o mesmo campo em mais de um elemento, a ordem para cada campo é:
+
+1. O primeiro elemento Prisma que tiver o campo, em qualquer lugar da nota.
+2. O campo que estiver na linha mais alta entre os outros elementos.
+
+Com `nenhum` ou vazio, o campo é ignorado. O campo `acessar` só aceita link externo com protocolo, como `https://`.
 
 ### Links para os atalhos
 

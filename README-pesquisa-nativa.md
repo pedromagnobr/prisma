@@ -8,7 +8,7 @@ Pesquise e edite nesta nota com a experiência nativa do Obsidian.
 
 ## Instalação
 
-Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma para usar os três blocos. Desative a versão independente deste componente. Consulte o [README do Prisma](README.md).
+Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma para usar todos os blocos. Desative a versão independente deste componente. Consulte o [README do Prisma](README.md).
 
 ## Inserir
 
@@ -42,7 +42,7 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 | `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | Página do Prisma na comunidade Obsidian |
 | `n1` a `n6` | Notas dos botões `n1` a `n6`, somente links internos | Necessário se o botão estiver em `elementos` |
 | `u1` a `u6` | Endereços dos botões `u1` a `u6`, somente links externos | Necessário se o botão estiver em `elementos` |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campo-acessar) | Segue o primeiro link da nota |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
 
 O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.
@@ -280,7 +280,7 @@ Os resultados aparecem em grupos de 40, com **Mostrar mais** quando necessário.
 
 ## Aparência e foco
 
-A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
+A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos em todos os elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
 
 Fundo transparente, fonte e cores herdadas do tema e do CSS do Obsidian. A lupa e os ícones mantêm a cor normal. Apenas o contorno recebe a cor de destaque ao focar a caixa ou selecionar um filtro.
 
