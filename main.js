@@ -1972,6 +1972,15 @@ function noteScroll(view) {
   const mode = view.getMode?.() === 'preview' ? view.previewMode : view.sourceMode;
   return mode?.getScroll?.() ?? view.currentMode?.getScroll?.() ?? view.getEphemeralState?.()?.scroll;
 }
+function noteScroller(view) {
+  if (view?.getMode?.() === 'source') return view.editor?.cm?.scrollDOM || null;
+  return view?.containerEl?.querySelector('.markdown-reading-view > .markdown-preview-view') || null;
+}
+function visitedState(leaf, path) {
+  const entries = [...(leaf.history?.forwardHistory || []), ...(leaf.history?.backHistory || [])];
+  const state = entries.reverse().find(entry => entry?.state?.state?.file === path)?.eState;
+  return state ? { ...state } : undefined;
+}
 function placeInitialWritingCursor(view, useDefault) {
   const editor = view.editor, cursor = editor?.getCursor?.();
   if (!cursor) return;
@@ -2264,7 +2273,7 @@ class SearchNavigation {
       this.plugin.controls?.plugin.updateNavigation();
       if (record.welcomeTransition) this.plugin.autofocus?.suppressCoordinates({ leaf });
       if (leaf.view.getMode?.() === 'source') this.scheduleWritingCursor(leaf, false);
-      else if (leaf.view.getMode?.() === 'preview') {
+      else if (leaf.view.getMode?.() === 'preview' && !record.welcomeTransition) {
         const scroll = noteScroll(leaf.view);
         if (Number.isFinite(scroll)) {
           const safe = positionOutsideElements(leaf.view.getViewData(), scroll);
@@ -2374,25 +2383,65 @@ class SearchNavigation {
       }
       return original.call(this, state, ...args);
     });
-    this.plugin.register(() => { this.cancelWritingCursor?.(); this.links.clear(); this.forced.clear(); });
+    this.plugin.register(() => { this.cancelWritingCursor?.(); this.releaseScroll?.(); this.links.clear(); this.forced.clear(); });
   }
-  async openWelcome(file, origin) {
+  async openWelcome(file, origin, respectPin = false) {
     const workspace = this.app.workspace;
-    const leaf = workspace.getLeavesOfType('markdown').find(item => item.view.containerEl.contains(origin)) || workspace.getLeaf(false);
-    const mode = leaf.view.getMode?.();
-    const scroll = noteScroll(leaf.view);
+    const source = workspace.getLeavesOfType('markdown').find(item => item.view.containerEl.contains(origin));
+    const view = (source || workspace.getMostRecentLeaf?.())?.view;
+    const mode = view?.getMode?.();
+    const held = this.heldScroll?.leaf === source && this.heldScroll?.path === view?.file?.path ? this.heldScroll.top : undefined;
+    const top = held ?? noteScroller(view)?.scrollTop;
+    const state = mode === 'preview' || mode === 'source' ? { mode } : undefined;
+    const leaf = source && !(respectPin && source.pinned) ? source : workspace.getLeaf(false);
+    if (workspace.activeLeaf !== leaf) workspace.setActiveLeaf?.(leaf, { focus: false });
+    await this.openDirect(leaf, file, { active: false, state }, top);
+  }
+  async openNeighbour(file) {
+    const leaf = this.app.workspace.getLeaf(false);
+    await this.openDirect(leaf, file, { active: true, eState: visitedState(leaf, file.path) });
+  }
+  async openDirect(leaf, file, options, top) {
     const intent = { path: file.path };
     this.welcomeOpenings.set(leaf, intent);
     this.plugin.autofocus?.interaction(); this.plugin.controls?.cancelPosition();
+    this.releaseScroll?.();
     try {
-      if (workspace.activeLeaf !== leaf) workspace.setActiveLeaf?.(leaf, { focus: false });
-      const state = mode === 'preview' || mode === 'source' ? { mode } : undefined;
-      const source = Number.isFinite(scroll) ? await referenceSource(this.plugin, file) : null;
-      if (!this.plugin.running || this.welcomeOpenings.get(leaf) !== intent) return;
-      const safe = source === null ? null : positionOutsideElements(source, scroll);
-      const eState = safe === null ? undefined : { scroll: safe };
-      await leaf.openFile(file, { active: false, state, eState });
+      if (Number.isFinite(top)) this.holdScroll(leaf, file.path, top, intent);
+      await leaf.openFile(file, options);
     } finally { if (this.welcomeOpenings.get(leaf) === intent) this.welcomeOpenings.delete(leaf); }
+  }
+  holdScroll(leaf, path, top, intent) {
+    const doc = leaf.view.containerEl.ownerDocument, win = doc.defaultView;
+    const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'], held = { leaf, path, top };
+    const started = win.performance.now();
+    let frame, opened = false, settled = started;
+    const release = () => {
+      win.cancelAnimationFrame(frame);
+      for (const event of events) doc.removeEventListener(event, interrupt, true);
+      if (this.heldScroll === held) { this.heldScroll = null; this.releaseScroll = null; }
+    };
+    const interrupt = event => {
+      if (event.type !== 'wheel' && event.target?.closest?.('button') && (event.type !== 'keydown' || ['Enter', ' '].includes(event.key))) return;
+      release();
+    };
+    const apply = () => {
+      const now = win.performance.now(), loading = this.welcomeOpenings.get(leaf) === intent;
+      const current = leaf.view?.file?.path === path;
+      if (!this.plugin.running || opened && !current || !loading && !current || now - started > 5000) { release(); return; }
+      const scroller = current ? noteScroller(leaf.view) : null;
+      if (scroller) {
+        opened = true;
+        const target = Math.min(top, Math.max(0, scroller.scrollHeight - scroller.clientHeight));
+        if (Math.abs(scroller.scrollTop - target) >= 1) { scroller.scrollTop = target; settled = now; }
+        if (loading || target < top && now - started < 1500) settled = now;
+        if (now - settled > 500) { release(); return; }
+      }
+      frame = win.requestAnimationFrame(apply);
+    };
+    this.heldScroll = held; this.releaseScroll = release;
+    for (const event of events) doc.addEventListener(event, interrupt, true);
+    apply();
   }
   async open(target, sourcePath, newLeaf = false) {
     const data = await referenceData(this.plugin, target, sourcePath);
@@ -2875,7 +2924,10 @@ async function navigateSibling(app, index, origin = null, sourcePath = '') {
     const file = context ? resultFile(app, context) : app.workspace.getActiveFile?.();
     const next = folderNeighbours(file)[index]; if (!next) return;
     const popup = origin?.matches?.('.hover-popover') ? origin : origin?.closest?.('.hover-popover');
-    if (popup) { const navigation = app.plugins?.getPlugin?.('prisma')?.search?.floatingNavigation; if (navigation) await navigation.open(popup, next.path, file.path); }
+    const search = app.plugins?.getPlugin?.('prisma')?.search;
+    if (popup) { if (search?.floatingNavigation) await search.floatingNavigation.open(popup, next.path, file.path); }
+    else if (origin && search?.navigation) await search.navigation.openWelcome(next, origin, true);
+    else if (search?.navigation) await search.navigation.openNeighbour(next);
     else await app.workspace.openLinkText(next.path, file.path, false);
   } catch (_) {}
 }
