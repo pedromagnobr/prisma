@@ -1,6 +1,6 @@
 # Modelo do relógio
 
-Copie esta nota para uma pasta visível do cofre e renomeie a cópia para **Exemplo Relógio Transparente.md**. Essa será a nota usada pela referência abaixo.
+Copie esta nota para uma pasta visível do cofre e mantenha o nome **Exemplo Relógio Transparente.md**, usado pela referência abaixo.
 
 O relógio não mostra descrições ao passar o mouse. A identificação do botão de inserir permanece na barra lateral.
 
@@ -9,6 +9,7 @@ perfil: perfil
 ajuste: 0ms
 formato: 24h
 fuso: UTC-03:00
+linhas: verdadeiro
 ```
 
 ## Mesmo perfil
@@ -30,6 +31,14 @@ Sem o campo fuso, este relógio segue o fuso do aparelho. `nenhum` mantém sua c
 perfil: nenhum
 ajuste: 0ms
 formato: 12h
+```
+
+## Sem linhas
+
+```relogio-transparente
+perfil: nenhum
+formato: 24h
+linhas: falso
 ```
 
 ## Ajuste de exibição

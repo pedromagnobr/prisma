@@ -14,3 +14,109 @@ Transforme uma nota diária, um índice ou um painel no ponto de partida do seu 
 - **Adicionar um relógio à nota.** Mostre a hora e a data com um relógio transparente, formato e fuso horário configuráveis.
 
 Os elementos ficam no Markdown da própria nota e podem ser reutilizados por meio de perfis. Use o Prisma no computador e no celular, no modo de leitura ou no Live Preview.
+
+## Instalação
+
+O Prisma requer o Obsidian 1.7.2 ou posterior.
+
+### Pelo Obsidian
+
+1. Abra **Configurações → Plugins da comunidade** e, se necessário, ative os plugins da comunidade.
+2. Selecione **Explorar** e pesquise por **Prisma**, de Pedro Azevedo.
+3. Selecione **Instalar** e, em seguida, **Ativar**.
+
+Você também pode começar pela [página do Prisma na comunidade Obsidian](https://community.obsidian.md/plugins/prisma).
+
+### Manualmente
+
+1. Baixe `main.js`, `manifest.json` e `styles.css` da [versão mais recente](https://github.com/pedromagnobr/prisma/releases/latest).
+2. Coloque os três arquivos na pasta `.obsidian/plugins/prisma` do seu cofre.
+3. Reinicie o Obsidian e ative o **Prisma** em **Configurações → Plugins da comunidade**.
+
+## Uso
+
+1. Abra uma nota em modo de edição e posicione o cursor em uma linha vazia.
+2. Abra a paleta de comandos com `Ctrl+P` (`Cmd+P` no macOS) e escolha um elemento:
+   - **Prisma: Inserir a pesquisa nativa**
+   - **Prisma: Inserir boas-vindas**
+   - **Prisma: Inserir o relógio transparente**
+3. Tire o cursor do bloco inserido ou passe para o modo de leitura para ver o elemento.
+4. Para personalizar, edite os campos do bloco, como o texto, o ícone, os links ou o fuso horário.
+
+Os mesmos elementos podem ser inseridos pelos botões da barra lateral. Por exemplo, este bloco cria uma pesquisa na própria nota:
+
+````markdown
+```pesquisa-nativa
+texto: Pesquisar na nota
+elementos: todos
+pagina-inicial: [[Minha página inicial]]
+```
+````
+
+Outros comandos úteis:
+
+- **Prisma: Abrir** (`Alt+Home`) abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, abre a página do Prisma na comunidade.
+- **Prisma: Exibir ou ocultar os copiadores** controla os botões de cópia nos cabeçalhos.
+- **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
+- **Prisma: Acessar** (`Alt+F2`) abre o primeiro link da nota marcada. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Voltar** e **Prisma: Avançar** abrem a nota anterior e a seguinte da mesma pasta.
+- **Prisma: Abrir a página inicial**, **Abrir favorito**, **Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
+
+### Links para os atalhos
+
+Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em outro app ou na tela inicial do celular:
+
+| Link | O que faz |
+| --- | --- |
+| `obsidian://prisma` ou `obsidian://prisma?abrir` | **Prisma: Abrir** |
+| `obsidian://prisma?acessar` | **Prisma: Acessar** |
+| `obsidian://prisma?pagina-inicial` | Abre a página inicial |
+| `obsidian://prisma?favorito` | Abre o favorito |
+| `obsidian://prisma?nota1` a `obsidian://prisma?nota6` | Abre a nota dos campos `n1` a `n6` |
+| `obsidian://prisma?url1` a `obsidian://prisma?url6` | Abre a URL dos campos `u1` a `u6` |
+
+Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre.
+
+### Botões da barra lateral
+
+Os botões do Prisma ficam no topo da barra lateral, sempre nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. A ordem é aplicada ao abrir o Obsidian e ao atualizar o plugin, inclusive se algum botão tiver sido arrastado.
+
+### Copiadores
+
+Com os copiadores ativos, cada cabeçalho tem um botão de cópia:
+
+| Ação | O que é copiado |
+| --- | --- |
+| Clique | Conteúdo da seção, sem o título nem as subseções |
+| `Ctrl` + clique | Somente o título |
+| `Ctrl+Alt` + clique | Título e conteúdo, sem as subseções |
+| `Ctrl+Shift` + clique | Título, conteúdo e subseções |
+
+Cole com `Ctrl+Shift+V` para inserir como texto simples. Se o plugin Copy Section ou Copiar Seção estiver ativo, os copiadores do Prisma ficam ocultos.
+
+### Posicionamento
+
+O botão de posicionamento alterna onde o cursor fica ao abrir uma nota: início, fim, primeiro cabeçalho 1, último cabeçalho 1 ou desligado. Para definir uma posição em uma nota específica, use a propriedade numérica `posicionar`, que prevalece sobre o botão:
+
+| Valor | Posição |
+| --- | --- |
+| `0` | Início da nota, depois das propriedades e dos elementos do Prisma |
+| `1` | Última linha da nota |
+| `2` e `3` | Primeiro e último cabeçalho 1 |
+| `4` e `5` | Primeiro e último cabeçalho 2 |
+| `6` e `7` | Primeiro e último cabeçalho 3 |
+| `8` e `9` | Primeiro e último cabeçalho 4 |
+| `10` | Fim da nota, antes das notas de rodapé finais |
+| `20` a `90` | Fim da seção: `20` e `30` para o primeiro e o último cabeçalho 1, `40` e `50` para o cabeçalho 2, `60` e `70` para o 3, `80` e `90` para o 4 |
+
+Um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúltima e `2.3` é a terceira linha da seção, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade.
+
+### Preferências salvas
+
+O arquivo `data.json` do plugin guarda se os copiadores estão visíveis e o posicionamento escolhido. A ordem dos botões não é salva. No celular, ele também registra que os comandos do Prisma já foram adicionados à barra de ferramentas.
+
+## Elementos
+
+- [Pesquisa nativa](README-pesquisa-nativa.md)
+- [Boas-vindas](README-boas-vindas.md)
+- [Relógio transparente](README-relogio-transparente.md)

@@ -1,10 +1,8 @@
 ```pesquisa-nativa
-foco-escrita: falso
-foco-leitura: falso
+foco: falso
 texto: Pesquisar na nota
 pagina-inicial: [[Exemplo Pesquisa Nativa#Projetos]]
 favorito: [[Exemplo Pesquisa Nativa#Referências]]
-site: https://obsidian.md
 elementos: todos
 perfil: perfil
 ```
@@ -17,10 +15,8 @@ Digite “planejamento” ou selecione um filtro. Experimente também “ágil�
 “referências” e os níveis de títulos. Troque material.pdf por um anexo do seu cofre.
 Para usar somente a pesquisa, troque `elementos: todos` por `elementos: nenhum`.
 Para mostrar apenas Barra Lateral e Explorador de Arquivos, use `elementos: barra-lateral, explorador-de-arquivos`.
-Para começar a digitar ao abrir esta nota, use `foco-escrita: verdadeiro`
-na visualização ao vivo ou `foco-leitura: verdadeiro` em leitura.
-Somente a primeira caixa com o foco daquele modo ativo será escolhida.
-A escolha é reavaliada ao alternar entre leitura e edição.
+Para começar a digitar ao abrir esta nota, use `foco: verdadeiro`.
+Somente a primeira caixa com o foco ativo será escolhida.
 
 ## Referências
 
@@ -59,7 +55,7 @@ Planejamento com títulos de nível seis.
 
 ## Pesquisa de outra nota
 
-Troque Sumário pelo nome de uma nota existente. Esta incorporação usa a pesquisa genérica, somente com `tags`, `link-interno`, `link-externo`, `anexos` e `h1` a `h6`, mesmo que haja perfis na nota:
+Troque Sumário pelo nome de uma nota existente. Esta incorporação mostra somente a caixa de pesquisa, mesmo que haja perfis na nota:
 
 !((Sumário))
 
@@ -80,7 +76,7 @@ A incorporação usa a configuração indicada; o link sem `!` abre a pesquisa e
 ((Sumário#perfil|Texto personalizado))
 ```
 
-Essas formas mostram exatamente **Texto personalizado**. Sem `|Texto personalizado`, o link mostra **Pesquisar em Sumário** e a incorporação mostra **Pesquisando em Sumário**. `((Sumário))` e `((Sumário|Texto personalizado))` mostram um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.**, no lugar de um link. Nenhuma pesquisa ou cabeçalho é criado na nota.
+Essas formas mostram exatamente **Texto personalizado**. Sem `|Texto personalizado`, o link mostra **Pesquisar em Sumário**, a incorporação com perfil mostra o campo `texto` do perfil e a incorporação sem perfil mostra **Pesquisa**. `((Sumário))` e `((Sumário|Texto personalizado))` mostram um bloco de código nativo com **Prisma: Perfil de pesquisa inválido.**, no lugar de um link. Nenhuma pesquisa ou cabeçalho é criado na nota.
 
 Links e incorporações válidos aparecem no filtro **Links internos**, inclusive com perfil e nome personalizado. As sugestões e a prévia também funcionam no editor dos resultados.
 

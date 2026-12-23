@@ -3638,7 +3638,7 @@ const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, Ma
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
 const PRISMA_OPEN_COMMAND = 'Abrir';
 const PRISMA_ACCESS_COMMAND = 'Acessar';
-const PRISMA_RIBBON_ORDER = Symbol.for('prisma.ribbon-order');
+const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
   { field: 'favorito', action: 'favorite', name: 'Abrir favorito', icon: 'star' },
@@ -3649,6 +3649,7 @@ const PRISMA_DESTINATION_COMMANDS = [
     field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Abrir a ' + ordinal + ' URL', icon: 'globe'
   }))
 ];
+const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const ELEMENT_POSITIONS = ['Posicionamento desligado', 'Posicionamento ao fim da nota', 'Posicionamento no primeiro cabeçalho 1', 'Posicionamento no último cabeçalho 1', 'Posicionamento ao início da nota'];
 const ELEMENT_POSITION_CYCLE = [4, 1, 2, 3, 0];
@@ -3795,7 +3796,7 @@ class ElementControls extends ElementComponent {
     this.running = true;
     SearchPlugin.nativeTools.installEditorCopiers(this);
     this.copyRibbon = this.plugin.addRibbonIcon(this.copyVisible ? 'copy' : 'hash', 'Exibindo copiadores', () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); });
-    this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[this.position], () => this.togglePosition());
+    this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[ELEMENT_POSITION_CYCLE[0]], () => this.togglePosition());
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
     this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar os copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.togglePosition() });
@@ -4362,152 +4363,55 @@ module.exports = class Prisma extends Plugin {
     }
     return openExternal('https://pedromx.com');
   }
+  whenNotesIndexed() {
+    const { vault, metadataCache } = this.app;
+    if (this.notesIndexed || vault.getMarkdownFiles().every(file => metadataCache.getFileCache(file))) return Promise.resolve();
+    return new Promise(resolve => {
+      const finish = () => { this.notesIndexed = true; clearTimeout(timer); metadataCache.offref(event); resolve(); };
+      const event = metadataCache.on('resolved', finish);
+      const timer = setTimeout(finish, 10000);
+      this.register(finish);
+    });
+  }
+  async openPrismaLink(params) {
+    const [name = 'abrir'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
+    const destination = PRISMA_LINKS.get(name);
+    if (!destination && name !== 'abrir' && name !== 'acessar') throw new Error('Link não reconhecido: obsidian://prisma?' + name);
+    await new Promise(resolve => this.app.workspace.onLayoutReady(resolve));
+    await this.whenNotesIndexed();
+    if (name === 'abrir') return this.openPrismaPage();
+    if (name === 'acessar') return this.accessPrisma();
+    return this.openPrismaDestination(destination);
+  }
   prefersBeta() {
     if (this.manifest.id !== 'prisma') return false;
     const manager = this.app.plugins, beta = manager?.getPlugin?.('prisma-beta');
     return !!(beta && beta._loaded !== false || manager?.enabledPlugins?.has?.('prisma-beta'));
   }
-  readRibbonOrder(ribbon) {
-    const buttons = new Map(ribbon.items.filter(item => item.buttonEl).map(item => [item.buttonEl, item]));
-    const groups = new Map();
-    for (const [button] of buttons) {
-      const parent = button.parentElement;
-      if (parent && !groups.has(parent)) groups.set(parent, [...parent.children].filter(child => buttons.has(child)));
-    }
-    const offsets = new Map();
-    return ribbon.items.map(item => {
-      const parent = item.buttonEl?.parentElement;
-      if (!groups.has(parent)) return item.id;
-      const index = offsets.get(parent) || 0;
-      offsets.set(parent, index + 1);
-      return buttons.get(groups.get(parent)[index])?.id || item.id;
-    });
-  }
-  onunload() {
-    this.ribbonObserver?.disconnect();
-    clearTimeout(this.ribbonOrderTimer);
-    const workspace = this.app.workspace, ribbon = workspace.leftRibbon;
-    if (!this.pageRibbon || !Array.isArray(ribbon?.items)) return;
-    const saved = workspace[PRISMA_RIBBON_ORDER] ||= new Map();
-    saved.set(this.manifest.id, this.readRibbonOrder(ribbon));
-  }
-  watchRibbonOrder(ribbon, key) {
-    const parents = new Set(ribbon.items.map(item => item.buttonEl?.parentElement).filter(Boolean));
-    const Observer = this.pageRibbon?.ownerDocument?.defaultView?.MutationObserver;
-    const remember = () => {
-      clearTimeout(this.ribbonOrderTimer);
-      this.ribbonOrderTimer = setTimeout(() => {
-        const order = this.readRibbonOrder(ribbon);
-        if (JSON.stringify(order) === JSON.stringify(this.controlData[key])) return;
-        this.controlSave = this.controlSave.then(async () => {
-          const data = await this.loadData() || {};
-          this.controlData = { ...data, [key]: order };
-          await this.saveData(this.controlData);
-        }).catch(error => new ElementNotice('Prisma: Não foi possível salvar a ordem dos ícones. ' + error.message));
-      }, 200);
-    };
-    if (Observer) {
-      this.ribbonObserver = new Observer(remember);
-      for (const parent of parents) this.ribbonObserver.observe(parent, { childList: true });
-    }
-    remember();
-  }
-  restoreRibbonOrder(ribbon, key) {
-    const workspace = this.app.workspace;
-    const saved = workspace[PRISMA_RIBBON_ORDER] || ribbon[PRISMA_RIBBON_ORDER];
-    const previous = saved?.get(this.manifest.id) || this.controlData[key];
-    saved?.delete(this.manifest.id);
-    if (!Array.isArray(previous)) return;
-    const ranks = new Map(previous.map((id, index) => [id, index]));
-    const known = ribbon.items.filter(item => ranks.has(item.id));
-    const ordered = [...known].sort((a, b) => ranks.get(a.id) - ranks.get(b.id));
-    let changed = ordered.some((item, index) => item !== known[index]);
-    if (changed) {
-      let index = 0;
-      ribbon.items.splice(0, ribbon.items.length, ...ribbon.items.map(item => ranks.has(item.id) ? ordered[index++] : item));
-    }
-    const parents = new Map();
-    for (const { buttonEl } of ordered) {
-      const parent = buttonEl?.parentElement;
-      if (!parent) continue;
-      if (!parents.has(parent)) parents.set(parent, []);
-      parents.get(parent).push(buttonEl);
-    }
-    for (const [parent, buttons] of parents) {
-      const members = new Set(buttons);
-      const current = [...parent.children].filter(button => members.has(button));
-      if (current.every((button, index) => button === buttons[index])) continue;
-      const slots = current.map(button => {
-        const slot = parent.ownerDocument.createTextNode('');
-        button.before(slot);
-        return slot;
-      });
-      slots.forEach((slot, index) => slot.replaceWith(buttons[index]));
+  initializeRibbon() {
+    const ribbon = this.app.workspace.leftRibbon;
+    if (!Array.isArray(ribbon?.items)) return;
+    const buttons = [this.pageRibbon, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon].filter(Boolean);
+    const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
+    const ordered = [...items, ...ribbon.items.filter(item => !items.includes(item))];
+    let changed = ordered.some((item, index) => item !== ribbon.items[index]);
+    if (changed) ribbon.items.splice(0, ribbon.items.length, ...ordered);
+    for (const parent of new Set(items.map(item => item.buttonEl.parentElement).filter(Boolean))) {
+      const group = items.map(item => item.buttonEl).filter(button => button.parentElement === parent);
+      if (group.every((button, index) => parent.children[index] === button)) continue;
+      parent.prepend(...group);
       changed = true;
     }
     if (changed) this.app.workspace.requestSaveLayout?.();
   }
-  initializeRibbon() {
-    const mobile = !!require('obsidian').Platform?.isMobile;
-    const order = mobile ? 'prisma-unified-135' : 'prisma-desktop-navigation-after-position-150';
-    const initialized = mobile ? this.controlData.ribbonInitialized && this.controlData.ribbonOrder === order : this.controlData.desktopRibbonOrder === order;
-    const firstKey = mobile ? 'mobilePrismaFirst144' : 'desktopPrismaFirst144';
-    const placePrismaFirst = !this.controlData[firstKey];
-    const ribbon = this.app.workspace.leftRibbon;
-    if (!Array.isArray(ribbon?.items)) return;
-    const orderKey = mobile ? 'mobileRibbonItems' : 'desktopRibbonItems';
-    if (initialized) {
-      this.restoreRibbonOrder(ribbon, orderKey);
-      this.watchRibbonOrder(ribbon, orderKey);
-      return;
-    }
-    const items = ribbon.items.filter(item => item.id?.startsWith(this.manifest.id + ':'));
-    if (!items.length) return;
-    const elements = [this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon];
-    const navigation = [this.backRibbon, this.advanceRibbon];
-    const buttons = [this.pageRibbon, ...elements, ...navigation].filter(Boolean);
-    const rank = item => { const index = buttons.indexOf(item.buttonEl); return index < 0 ? buttons.length : index; };
-    items.sort((a, b) => rank(a) - rank(b));
-    const steps = navigation.map(button => items.find(item => item.buttonEl === button)).filter(Boolean);
-    const position = items.find(item => item.buttonEl === this.controls?.positionRibbon);
-    const others = ribbon.items.filter(item => !items.includes(item));
-    const arrangeFront = mobile || (!this.controlData.desktopRibbonOrder && (!this.controlData.ribbonInitialized || this.controlData.ribbonOrder !== 'prisma-unified-135'));
-    let ordered = arrangeFront ? [...items, ...others] : [...ribbon.items];
-    const welcome = this.welcome?.insertRibbon, search = this.search?.insertRibbon;
-    const searchIndex = ordered.findIndex(item => item.buttonEl === search);
-    const welcomeIndex = ordered.findIndex(item => item.buttonEl === welcome);
-    if (searchIndex >= 0 && welcomeIndex > searchIndex) {
-      [ordered[searchIndex], ordered[welcomeIndex]] = [ordered[welcomeIndex], ordered[searchIndex]];
-    }
-    if (position && steps.length) {
-      ordered = ordered.filter(item => !steps.includes(item));
-      ordered.splice(ordered.indexOf(position) + 1, 0, ...steps);
-    }
-    const page = items.find(item => item.buttonEl === this.pageRibbon);
-    if (placePrismaFirst && page) ordered = [page, ...ordered.filter(item => item !== page)];
-    const changed = ordered.some((item, index) => item !== ribbon.items[index]);
-    if (changed) ribbon.items.splice(0, ribbon.items.length, ...ordered);
-    if (arrangeFront) for (const item of [...items].reverse()) item.buttonEl?.parentElement?.prepend(item.buttonEl);
-    if (placePrismaFirst && page) page.buttonEl?.parentElement?.prepend(page.buttonEl);
-    if (search?.parentElement && search.parentElement === welcome?.parentElement && (search.compareDocumentPosition(welcome) & 4)) {
-      const slot = search.ownerDocument.createTextNode('');
-      search.before(slot);
-      welcome.before(search);
-      slot.replaceWith(welcome);
-    }
-    let anchor = position?.buttonEl;
-    for (const { buttonEl } of steps) {
-      if (!anchor || !buttonEl) break;
-      if (anchor.nextElementSibling !== buttonEl) anchor.after(buttonEl);
-      anchor = buttonEl;
-    }
-    this.app.workspace.requestSaveLayout?.();
+  clearObsoleteData() {
+    if (!PRISMA_OBSOLETE_DATA.some(key => Object.hasOwn(this.controlData, key))) return;
     this.controlSave = this.controlSave.then(async () => {
-      const data = await this.loadData() || {};
-      this.controlData = mobile ? { ...data, ribbonInitialized: true, ribbonOrder: order, [firstKey]: true } : { ...data, desktopRibbonOrder: order, [firstKey]: true };
+      const data = { ...await this.loadData() };
+      for (const key of PRISMA_OBSOLETE_DATA) delete data[key];
+      this.controlData = data;
       await this.saveData(this.controlData);
-    }).catch(error => { new ElementNotice('Prisma: Não foi possível salvar a ordem inicial dos ícones. ' + error.message); });
-    this.watchRibbonOrder(ribbon, orderKey);
+    }).catch(error => { new ElementNotice('Prisma: Não foi possível atualizar as preferências salvas. ' + error.message); });
   }
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
@@ -4637,6 +4541,7 @@ module.exports = class Prisma extends Plugin {
     this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', event => this.openFolderStep(1, event?.currentTarget?.ownerDocument || this.advanceRibbon?.ownerDocument));
     this.updateNavigation();
     this.controlSave = Promise.resolve();
+    this.clearObsoleteData();
     this.search = new SearchPlugin(this.app, this.manifest);
     this.clock = new ClockPlugin(this.app, this.manifest);
     this.welcome = new WelcomePlugin(this.app, this.manifest);
@@ -4656,6 +4561,7 @@ module.exports = class Prisma extends Plugin {
         callback: () => this.openPrismaDestination(destination).catch(error => new ElementNotice('Prisma: ' + error.message))
       });
     }
+    this.registerObsidianProtocolHandler('prisma', params => this.openPrismaLink(params).catch(error => new ElementNotice('Prisma: ' + error.message)));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;

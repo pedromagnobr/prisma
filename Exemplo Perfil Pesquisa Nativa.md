@@ -1,10 +1,8 @@
 ```pesquisa-nativa
-foco-escrita: falso
-foco-leitura: falso
+foco: falso
 texto: Buscar nesta nota
 elementos: tags, link-interno
 pagina-inicial:
-site: https://pedromx.com
 favorito:
 perfil: [[Exemplo Pesquisa Nativa]].perfil.perfil
 ```
@@ -14,8 +12,8 @@ perfil: [[Exemplo Pesquisa Nativa]].perfil.perfil
 Esta caixa usa a configuração do perfil `perfil` definida em Exemplo Pesquisa Nativa.md.
 Se a referência não estiver disponível ou for incoerente, ela usa
 os valores escritos neste próprio bloco, sem mostrar mensagens.
-Os dois campos de foco também são herdados do modelo quando a referência
-é válida, mesmo que os valores locais sejam diferentes.
+O campo `foco` também é herdado do modelo quando a referência
+é válida, mesmo que o valor local seja diferente.
 
 ## Conteúdo local
 

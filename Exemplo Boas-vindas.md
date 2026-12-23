@@ -2,17 +2,21 @@
 
 Troque os caminhos abaixo por PNGs do seu cofre. Sem esses arquivos, as laterais ficam vazias e o ícone permanece centralizado.
 
-Para comparar proporções, use uma imagem 5:1 à esquerda e uma 1:1 à direita. As duas ocupam áreas de mesma largura, com cada imagem centralizada. A quadrada mantém a altura do ícone; a larga tem a altura ajustada para equilibrar a composição. As posições e a simetria são preservadas, sem distorção nem recorte.
+Para comparar proporções, use uma imagem 5:1 à esquerda e uma 1:1 à direita. As duas ocupam áreas de mesma largura, com cada imagem centralizada. A quadrada acompanha a altura do ícone; a larga tem a altura ajustada para equilibrar a composição. As posições e a simetria são preservadas, sem distorção nem recorte.
 
 ## Padrão de inserção
 
 ```boas-vindas
 perfil: nenhum
-texto: **Boas-vindas**
 icone: sol
-png-esquerdo: nenhum
-png-direito: nenhum
+texto: **Boas-vindas**
+trecho: nenhum
+comportamento: nenhum
 recuo: 0
+escala: 150%-125%
+setas: verdadeiro
+png-direito: nenhum
+png-esquerdo: nenhum
 ```
 
 ## Ícone Prisma
@@ -36,6 +40,29 @@ texto: **Boas-vindas** ao *meu cofre*
 png-esquerdo: [[Anexos/imagem1.png]]
 icone: leitura
 png-direito: [[Anexos/imagem3.png]]
+```
+
+## Trecho, recuo e escala em par
+
+No celular, ou quando o texto não cabe, entram o trecho, o segundo recuo e a segunda escala.
+
+```boas-vindas
+perfil: nenhum
+texto: **Boas-vindas** ao meu cofre
+trecho: **Boas-vindas**
+icone: sol
+recuo: 0-3
+escala: 150%-125%
+setas: verdadeiro
+```
+
+## Mini pesquisa
+
+```boas-vindas
+perfil: nenhum
+texto: !((.aqui|Pesquisar nesta nota))
+icone: procurar
+setas: falso
 ```
 
 ## Outro ícone
@@ -69,9 +96,9 @@ png-direito: nenhum
 recuo: 0
 ```
 
-Somente ícone e somente frase usam a mesma altura de base. Frase vazia, omitida ou `nenhum` não reserva uma linha adicional.
+Frase vazia, omitida ou `nenhum` não reserva uma linha adicional.
 
-Se o campo `icone` estiver vazio ou ausente, não aparece ícone. Para testar a posição das imagens, use `recuo: 0`, `1`, `2` ou `3` em um bloco com imagens: quanto maior o número, mais perto do centro elas ficam. Sem esse campo, o recuo é `0`. Os ícones `nota-diaria` e `relogio` mostram o calendário e o relógio. Os nomes `data` e `hora` não são aceitos em Boas-vindas.
+Se o campo `icone` estiver vazio ou ausente, aparece o sol. Use `icone: nenhum` para ocultar. Para testar a posição das imagens, use `recuo: 0`, `1`, `2` ou `3` em um bloco com imagens: quanto maior o número, mais perto do centro elas ficam. Sem esse campo, o recuo é `0`. Os ícones `nota-diaria` e `relogio` mostram o calendário e o relógio. Os nomes `data` e `hora` não são aceitos em Boas-vindas.
 
 ## Usar o modelo de outra nota
 
