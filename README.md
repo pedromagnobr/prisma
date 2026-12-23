@@ -72,6 +72,7 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 recuo: 0
 escala: 150%-125%
 data: verdadeiro
+menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
 acessar: [Prisma](https://community.obsidian.md/plugins/prisma)
@@ -82,7 +83,7 @@ Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. Se
 
 ### Elemento Prisma
 
-O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado:
+O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado, que podem ser ocultados com `menu: falso`:
 
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
 - **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Como nos outros elementos, você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
@@ -90,11 +91,12 @@ O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão d
 Ele aceita somente estes campos, todos opcionais, e não usa perfis:
 
 - `acessar`, `pagina-inicial` e `favorito`: os destinos dos atalhos.
-- `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. O padrão é `0`.
+- `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
 - `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe a propriedade `data` com a [data de criação](#data-nas-notas-novas). Sem o campo, vale `falso`.
+- `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 
-`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão. O campo `data` vem como `verdadeiro`.
+`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão. Os campos `data` e `menu` vêm como `verdadeiro`.
 
 Se houver mais de uma nota marcada, vale a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos.
 

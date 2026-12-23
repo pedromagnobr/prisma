@@ -3122,7 +3122,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\ncomportamento: nenhum\nrecuo: 0\nescala: 150%-125%\nsetas: verdadeiro\ndata: falso\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\ncomportamento: nenhum\nrecuo: 0\nescala: 150%-125%\ndata: falso\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...Object.fromEntries(Object.entries(SearchPlugin.nativeTools.icons).filter(([name]) => !/^[nu][1-6]$/.test(name))),
@@ -3137,16 +3137,16 @@ const DRAWINGS = {
 
 function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'setas', 'data', 'escala', 'trecho', 'acessar', 'pagina-inicial', 'favorito']); }
 const profileValue = ProfileSettings.value;
-const DATE_WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const DATE_WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const DATE_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 function noteDate(properties) {
   const key = Object.keys(properties || {}).find(key => key.toLowerCase() === 'data');
   const match = key && /^(\d{4})-(\d{2})-(\d{2})(?=$|[T ])/.exec(String(properties[key] ?? '').trim());
-  if (!match) return '';
+  if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
-  return DATE_WEEKDAYS[date.getUTCDay()] + ' · ' + match[3] + '/' + DATE_MONTHS[month - 1];
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return [match[3] + '/' + DATE_MONTHS[month - 1], ' · ', DATE_WEEKDAYS[date.getUTCDay()]];
 }
 function options(source, configPath = '') {
   const raw = fields(source);
@@ -3385,9 +3385,12 @@ class Welcome extends MarkdownRenderChild {
   }
   syncDate() {
     const file = this.effectiveOptions?.date && this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
-    const text = file ? noteDate(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter) : '';
-    if (this.date.textContent !== text) this.date.textContent = text;
-    this.date.hidden = !text;
+    const parts = file ? noteDate(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter) : null;
+    if (this.date.textContent !== (parts || []).join('')) {
+      this.date.empty();
+      for (const text of parts || []) this.date.createSpan({ text });
+    }
+    this.date.hidden = !parts;
     this.syncDateScale();
   }
   syncDateScale() {
@@ -3605,6 +3608,7 @@ class PrismaElement extends Welcome {
   onload() {
     super.onload();
     this.root.classList.add('prisma-element');
+    if (!this.menu) return;
     this.toggle = this.createButton(this.leftSlot, () => this.toggleNote());
     this.settings = this.createButton(this.rightSlot, () => this.editSource());
     require('obsidian').setIcon(this.settings.glyph, 'settings');
@@ -3695,10 +3699,10 @@ class PrismaElement extends Welcome {
   }
 }
 module.exports = class BoasVindas extends Plugin {
-  prismaElement(container, source, context, text, layout) {
+  prismaElement(container, source, context, text, layout, menu) {
     const { sourcePath } = context;
     const lines = Object.entries(layout).map(([field, value]) => '\n' + field + ': ' + value).join('');
-    return Object.assign(new PrismaElement(container, this, options('icone: prisma\ntexto: **' + text + '**\nsetas: falso' + lines, sourcePath), sourcePath), { blockSource: source, context });
+    return Object.assign(new PrismaElement(container, this, options('icone: prisma\ntexto: **' + text + '**\nsetas: falso' + lines, sourcePath), sourcePath), { blockSource: source, context, menu });
   }
   onload() {
     this.elements = new Set(); this.profileFiles = new Map(); this.running = true;
@@ -3785,10 +3789,11 @@ const PRISMA_ELEMENTS = ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente
 const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'acessar'];
 const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala'];
 const PRISMA_DATE_FIELD = 'data';
+const PRISMA_MENU_FIELD = 'menu';
 const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
 const PRISMA_PAGE_PATH = 'Prisma.md';
-const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-125%\ndata: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\n```\n';
+const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-125%\ndata: verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\n```\n';
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
@@ -4957,12 +4962,14 @@ module.exports = class Prisma extends Plugin {
     }
     this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element, context) => {
       try {
-        const names = [...PRISMA_LAYOUT_FIELDS, PRISMA_DATE_FIELD, ...PRISMA_FIELDS];
+        const names = [...PRISMA_LAYOUT_FIELDS, PRISMA_DATE_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS];
         const fields = ProfileSettings.fields(source, [...names, 'abrir'], names);
         SearchPlugin.nativeTools.validateAccess(fields);
         if (!['verdadeiro', 'falso'].includes((fields[PRISMA_DATE_FIELD] ?? 'falso').toLowerCase())) throw Error('Use data: verdadeiro ou data: falso.');
+        const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
+        if (!['verdadeiro', 'falso'].includes(menu)) throw Error('Use menu: verdadeiro ou menu: falso.');
         const layout = Object.fromEntries(PRISMA_LAYOUT_FIELDS.filter(field => field in fields).map(field => [field, fields[field]]));
-        context.addChild(this.welcome.prismaElement(element, source, context, this.prismaVersionLabel, layout));
+        context.addChild(this.welcome.prismaElement(element, source, context, this.prismaVersionLabel, layout, menu === 'verdadeiro'));
       }
       catch (error) { element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } }); }
     });
