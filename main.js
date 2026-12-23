@@ -3918,7 +3918,7 @@ const PRISMA_PAGE_PATH = 'Prisma.md';
 const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-125%\ndata: verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\n```\n';
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
-  { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
+  { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }] },
   { field: 'favorito', action: 'favorite', name: 'Abrir o favorito', icon: 'star' },
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
     field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Acessar a ' + ordinal + ' URL', icon: 'globe'
@@ -5042,7 +5042,7 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
-    this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.runPrismaPage() });
+    this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', callback: () => this.runPrismaPage() });
     this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: PRISMA_ACCESS_ICON, hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.runPrismaAccess() });
     const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
     this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.runPrismaPage());
@@ -5088,6 +5088,7 @@ module.exports = class Prisma extends Plugin {
         id: 'abrir-destino-' + destination.field,
         name: destination.name,
         icon: destination.icon,
+        hotkeys: destination.hotkeys,
         callback: () => this.runPrismaDestination(destination)
       });
     }
