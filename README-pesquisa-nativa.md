@@ -17,7 +17,7 @@ A lupa da barra lateral e o comando **Inserir a pesquisa nativa** inserem:
 ````markdown
 ```pesquisa-nativa
 perfil: nenhum
-elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho: nenhum
 invertido: falso
@@ -51,7 +51,7 @@ Sem configurações, a caixa se comporta como este bloco:
 
 ````markdown
 ```pesquisa-nativa
-elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho:
 invertido: falso
@@ -152,20 +152,20 @@ Clicar no espaço vazio fora do campo não ativa a escrita.
 O bloco inserido pelo Prisma já vem com estes botões, que também aparecem quando o campo `elementos` está vazio ou ausente:
 
 ```text
-pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 ```
 
 `retroceder` e `prosseguir` abrem a nota anterior e a seguinte da pasta, ou da pasta vizinha do mesmo nível quando a atual termina, na mesma altura de rolagem em que você estava. As pastas da raiz do cofre não se ligam entre si.
 
 Estes outros botões podem ser acrescentados à lista:
 
-- `h5` e `h6` filtram os cabeçalhos desses níveis.
+- `h1` e `h6` filtram os cabeçalhos desses níveis.
 - `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
 - `acessar` abre o mesmo link do comando **Prisma: Acessar a URL global**. O campo `acessar:` da própria pesquisa não muda o destino do botão.
 - `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
 
 ```text
-elementos: retroceder, prosseguir, acessar, h5, n1, u1, tags
+elementos: retroceder, prosseguir, acessar, h1, n1, u1, tags
 n1: [[Projetos]]
 u1: https://pedromx.com
 ```
@@ -190,7 +190,7 @@ O comportamento segue o Relógio Transparente. Um nome identifica um bloco como 
 ````markdown
 ```pesquisa-nativa
 texto: Pesquisar nesta nota
-elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 pagina-inicial: [[Página Inicial]]
 favorito: [[Minha Nota]]
 perfil: perfil
