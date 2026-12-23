@@ -3,7 +3,7 @@ foco: falso
 texto: Pesquisar na nota
 pagina-inicial: [[Exemplo Pesquisa Nativa#Projetos]]
 favorito: [[Exemplo Pesquisa Nativa#Referências]]
-elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h1, h2, h3, h4, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 perfil: perfil
 ```
 

@@ -24,6 +24,7 @@ function paintFolderStep(button) {
   if (current) current.replaceWith(icon); else host.prepend(icon);
 }
 function clickFolderStep(button, index) {
+  if (button.classList.contains('prisma-navigation-unavailable')) return;
   const scope = folderStepScope(button), win = button.ownerDocument.defaultView;
   const click = { index, welcome: !!button.closest('.bv-nav'), until: Date.now() + FOLDER_STEP_CLICK };
   folderStepClicks.set(scope, click);
@@ -194,7 +195,7 @@ const SEARCH_OPTIONS = [
   { name: 'retroceder', action: 'previous', label: FOLDER_STEPS[0].label, icon: FOLDER_STEPS[0].icon },
   { name: 'prosseguir', action: 'next', label: FOLDER_STEPS[1].label, icon: FOLDER_STEPS[1].icon },
   { name: 'favorito', action: 'favorite', label: 'Favorito', icon: 'star' },
-  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level, optional: level > 4 })),
+  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level, optional: level === 1 || level === 6 })),
   { name: 'tags', key: 'tag', label: 'Etiquetas', icon: 'tags', title: 'Etiquetas' },
   { name: 'link-interno', key: 'internal', label: 'Links internos', icon: 'link', title: 'Links internos' },
   { name: 'link-externo', key: 'external', label: 'Links externos', icon: 'external-link', title: 'Links externos' },
