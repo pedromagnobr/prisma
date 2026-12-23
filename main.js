@@ -24,6 +24,7 @@ function paintFolderStep(button) {
   if (current) current.replaceWith(icon); else host.prepend(icon);
 }
 function clickFolderStep(button, index) {
+  if (button.classList.contains('prisma-navigation-unavailable')) return;
   const scope = folderStepScope(button), win = button.ownerDocument.defaultView;
   const click = { index, welcome: !!button.closest('.bv-nav'), until: Date.now() + FOLDER_STEP_CLICK };
   folderStepClicks.set(scope, click);
