@@ -82,7 +82,7 @@ Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. Se
 O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado:
 
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
-- **À direita**, abre as configurações do Obsidian.
+- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Como nos outros elementos, você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
 
 Ele aceita somente `acessar`, `pagina-inicial` e `favorito`, todos opcionais, e não usa perfis.
 

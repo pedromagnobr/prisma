@@ -3570,9 +3570,9 @@ class PrismaElement extends Welcome {
     super.onload();
     this.root.classList.add('prisma-element');
     this.toggle = this.createButton(this.leftSlot, () => this.toggleNote());
-    this.settings = this.createButton(this.rightSlot, () => SearchPlugin.nativeTools.openAction(this.plugin.app, 'settings', '', this.sourcePath));
+    this.settings = this.createButton(this.rightSlot, () => this.editSource());
     require('obsidian').setIcon(this.settings.glyph, 'settings');
-    this.settings.label.textContent = 'Configurações';
+    this.settings.label.textContent = 'Editar o elemento Prisma';
     const { metadataCache } = this.plugin.app;
     this.registerEvent(metadataCache.on('changed', file => { if (file.path === this.sourcePath) this.syncToggle(); }));
     this.registerEvent(metadataCache.on('resolved', () => this.syncToggle()));
@@ -3589,6 +3589,46 @@ class PrismaElement extends Welcome {
       Promise.resolve().then(action).catch(error => new Notice('Prisma: ' + error.message));
     });
     return { button, glyph, label };
+  }
+  sourceLine(view, embedded) {
+    const lines = text => text.replace(/\r\n?/g, '\n').trimEnd();
+    const cm = view.editor?.cm;
+    let line;
+    if (!embedded) {
+      if (view.getMode() === 'source' && cm?.posAtDOM && cm.contentDOM?.contains(this.containerEl)) {
+        try { line = view.editor.offsetToPos(cm.posAtDOM(this.containerEl)).line; } catch (_) {}
+      }
+      line ??= this.context.getSectionInfo?.(this.containerEl)?.lineStart;
+    }
+    const blocks = ProfileSettings.blocks(view.getViewData(), 'prisma').filter(block => lines(block.source) === lines(this.blockSource));
+    const block = blocks.find(block => line >= block.line - 1 && line <= block.endLine) || blocks[0];
+    if (block) return block.line - (block.endLine === block.line ? 1 : 0);
+    if (Number.isInteger(line)) return line + 1;
+    throw Error('O código do elemento não foi encontrado na nota.');
+  }
+  async editSource() {
+    const { workspace, vault } = this.plugin.app, { search } = this.plugin;
+    const embedded = !!this.containerEl.closest('.internal-embed, .hover-popover, .pn-results');
+    let leaf = workspace.getLeavesOfType('markdown').find(leaf => leaf.view.file?.path === this.sourcePath && leaf.view.containerEl.contains(this.containerEl));
+    if (!leaf) {
+      const file = vault.getAbstractFileByPath(this.sourcePath);
+      if (!file) throw Error('Nota não encontrada.');
+      leaf = workspace.getLeaf(false);
+      await leaf.openFile(file, { active: true });
+    }
+    const line = this.sourceLine(leaf.view, embedded);
+    search.navigation.mark(leaf, this.sourcePath);
+    if (leaf.view.getMode() !== 'source') {
+      const state = leaf.getViewState();
+      await leaf.setViewState({ ...state, state: { ...state.state, mode: 'source' } });
+    }
+    workspace.setActiveLeaf(leaf, { focus: true });
+    search.navigation.cancelWritingCursor?.();
+    search.controls?.cancelPosition();
+    const { editor } = leaf.view, position = { line, ch: editor.getLine(line).length };
+    editor.setCursor(position);
+    editor.scrollIntoView({ from: position, to: position }, true);
+    editor.focus();
   }
   propertyKeys(properties) { return Object.keys(properties || {}).filter(key => key.toLowerCase() === 'prisma'); }
   syncToggle(value) {
@@ -3619,8 +3659,9 @@ class PrismaElement extends Welcome {
   }
 }
 module.exports = class BoasVindas extends Plugin {
-  prismaElement(container, sourcePath, text) {
-    return new PrismaElement(container, this, options('icone: prisma\ntexto: **' + text + '**\nsetas: falso', sourcePath), sourcePath);
+  prismaElement(container, source, context, text) {
+    const { sourcePath } = context;
+    return Object.assign(new PrismaElement(container, this, options('icone: prisma\ntexto: **' + text + '**\nsetas: falso', sourcePath), sourcePath), { blockSource: source, context });
   }
   onload() {
     this.elements = new Set(); this.profileFiles = new Map(); this.running = true;
@@ -4799,7 +4840,7 @@ module.exports = class Prisma extends Plugin {
     this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element, context) => {
       try {
         SearchPlugin.nativeTools.validateAccess(ProfileSettings.fields(source, [...PRISMA_FIELDS, 'abrir'], PRISMA_FIELDS));
-        context.addChild(this.welcome.prismaElement(element, context.sourcePath, this.prismaVersionLabel));
+        context.addChild(this.welcome.prismaElement(element, source, context, this.prismaVersionLabel));
       }
       catch (error) { element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } }); }
     });

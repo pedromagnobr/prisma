@@ -469,4 +469,4 @@ body .prisma-page-note, body .prisma-page-note .menu-item-icon { color: var(--te
 .boas-vindas .prisma-element-button:hover { background: var(--background-modifier-hover); }
 .boas-vindas .prisma-element-button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
 .boas-vindas .prisma-element-button svg { width: 26px; height: 26px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.boas-vindas .bv-left > .prisma-element-button:not(.is-enabled) { color: var(--text-muted); }
+.boas-vindas .prisma-element-button.is-enabled svg circle { fill: currentColor; }
