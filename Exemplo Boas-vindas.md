@@ -14,8 +14,8 @@ trecho: nenhum
 comportamento: nenhum
 recuo: 0
 escala: 150%-125%
-setas: verdadeiro
 data: falso
+setas: verdadeiro
 png-direito: nenhum
 png-esquerdo: nenhum
 ```
@@ -59,7 +59,7 @@ setas: verdadeiro
 
 ## Data da nota
 
-Mostra acima do ícone a propriedade `data` desta nota, como `Quarta · 23/dez`. Sem a propriedade, nada aparece.
+Mostra acima do ícone a propriedade `data` desta nota, como `23/dez · quarta`. Sem a propriedade, nada aparece.
 
 ```boas-vindas
 perfil: nenhum

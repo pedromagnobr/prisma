@@ -23,8 +23,8 @@ trecho: nenhum
 comportamento: nenhum
 recuo: 0
 escala: 150%-125%
-setas: verdadeiro
 data: falso
+setas: verdadeiro
 png-direito: nenhum
 png-esquerdo: nenhum
 ```
@@ -115,13 +115,13 @@ Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Voltar** e 
 
 ## Data
 
-Com `data: verdadeiro`, o elemento mostra acima do ícone, no centro, a data da propriedade `data` da nota onde ele está:
+Com `data: verdadeiro`, o elemento mostra acima do ícone a data da propriedade `data` da nota onde ele está:
 
 ```text
-Quarta · 23/dez
+23/dez · quarta
 ```
 
-O tamanho acompanha a `escala`, inclusive o segundo valor do par. A propriedade pode ser do tipo data ou data e hora. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `data` vem do modelo, mas a data mostrada é sempre a da nota onde o elemento está.
+O ponto que separa a data do dia da semana fica no centro, alinhado ao ícone. O tamanho acompanha a `escala`, inclusive o segundo valor do par. A propriedade pode ser do tipo data ou data e hora. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `data` vem do modelo, mas a data mostrada é sempre a da nota onde o elemento está.
 
 Para que as notas novas já venham com essa propriedade, veja [Data nas notas novas](README.md#data-nas-notas-novas).
 
