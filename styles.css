@@ -463,3 +463,5 @@ body .prisma-page-note, body .prisma-page-note .menu-item-icon { color: var(--te
   transform: translateX(100%);
   justify-content: flex-start;
 }
+
+.markdown-source-view.mod-cm6 .block-language-prisma { min-height: calc(var(--line-height-normal, 1.5) * 1em); }

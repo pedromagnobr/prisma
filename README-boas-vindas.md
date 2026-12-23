@@ -8,7 +8,7 @@ Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao
 
 ## Instalação
 
-Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma para usar os três blocos. Desative a versão independente deste componente. Consulte o [README do Prisma](README.md).
+Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma para usar todos os blocos. Desative a versão independente deste componente. Consulte o [README do Prisma](README.md).
 
 ## Inserir
 
@@ -44,14 +44,16 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `recuo` | `0` a `3`, ou um par como `0-3`: aproxima as imagens do ícone | `0` |
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`: tamanho do ícone e das imagens | `150%-125%` |
 | `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campo-acessar) | Segue o primeiro link da nota |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
+| `pagina-inicial` | Opcional: destino de **Prisma: Abrir a página inicial**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
+| `favorito` | Opcional: destino de **Prisma: Abrir favorito**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
 | `comportamento` | Aceito por compatibilidade, sem efeito. Use a propriedade `posicionar`, descrita no [README do Prisma](README.md#posicionamento) | Sem efeito |
 
 Os campos não podem se repetir. `recuo`, `escala` e `setas` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
 
 ## Ícones
 
-A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos nos três elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
+A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos em todos os elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
 
 Se `icone` estiver vazio ou ausente, aparece o sol. Para não mostrar ícone, use `icone: nenhum`. `edicao` usa o lápis, `leitura` usa o ícone nativo do modo de leitura e `favorito` usa a estrela. O botão **Inserir boas-vindas** usa o ícone de sol. Os nomes antigos `obsidian` e `lapis` não são aceitos.
 

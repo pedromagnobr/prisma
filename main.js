@@ -480,7 +480,7 @@ function displayedHeading(markdown) {
   return normalize(plainText(markdown.replace(/\[\[([^\]]+)\]\]/g, (_, value) => value.includes('|') ? value.slice(value.indexOf('|') + 1) : value))).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 function navigationTarget(source, field) {
-  let target = configFields(source)[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
+  let target = (field === 'abrir' ? ProfileSettings.fields(source, ['abrir']) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
   const missingMessage = /^[nu][1-6]$/.test(field) ? 'Configure o campo ' + field + '.' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
   if (!target) throw new Error(missingMessage);
   const wiki = target.match(/^\[\[([^]+)\]\]$/);
@@ -498,7 +498,7 @@ function navigationTarget(source, field) {
   return { kind: scheme ? 'external' : 'internal', target };
 }
 function validateAccess(fields) {
-  if (ProfileSettings.alternativeText(fields.acessar)) navigationTarget('acessar: ' + fields.acessar, 'acessar');
+  for (const field of ['acessar', 'abrir']) if (ProfileSettings.alternativeText(fields[field])) navigationTarget(field + ': ' + fields[field], field);
 }
 function configuredSearchLinks(source) {
   let fields;
@@ -600,7 +600,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
         !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Abrir indisponível.');
     return;
   }
-  if (['home', 'favorite', 'acessar'].includes(action) || /^[nu][1-6]$/.test(action)) {
+  if (['home', 'favorite', 'acessar', 'abrir'].includes(action) || /^[nu][1-6]$/.test(action)) {
     const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : action);
     if (action === 'favorite' && [DEFAULT_README, pluginReadmePath(app)].includes(home.target)) { external(DEFAULT_FAVORITE); return; }
     if (action === 'favorite' && /^comando:/i.test(home.target)) {
@@ -1862,7 +1862,7 @@ function welcomeContentStart(lines) {
   while (first < lines.length) {
     let opening = first;
     while (opening < lines.length && !lines[opening].trim()) opening++;
-    const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*(boas-vindas|relogio-transparente|pesquisa-nativa)[ \t]*$/i.exec(lines[opening] || '');
+    const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*(boas-vindas|relogio-transparente|pesquisa-nativa|prisma)[ \t]*$/i.exec(lines[opening] || '');
     if (fence) {
       let closing = opening + 1;
       while (closing < lines.length) {
@@ -1911,7 +1911,7 @@ function positionOutsideElements(source, coordinate, endRange = null) {
       if (fence.element) invalid.add(index);
       if (marker && marker[1][0] === fence.marker[0] && marker[1].length >= fence.marker.length && !marker[2].trim()) fence = null;
     } else if (marker) {
-      const element = /^(?:boas-vindas|relogio-transparente|pesquisa-nativa)$/i.test(marker[2].trim());
+      const element = /^(?:boas-vindas|relogio-transparente|pesquisa-nativa|prisma)$/i.test(marker[2].trim());
       fence = { marker: marker[1], element };
       if (element) invalid.add(index);
     } else if (endRange && index >= endRange.first && index <= endRange.last && /^ {0,3}\[\^[^\]\r\n]+\]:/.test(text)) {
@@ -2893,11 +2893,11 @@ const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Jul
 const pad = value => String(value).padStart(2, "0");
 
 const profileValue = ProfileSettings.value;
-function rawOptions(source) { return ProfileSettings.fields(source, ["perfil", "linhas", "ajuste", "formato", "fuso", "acessar"]); }
+function rawOptions(source) { return ProfileSettings.fields(source, ["perfil", "linhas", "ajuste", "formato", "fuso", "acessar", "pagina-inicial", "favorito"]); }
 function parseOptions(source, configPath = "") {
   const raw = rawOptions(source);
-  const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil", "linhas", "acessar"].includes(key));
-  if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas perfil, linhas, ajuste, formato, fuso e acessar.`);
+  const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil", "linhas", "acessar", "pagina-inicial", "favorito"].includes(key));
+  if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas perfil, linhas, ajuste, formato, fuso, acessar, pagina-inicial e favorito.`);
   SearchPlugin.nativeTools.validateAccess(raw);
   const linhas = (raw.linhas ?? "verdadeiro").toLocaleLowerCase("pt-BR");
   if (linhas !== "verdadeiro" && linhas !== "falso") throw new Error("Use verdadeiro ou falso.");
@@ -3129,7 +3129,7 @@ const DRAWINGS = {
   lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
 };
 
-function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'setas', 'escala', 'trecho', 'acessar']); }
+function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'setas', 'escala', 'trecho', 'acessar', 'pagina-inicial', 'favorito']); }
 const profileValue = ProfileSettings.value;
 function options(source, configPath = '') {
   const raw = fields(source);
@@ -3645,6 +3645,11 @@ const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, Ma
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
 const PRISMA_OPEN_COMMAND = 'Abrir';
 const PRISMA_ACCESS_COMMAND = 'Acessar';
+const PRISMA_LANGUAGE = 'prisma';
+const PRISMA_ELEMENTS = ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente'];
+const PRISMA_FIELDS = ['acessar', 'pagina-inicial', 'favorito'];
+const PRISMA_PAGE_PATH = 'Prisma.md';
+const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nacessar: [Prisma](https://community.obsidian.md/plugins/prisma)\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
@@ -3972,10 +3977,10 @@ class ElementControls extends ElementComponent {
               if (!doc.body.classList.contains('prisma-elements')) { doc.body.classList.add('prisma-elements'); this.markBlocks(doc.body); }
               const active = this.copyVisible && !externalCopier(this.app);
               if (doc.body.classList.contains('prisma-copy-active') !== active) doc.body.classList.toggle('prisma-copy-active', active);
-            } else if (record.target.matches?.('.cm-embed-block, .cm-preview-code-block, .el-pre, .block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .edit-block-button, .code-block-flair')) this.markBlocks(record.target);
+            } else if (record.target.matches?.('.cm-embed-block, .cm-preview-code-block, .el-pre, .block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .block-language-prisma, .edit-block-button, .code-block-flair')) this.markBlocks(record.target);
           }
           for (const node of record.addedNodes) if (node.nodeType === 1) {
-            const content = '.block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .edit-block-button, .code-block-flair';
+            const content = '.block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .block-language-prisma, .edit-block-button, .code-block-flair';
             if (node.matches(content) || node.querySelector(content)) this.markBlocks(node);
             this.updateMobileRibbon(node);
           }
@@ -4023,7 +4028,7 @@ class ElementControls extends ElementComponent {
     });
   }
   markBlocks(root) {
-    const content = '.block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas';
+    const content = '.block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .block-language-prisma';
     const boundaries = '.markdown-source-view, .markdown-preview-view, .internal-embed, .markdown-embed, .file-embed, .media-embed, .pn-native-editor';
     const containers = '.cm-embed-block, .cm-preview-code-block, .el-pre, ' + content;
     const wrappers = new Set();
@@ -4299,20 +4304,61 @@ module.exports = class Prisma extends Plugin {
     }
     return this.prismaPage;
   }
-  openPrismaPage() {
-    const file = this.refreshPrismaPage();
-    if (file) {
-      const { workspace } = this.app;
-      const active = workspace.getActiveFile?.();
-      if (active?.path !== file.path) return workspace.openLinkText(file.path, active?.path || '', false);
-      return;
+  prismaFieldLine(source, field) {
+    const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
+    const blocks = ProfileSettings.blocks(source, PRISMA_LANGUAGE);
+    if (field !== 'abrir') blocks.push(...ProfileSettings.blocks(source, PRISMA_ELEMENTS));
+    for (const block of blocks) {
+      const line = block.source.match(fieldLine)?.[0];
+      if (line && ProfileSettings.alternativeText(ProfileSettings.fields(line, [field])[field])) return line;
     }
-    window.open('https://community.obsidian.md/plugins/prisma', '_blank', 'noopener,noreferrer');
+    return null;
+  }
+  async createPrismaPage() {
+    const { vault, metadataCache } = this.app;
+    await this.whenNotesIndexed();
+    const marked = this.refreshPrismaPage();
+    if (marked) return marked;
+    const existing = vault.getMarkdownFiles().find(file => file.path.toLowerCase() === PRISMA_PAGE_PATH.toLowerCase());
+    if (existing) {
+      new ElementNotice('Prisma: A nota Prisma já existe. Marque nela a caixa de seleção prisma.');
+      return existing;
+    }
+    const file = await vault.create(PRISMA_PAGE_PATH, PRISMA_PAGE);
+    if (!metadataCache.getFileCache(file)?.frontmatter) await new Promise(resolve => {
+      const finish = () => { clearTimeout(timer); metadataCache.offref(event); resolve(); };
+      const event = metadataCache.on('changed', changed => { if (changed.path === file.path) finish(); });
+      const timer = setTimeout(finish, 2000);
+      this.register(finish);
+    });
+    this.refreshPrismaPage();
+    return file;
+  }
+  runPrismaPage() {
+    return this.openPrismaPage().catch(error => new ElementNotice('Prisma: ' + error.message));
+  }
+  async openPrismaPage() {
+    const { vault, workspace } = this.app;
+    let file = this.refreshPrismaPage();
+    if (file) {
+      const line = this.prismaFieldLine(await vault.cachedRead(file), 'abrir');
+      if (line) return SearchPlugin.nativeTools.openAction(this.app, 'abrir', line, file.path);
+    } else {
+      this.prismaPageCreation ||= this.createPrismaPage().finally(() => { this.prismaPageCreation = null; });
+      file = await this.prismaPageCreation;
+    }
+    const active = workspace.getActiveFile?.();
+    if (active?.path !== file.path) return workspace.openLinkText(file.path, active?.path || '', false);
   }
   async openPrismaDestination({ field, action }) {
     const file = this.refreshPrismaPage();
     if (!file) throw new Error('Marque uma nota com a caixa de seleção prisma.');
     const source = await this.app.vault.cachedRead(file);
+    if (PRISMA_FIELDS.includes(field)) {
+      const line = this.prismaFieldLine(source, field);
+      if (line) return SearchPlugin.nativeTools.openAction(this.app, action, line, file.path);
+      throw new Error('Configure ' + field + ' em um elemento da nota marcada.');
+    }
     const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
     for (const block of ProfileSettings.blocks(source, 'pesquisa-nativa')) {
       const line = block.source.match(fieldLine)?.[0];
@@ -4335,11 +4381,8 @@ module.exports = class Prisma extends Plugin {
     if (file) {
       const { vault, workspace } = this.app;
       const source = await vault.cachedRead(file);
-      for (const block of ProfileSettings.blocks(source, ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente'])) {
-        const line = block.source.match(/^[\t ]*acessar[\t ]*:[^\r\n]*/im)?.[0];
-        if (!line || !ProfileSettings.alternativeText(ProfileSettings.fields(line, ['acessar']).acessar)) continue;
-        return SearchPlugin.nativeTools.openAction(this.app, 'acessar', line, file.path);
-      }
+      const line = this.prismaFieldLine(source, 'acessar');
+      if (line) return SearchPlugin.nativeTools.openAction(this.app, 'acessar', line, file.path);
       const owner = new ElementComponent();
       const root = window.document.createElement('div');
       let link;
@@ -4349,8 +4392,9 @@ module.exports = class Prisma extends Plugin {
         const placeholder = 'https://prisma.invalid/acessar/' + Math.random().toString(36).slice(2) + '/';
         const markdown = source.replace(/^\uFEFF?---[\t ]*\r?\n(?:[^\r\n]*\r?\n)*?---[\t ]*(?:\r?\n|$)/, '')
           .replace(/^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n([\s\S]*?)(^ {0,3}\1[`~]*[\t ]*(?:\r?\n|$)|(?![\s\S]))/gm, (block, fence, language, body, end) => {
-            if (!end || language.trim() !== 'pesquisa-nativa') return '\n';
-            const links = SearchPlugin.nativeTools.configuredSearchLinks(body);
+            const element = language.trim();
+            if (!end || element !== PRISMA_LANGUAGE && !PRISMA_ELEMENTS.includes(element)) return '\n';
+            const links = SearchPlugin.nativeTools.configuredSearchLinks(element === 'pesquisa-nativa' ? body : body.split(/\r?\n/).filter(line => /^[\t ]*(?:pagina-inicial|favorito)[\t ]*:/i.test(line)).join('\n'));
             if (!links.length) return '\n';
             const markers = links.map(destination => {
               const url = placeholder + destinations.size;
@@ -4658,10 +4702,10 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
-    this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.openPrismaPage() });
+    this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.runPrismaPage() });
     this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: 'external-link', hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.runPrismaAccess() });
     const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
-    this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.openPrismaPage());
+    this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.runPrismaPage());
     this.refreshPrismaPage();
     for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.schedulePrismaPage()));
@@ -4696,6 +4740,10 @@ module.exports = class Prisma extends Plugin {
         callback: () => this.runPrismaDestination(destination)
       });
     }
+    this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element) => {
+      try { SearchPlugin.nativeTools.validateAccess(ProfileSettings.fields(source, [...PRISMA_FIELDS, 'abrir'], PRISMA_FIELDS)); }
+      catch (error) { element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } }); }
+    });
     this.registerObsidianProtocolHandler('prisma', params => this.openPrismaLink(params).catch(error => new ElementNotice('Prisma: ' + error.message)));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
     this.app.workspace.onLayoutReady(() => {
