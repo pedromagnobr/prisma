@@ -13,5 +13,3 @@ Desktop.ini
 .env
 .env.*
 !.env.example
-data.json
-/main.js

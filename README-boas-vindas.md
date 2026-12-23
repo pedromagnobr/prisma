@@ -187,4 +187,4 @@ Uma referência válida herda toda a configuração do modelo, incluindo as imag
 
 ## Exemplo
 
-Copie `Exemplo Boas-vindas.md` desta pasta para uma pasta visível do cofre. A pasta de plugins não aparece como uma pasta normal de notas. Substitua os nomes das imagens pelos seus PNGs.
+Baixe [Exemplo Boas-vindas.md](Exemplo%20Boas-vindas.md) do repositório e coloque a nota no seu cofre. Ela não vem com a instalação do plugin. Substitua os nomes das imagens pelos seus PNGs.

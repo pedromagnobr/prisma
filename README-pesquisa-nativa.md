@@ -301,11 +301,11 @@ Quando a navegação direciona o foco ao próprio bloco, ele é transferido para
 
 ## Exemplos
 
-Copie `Exemplo Pesquisa Nativa.md` para o cofre para experimentar os filtros e definir o perfil chamado `perfil`. `Exemplo Perfil Pesquisa Nativa.md` mostra uma caixa que usa esse modelo.
+Baixe [Exemplo Pesquisa Nativa.md](Exemplo%20Pesquisa%20Nativa.md) do repositório e coloque a nota no seu cofre para experimentar os filtros e definir o perfil chamado `perfil`. [Exemplo Perfil Pesquisa Nativa.md](Exemplo%20Perfil%20Pesquisa%20Nativa.md) mostra uma caixa que usa esse modelo. As notas de exemplo não vêm com a instalação do plugin.
 
-A busca é local, não altera a nota e não coleta dados. Destinos externos são abertos apenas quando seus botões são acionados. O código em `main.js` é legível, sem comentários, e não exige compilação.
+A busca é local, não altera a nota e não coleta dados. Destinos externos são abertos apenas quando seus botões são acionados. O código em `main.js` não exige compilação e é legível, exceto o motor do copiador, incluído em versão compactada.
 
-Consulte `LICENSE` e `NOTICE` para as licenças do Prisma e de cada componente.
+Consulte [LICENSE](LICENSE) e [NOTICE](NOTICE) para as licenças do Prisma e de cada componente.
 
 ## Atalhos nativos
 

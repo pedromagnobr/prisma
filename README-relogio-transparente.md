@@ -86,4 +86,4 @@ A hora se adapta à largura disponível. Os divisores usam a cor de destaque; o 
 
 ## Exemplo
 
-Copie `Exemplo Relógio Transparente.md` para uma pasta visível do cofre. A nota apresenta um modelo e outro relógio que referencia esse modelo. Os documentos guardados em `.obsidian/plugins/` não aparecem como notas normais até serem copiados para fora dessa pasta.
+Baixe [Exemplo Relógio Transparente.md](Exemplo%20Rel%C3%B3gio%20Transparente.md) do repositório e coloque a nota no seu cofre. Ela não vem com a instalação do plugin. A nota apresenta um modelo e outro relógio que referencia esse modelo.
