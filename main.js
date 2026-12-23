@@ -3919,7 +3919,7 @@ const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-1
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }] },
-  { field: 'favorito', action: 'favorite', name: 'Abrir o favorito', icon: 'star' },
+  { field: 'favorito', action: 'favorite', name: 'Abrir o favorito', icon: 'star', hotkeys: [{ modifiers: ['Alt'], key: 'End' }] },
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
     field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Acessar a ' + ordinal + ' URL', icon: 'globe'
   })),
