@@ -2943,7 +2943,9 @@ function folderNeighbours(file) {
   if (index < 0) return [null, null];
   const neighbours = [files[index - 1] || null, files[index + 1] || null];
   if (neighbours[0] && neighbours[1]) return neighbours;
-  const folders = (file.parent.parent?.children || []).filter(item => item.children).sort(compareFolderItems);
+  const container = file.parent.parent;
+  if (!container?.parent) return neighbours;
+  const folders = container.children.filter(item => item.children).sort(compareFolderItems);
   const position = folders.findIndex(item => item.path === file.parent.path);
   if (position < 0) return neighbours;
   for (let step = position - 1; !neighbours[0] && step >= 0; step--) neighbours[0] = folderNotes(folders[step]).pop() || null;

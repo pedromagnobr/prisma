@@ -111,7 +111,7 @@ texto: !((Sumário##link-interno))
 
 ## Setas
 
-Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Voltar** e **Avançar**, que abrem a nota anterior e a seguinte da mesma pasta, em ordem alfabética. No fim ou no começo da pasta, elas seguem para a próxima pasta ou para a anterior do mesmo nível, pulando as que não têm notas. Ao clicar nelas, a nota seguinte abre na mesma altura de rolagem em que você estava. Uma nota mais curta vai até onde der. Uma seta sem destino fica desativada. As setas somem quando não cabem ao lado do conteúdo. Com `setas: falso`, o espaço delas fica livre para a frase ou a pesquisa.
+Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Voltar** e **Avançar**, que abrem a nota anterior e a seguinte da mesma pasta, em ordem alfabética. No fim ou no começo da pasta, elas seguem para a próxima pasta ou para a anterior do mesmo nível, pulando as que não têm notas. As pastas da raiz do cofre não se ligam entre si. Ao clicar nelas, a nota seguinte abre na mesma altura de rolagem em que você estava. Uma nota mais curta vai até onde der. Uma seta sem destino fica desativada. As setas somem quando não cabem ao lado do conteúdo. Com `setas: falso`, o espaço delas fica livre para a frase ou a pesquisa.
 
 ## Data
 
