@@ -1,6 +1,6 @@
 # Modelo do relógio
 
-Copie esta nota para uma pasta visível do cofre e mantenha o nome **Exemplo Relógio Transparente.md**, usado pela referência abaixo.
+Coloque esta nota no seu cofre e mantenha o nome **Exemplo Relógio Transparente.md**, usado pela referência abaixo.
 
 O relógio não mostra descrições ao passar o mouse. A identificação do botão de inserir permanece na barra lateral.
 
