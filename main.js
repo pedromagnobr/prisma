@@ -189,12 +189,12 @@ function boxText(source) {
   return configFields(source).texto || DEFAULT_TEXT;
 }
 const SEARCH_OPTIONS = [
-  { name: 'pagina-inicial', action: 'home', label: 'Página Inicial', icon: 'home' },
   { name: 'prisma', action: 'prisma', label: 'Prisma', icon: 'pyramid' },
+  { name: 'pagina-inicial', action: 'home', label: 'Página Inicial', icon: 'home' },
+  { name: 'favorito', action: 'favorite', label: 'Favorito', icon: 'star' },
   { name: 'nota-diaria', action: 'daily', label: 'Nota Diária', icon: 'calendar-days' },
   { name: 'retroceder', action: 'previous', label: FOLDER_STEPS[0].label, icon: FOLDER_STEPS[0].icon },
   { name: 'prosseguir', action: 'next', label: FOLDER_STEPS[1].label, icon: FOLDER_STEPS[1].icon },
-  { name: 'favorito', action: 'favorite', label: 'Favorito', icon: 'star' },
   ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level, optional: level === 1 || level === 6 })),
   { name: 'tags', key: 'tag', label: 'Etiquetas', icon: 'tags', title: 'Etiquetas' },
   { name: 'link-interno', key: 'internal', label: 'Links internos', icon: 'link', title: 'Links internos' },

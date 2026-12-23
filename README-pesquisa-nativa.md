@@ -17,7 +17,7 @@ A lupa da barra lateral e o comando **Inserir a pesquisa nativa** inserem:
 ````markdown
 ```pesquisa-nativa
 perfil: nenhum
-elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: prisma, pagina-inicial, favorito, nota-diaria, retroceder, prosseguir, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho: nenhum
 invertido: falso
@@ -51,7 +51,7 @@ Sem configurações, a caixa se comporta como este bloco:
 
 ````markdown
 ```pesquisa-nativa
-elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: prisma, pagina-inicial, favorito, nota-diaria, retroceder, prosseguir, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho:
 invertido: falso
@@ -152,7 +152,7 @@ Clicar no espaço vazio fora do campo não ativa a escrita.
 O bloco inserido pelo Prisma já vem com estes botões, que também aparecem quando o campo `elementos` está vazio ou ausente:
 
 ```text
-pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+prisma, pagina-inicial, favorito, nota-diaria, retroceder, prosseguir, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 ```
 
 `retroceder` e `prosseguir` abrem a nota anterior e a seguinte da pasta, ou da pasta vizinha do mesmo nível quando a atual termina, na mesma altura de rolagem em que você estava. As pastas da raiz do cofre não se ligam entre si.
@@ -190,7 +190,7 @@ O comportamento segue o Relógio Transparente. Um nome identifica um bloco como 
 ````markdown
 ```pesquisa-nativa
 texto: Pesquisar nesta nota
-elementos: pagina-inicial, prisma, nota-diaria, retroceder, prosseguir, favorito, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: prisma, pagina-inicial, favorito, nota-diaria, retroceder, prosseguir, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, explorador-de-arquivos, procurar, marcadores, troca-rapida
 pagina-inicial: [[Página Inicial]]
 favorito: [[Minha Nota]]
 perfil: perfil
