@@ -46,9 +46,9 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`: tamanho do ícone e das imagens | `150%-125%` |
 | `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
 | `data` | `verdadeiro` ou `falso`: mostra acima do ícone a [data da nota](#data) | `falso` |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
+| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL global**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
 | `pagina-inicial` | Opcional: destino de **Prisma: Abrir a página inicial**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
-| `favorito` | Opcional: destino de **Prisma: Abrir favorito**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
+| `favorito` | Opcional: destino de **Prisma: Abrir o favorito**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
 | `comportamento` | Aceito por compatibilidade, sem efeito. Use a propriedade `posicionar`, descrita no [README do Prisma](README.md#posicionamento) | Sem efeito |
 
 Os campos não podem se repetir. `recuo`, `escala`, `setas` e `data` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
@@ -64,7 +64,7 @@ Use `icone: nenhum` para ocultar o ícone sem reservar sua altura. `png-esquerdo
 São aceitos os nomes dos botões com ícone da Pesquisa nativa:
 
 ```text
-pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracao, explorador-de-arquivos, procurar, marcadores, prisma, voltar, avancar
+pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracao, explorador-de-arquivos, procurar, marcadores, prisma, voltar, avancar, retroceder, prosseguir, acessar
 ```
 
 Também estão disponíveis `leitura`, `edicao`, `nota`, `url`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol` e `lua`. `nota` usa a folha de papel, `url` usa o globo, `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos como ícone em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
@@ -111,7 +111,7 @@ texto: !((Sumário##link-interno))
 
 ## Setas
 
-Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Voltar** e **Avançar**, que abrem a nota anterior e a seguinte da mesma pasta, em ordem alfabética. Ao clicar nelas, a nota seguinte abre na mesma altura de rolagem em que você estava. Uma nota mais curta vai até onde der. Uma seta sem destino fica desativada. As setas somem quando não cabem ao lado do conteúdo. Com `setas: falso`, o espaço delas fica livre para a frase ou a pesquisa.
+Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Retroceder** e **Prosseguir**, que abrem a nota anterior e a seguinte da mesma pasta, em ordem alfabética. No fim ou no começo da pasta, elas seguem para a próxima pasta ou para a anterior do mesmo nível, pulando as que não têm notas. As pastas da raiz do cofre não se ligam entre si. Ao clicar nelas, a nota seguinte abre na mesma altura de rolagem em que você estava. Uma nota mais curta vai até onde der. No clique, a seta aparece dentro de um círculo, na cor de destaque. Uma seta sem destino aponta para uma barra e fica desativada. As setas somem quando não cabem ao lado do conteúdo. Com `setas: falso`, o espaço delas fica livre para a frase ou a pesquisa.
 
 ## Data
 

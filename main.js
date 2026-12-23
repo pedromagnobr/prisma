@@ -1,4 +1,41 @@
-const { Plugin } = require('obsidian');
+const { Plugin, getIcon: stepIcon } = require('obsidian');
+const FOLDER_STEPS = [
+  { label: 'Retroceder', icon: 'arrow-left', clicked: 'circle-arrow-left', ended: 'arrow-left-to-line' },
+  { label: 'Prosseguir', icon: 'arrow-right', clicked: 'circle-arrow-right', ended: 'arrow-right-to-line' }
+];
+const FOLDER_STEP_CLICK = 1000;
+const folderStepClicks = new WeakMap();
+const folderStepIcons = new WeakMap();
+function folderStepScope(button) {
+  return button.closest('.workspace-leaf, .hover-popover') || button;
+}
+function paintFolderStep(button) {
+  const index = Number(button.getAttribute('data-prisma-folder-step'));
+  const click = folderStepClicks.get(folderStepScope(button));
+  const clicked = !!click && click.index === index && click.welcome === !!button.closest('.bv-nav');
+  const step = FOLDER_STEPS[index];
+  const name = clicked ? step.clicked : button.classList.contains('prisma-navigation-unavailable') ? step.ended : step.icon;
+  button.classList.toggle('prisma-navigation-clicked', clicked);
+  const host = button.querySelector('.bv-nav-glyph, .menu-item-icon') || button;
+  const current = host.querySelector('svg');
+  if (current && folderStepIcons.get(current) === name) return;
+  const icon = stepIcon(name); if (!icon) return;
+  folderStepIcons.set(icon, name);
+  if (current) current.replaceWith(icon); else host.prepend(icon);
+}
+function clickFolderStep(button, index) {
+  const scope = folderStepScope(button), win = button.ownerDocument.defaultView;
+  const click = { index, welcome: !!button.closest('.bv-nav'), until: Date.now() + FOLDER_STEP_CLICK };
+  folderStepClicks.set(scope, click);
+  const paint = () => {
+    if (folderStepClicks.get(scope) !== click) return;
+    if (Date.now() >= click.until) folderStepClicks.delete(scope);
+    else win.requestAnimationFrame(paint);
+    if (scope === button) paintFolderStep(button);
+    else scope.querySelectorAll('[data-prisma-folder-step]').forEach(paintFolderStep);
+  };
+  paint();
+}
 function setFolderNavigationState(button, index, enabled) {
   const step = String(index);
   const disabled = String(!enabled);
@@ -6,6 +43,7 @@ function setFolderNavigationState(button, index, enabled) {
   button.classList.toggle('prisma-navigation-unavailable', !enabled);
   if (button.getAttribute('aria-disabled') !== disabled) button.setAttribute('aria-disabled', disabled);
   if (button.tagName === 'BUTTON' && button.disabled !== !enabled) button.disabled = !enabled;
+  paintFolderStep(button);
 }
 const ProfileSettings = (() => {
 function fields(source, allowed, names = allowed) {
@@ -95,7 +133,6 @@ const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, 
 const LANGUAGE = 'pesquisa-nativa';
 const DEFAULT_FAVORITE = 'https://community.obsidian.md/plugins/prisma';
 const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
-const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: todos\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const DEFAULT_TEXT = 'Pesquisar na nota';
 const linkContentCache = new WeakMap();
 const nativeEditorClasses = new WeakMap();
@@ -152,27 +189,32 @@ function boxText(source) {
 }
 const SEARCH_OPTIONS = [
   { name: 'pagina-inicial', action: 'home', label: 'Página Inicial', icon: 'home' },
-  { name: 'nota-diaria', action: 'daily', label: 'Nota Diária', icon: 'calendar-days' },
   { name: 'prisma', action: 'prisma', label: 'Prisma', icon: 'pyramid' },
+  { name: 'nota-diaria', action: 'daily', label: 'Nota Diária', icon: 'calendar-days' },
+  { name: 'retroceder', action: 'previous', label: FOLDER_STEPS[0].label, icon: FOLDER_STEPS[0].icon },
+  { name: 'prosseguir', action: 'next', label: FOLDER_STEPS[1].label, icon: FOLDER_STEPS[1].icon },
   { name: 'favorito', action: 'favorite', label: 'Favorito', icon: 'star' },
-  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level })),
+  ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level, optional: level > 4 })),
   { name: 'tags', key: 'tag', label: 'Etiquetas', icon: 'tags', title: 'Etiquetas' },
   { name: 'link-interno', key: 'internal', label: 'Links internos', icon: 'link', title: 'Links internos' },
   { name: 'link-externo', key: 'external', label: 'Links externos', icon: 'external-link', title: 'Links externos' },
   { name: 'anexos', key: 'attachment', label: 'Anexos', icon: 'paperclip', title: 'Anexos' },
   { name: 'configuracao', action: 'settings', label: 'Configurações', icon: 'settings' },
-  { name: 'troca-rapida', action: 'switcher', label: 'Troca rápida', icon: 'arrow-left-right' },
   { name: 'barra-lateral', action: 'sidebar', label: 'Barra Lateral', icon: 'panel-left' },
   { name: 'explorador-de-arquivos', action: 'explorer', label: 'Explorador de Arquivos', icon: 'folder' },
   { name: 'procurar', action: 'search', label: 'Procurar', icon: 'search' },
   { name: 'marcadores', action: 'bookmarks', label: 'Marcadores', icon: 'bookmark' },
-  { name: 'voltar', action: 'previous', label: 'Voltar', icon: 'chevron-left', optional: true },
-  { name: 'avancar', action: 'next', label: 'Avançar', icon: 'chevron-right', optional: true },
+  { name: 'troca-rapida', action: 'switcher', label: 'Troca rápida', icon: 'arrow-left-right' },
+  { name: 'voltar', action: 'back', label: 'Voltar', icon: 'chevron-left', optional: true },
+  { name: 'avancar', action: 'forward', label: 'Avançar', icon: 'chevron-right', optional: true },
+  { name: 'acessar', action: 'access', label: 'Acessar a URL global', icon: 'square-arrow-out-up-left', optional: true },
   ...[1, 2, 3, 4, 5, 6].flatMap(number => [
     { name: 'n' + number, action: 'n' + number, label: 'Nota ' + number, icon: 'file-text', optional: true },
     { name: 'u' + number, action: 'u' + number, label: 'URL ' + number, icon: 'globe', optional: true }
   ])
 ];
+const DEFAULT_ELEMENTS = SEARCH_OPTIONS.filter(option => !option.optional);
+const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: ' + DEFAULT_ELEMENTS.map(option => option.name).join(', ') + '\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const textCanvases = new WeakMap(), fittedTextNodes = new WeakMap();
 function textMeasure(element) {
   const doc = element.ownerDocument;
@@ -257,10 +299,9 @@ function optionNames(value) {
 }
 function boxElements(source) {
   const value = configFields(source).elementos;
-  const names = optionNames(value || 'todos');
-  if (!names.length || (names.length === 1 && names[0] === 'todos')) return SEARCH_OPTIONS.filter(option => !option.optional);
+  const names = optionNames(value || '');
+  if (!names.length || (names.length === 1 && names[0] === 'todos')) return DEFAULT_ELEMENTS;
   if (names.length === 1 && names[0] === 'nenhum') return [];
-  if (names.includes('todos')) throw new Error('Use elementos: todos sozinho ou liste cada elemento individualmente.');
   if (names.includes('nenhum')) throw new Error('Use elementos: nenhum sozinho ou liste cada elemento individualmente.');
   return names.map(name => {
     const option = SEARCH_OPTIONS.find(option => option.name === name);
@@ -480,7 +521,7 @@ function displayedHeading(markdown) {
   return normalize(plainText(markdown.replace(/\[\[([^\]]+)\]\]/g, (_, value) => value.includes('|') ? value.slice(value.indexOf('|') + 1) : value))).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 function navigationTarget(source, field) {
-  let target = (field === 'abrir' ? ProfileSettings.fields(source, ['abrir']) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
+  let target = (field === 'executar' ? ProfileSettings.fields(source, ['executar']) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
   const missingMessage = /^[nu][1-6]$/.test(field) ? 'Configure o campo ' + field + '.' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
   if (!target) throw new Error(missingMessage);
   const wiki = target.match(/^\[\[([^]+)\]\]$/);
@@ -498,7 +539,7 @@ function navigationTarget(source, field) {
   return { kind: scheme ? 'external' : 'internal', target };
 }
 function validateAccess(fields) {
-  for (const field of ['acessar', 'abrir']) if (ProfileSettings.alternativeText(fields[field])) navigationTarget(field + ': ' + fields[field], field);
+  for (const field of ['acessar', 'executar']) if (ProfileSettings.alternativeText(fields[field])) navigationTarget(field + ': ' + fields[field], field);
 }
 function accessLabel(source) {
   try {
@@ -603,10 +644,21 @@ async function openAction(app, action, source, sourcePath, external = target => 
   }
   if (action === 'prisma') {
     if (!app.commands.executeCommandById('prisma-beta:abrir-pagina-plugin') &&
-        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Abrir indisponível.');
+        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Executar indisponível.');
     return;
   }
-  if (['home', 'favorite', 'acessar', 'abrir'].includes(action) || /^[nu][1-6]$/.test(action)) {
+  if (action === 'back' || action === 'forward') {
+    activate();
+    if (!app.commands.executeCommandById('app:go-' + action)) throw new Error('Não foi possível ' + (action === 'back' ? 'voltar' : 'avançar') + ' no Obsidian.');
+    return;
+  }
+  if (action === 'access') {
+    activate();
+    if (!app.commands.executeCommandById('prisma-beta:acessar') &&
+        !app.commands.executeCommandById('prisma:acessar')) throw new Error('Comando Prisma: Acessar a URL global indisponível.');
+    return;
+  }
+  if (['home', 'favorite', 'acessar', 'executar'].includes(action) || /^[nu][1-6]$/.test(action)) {
     const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : action);
     if (action === 'favorite' && [DEFAULT_README, pluginReadmePath(app)].includes(home.target)) { external(DEFAULT_FAVORITE); return; }
     if (action === 'favorite' && /^comando:/i.test(home.target)) {
@@ -1395,14 +1447,14 @@ class SearchBox extends MarkdownRenderChild {
       frame?.setAttribute('rx', '3'); frame?.setAttribute('ry', '3');
       if (panel) { panel.setAttribute('d', 'M6 3H9V21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3Z'); panel.setAttribute('fill', 'currentColor'); panel.setAttribute('stroke', 'none'); }
     }
-    if (label === 'Avançar' || label === 'Voltar') {
-      const index = label === 'Avançar' ? 1 : 0;
+    const index = FOLDER_STEPS.findIndex(step => step.label === label);
+    if (index >= 0) {
       const file = this.app.vault.getAbstractFileByPath(this.sourcePath);
       setFolderNavigationState(button, index, !!folderNeighbours(file)[index]);
     }
     accessibleName(button, label);
     for (const type of ['pointerdown', 'mousedown']) owner.registerDomEvent(button, type, event => { event.preventDefault(); event.stopPropagation(); });
-    owner.registerDomEvent(button, 'click', event => { event.preventDefault(); event.stopPropagation(); action(event); }); return button;
+    owner.registerDomEvent(button, 'click', event => { event.preventDefault(); event.stopPropagation(); if (index >= 0) clickFolderStep(button, index); action(event); }); return button;
   }
   actionLink(parent, label, icon, action, owner) {
     const target = internalActionTarget(this.app, action, this.config, this.configPath);
@@ -2931,10 +2983,26 @@ async function navigateSibling(app, index, origin = null, sourcePath = '') {
     else await app.workspace.openLinkText(next.path, file.path, false);
   } catch (_) {}
 }
+function compareFolderItems(a, b) {
+  return a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path);
+}
+function folderNotes(folder) {
+  return (folder?.children || []).filter(item => item.extension === 'md').sort(compareFolderItems);
+}
 function folderNeighbours(file) {
-  const files = (file?.parent?.children || []).filter(item => item.extension === 'md').slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path));
+  const files = folderNotes(file?.parent);
   const index = files.findIndex(item => item.path === file?.path);
-  return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
+  if (index < 0) return [null, null];
+  const neighbours = [files[index - 1] || null, files[index + 1] || null];
+  if (neighbours[0] && neighbours[1]) return neighbours;
+  const container = file.parent.parent;
+  if (!container?.parent) return neighbours;
+  const folders = container.children.filter(item => item.children).sort(compareFolderItems);
+  const position = folders.findIndex(item => item.path === file.parent.path);
+  if (position < 0) return neighbours;
+  for (let step = position - 1; !neighbours[0] && step >= 0; step--) neighbours[0] = folderNotes(folders[step]).pop() || null;
+  for (let step = position + 1; !neighbours[1] && step < folders.length; step++) neighbours[1] = folderNotes(folders[step])[0] || null;
+  return neighbours;
 }
 module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
@@ -3389,16 +3457,15 @@ class Welcome extends MarkdownRenderChild {
       const slot = this.root.createDiv({ cls: 'bv-nav ' + side });
       slot.hidden = true;
       const button = slot.createEl('button', { attr: { type: 'button' } });
-      button.disabled = true;
-      const glyph = button.createSpan({ cls: 'bv-nav-glyph' });
-      require('obsidian').setIcon(glyph, index ? 'chevron-right' : 'chevron-left');
-      const label = button.createSpan({ cls: 'bv-sr-only', text: index ? 'Avançar' : 'Voltar' });
+      button.createSpan({ cls: 'bv-nav-glyph' });
+      setFolderNavigationState(button, index, false);
+      const label = button.createSpan({ cls: 'bv-sr-only', text: FOLDER_STEPS[index].label });
       label.id = 'bv-nav-' + (++phraseLabelId); button.setAttribute('aria-labelledby', label.id);
       for (const type of ['pointerover', 'mouseover']) this.registerDomEvent(button, type, event => event.stopPropagation());
       this.registerDomEvent(button, 'click', event => {
         event.preventDefault(); event.stopPropagation();
         const file = this.neighbours?.[index]; if (!file || slot.hidden) return;
-        SearchPlugin.nativeTools.confirmIcon(glyph, 'link', index ? 'chevron-right' : 'chevron-left', this);
+        clickFolderStep(button, index);
         const popup = this.root.closest('.hover-popover');
         const open = popup ? this.plugin.search.floatingNavigation.open(popup, file.path, this.sourcePath, true) : this.plugin.search.navigation.openWelcome(file, this.root);
         Promise.resolve(open).catch(() => {});
@@ -3462,7 +3529,7 @@ class Welcome extends MarkdownRenderChild {
     }
     this.hasPhrase = !!effective.phrase;
     this.neighbours = SearchPlugin.nativeTools.folderNeighbours(this.plugin.app.vault.getAbstractFileByPath(this.sourcePath));
-    this.navigation.forEach(({ slot, button }, index) => { if (!this.hasPhrase || this.phraseError) slot.hidden = true; button.disabled = !this.neighbours[index]; });
+    this.navigation.forEach(({ slot, button }, index) => { if (!this.hasPhrase || this.phraseError) slot.hidden = true; setFolderNavigationState(button, index, !!this.neighbours[index]); });
     if (this.iconName !== effective.icon) {
       this.icon.empty(); const svg = iconElement(this.root.ownerDocument, effective.icon);
       if (svg) this.icon.appendChild(svg);
@@ -3604,7 +3671,7 @@ class Welcome extends MarkdownRenderChild {
       slot.hidden = this.effectiveOptions?.arrows === false || !this.hasPhrase || !!failed || top === null;
       slot.style.marginBlockStart = '0px'; slot.style.translate = 'none';
       slot.style.gridArea = 'auto'; slot.style.top = 'var(--bv-nav-top)';
-      button.disabled = !this.neighbours?.[index];
+      setFolderNavigationState(button, index, !!this.neighbours?.[index]);
     }
     const obstacles = this.root.classList.contains('bv-hide-pngs') ? [this.icon] : [this.icon, this.left, this.right];
     if (this.effectiveOptions?.arrows !== false && top !== null && this.hasPhrase && !failed && !welcomeNavigationFits(this.root, target, this.navigation, obstacles)) {
@@ -3833,9 +3900,11 @@ return pe;
 })();
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
-const PRISMA_OPEN_COMMAND = 'Abrir';
-const PRISMA_ACCESS_COMMAND = 'Acessar a URL';
+const PRISMA_OPEN_COMMAND = 'Executar';
+const PRISMA_ACCESS_COMMAND = 'Acessar a URL global';
 const PRISMA_ACCESS_RIBBON = 'Acessar';
+const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
+const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const PRISMA_LANGUAGE = 'prisma';
 const PRISMA_ELEMENTS = ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente'];
 const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'acessar'];
@@ -3849,12 +3918,12 @@ const PRISMA_PAGE = '---\nprisma: true\n---\n```prisma\nrecuo: 0\nescala: 150%-1
 const PRISMA_OBSOLETE_DATA = ['ribbonInitialized', 'ribbonOrder', 'desktopRibbonOrder', 'mobilePrismaFirst144', 'desktopPrismaFirst144', 'mobileRibbonItems', 'desktopRibbonItems', 'positionDefault150'];
 const PRISMA_DESTINATION_COMMANDS = [
   { field: 'pagina-inicial', action: 'home', name: 'Abrir a página inicial', icon: 'home' },
-  { field: 'favorito', action: 'favorite', name: 'Abrir favorito', icon: 'star' },
+  { field: 'favorito', action: 'favorite', name: 'Abrir o favorito', icon: 'star' },
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
-    field: 'n' + (index + 1), action: 'n' + (index + 1), name: 'Abrir a ' + ordinal + ' nota', icon: 'file-text'
+    field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Acessar a ' + ordinal + ' URL', icon: 'globe'
   })),
   ...['primeira', 'segunda', 'terceira', 'quarta', 'quinta', 'sexta'].map((ordinal, index) => ({
-    field: 'u' + (index + 1), action: 'u' + (index + 1), name: 'Abrir a ' + ordinal + ' URL', icon: 'globe'
+    field: 'n' + (index + 1), action: 'n' + (index + 1), name: 'Abrir a ' + ordinal + ' nota', icon: 'file-text'
   }))
 ];
 const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
@@ -4006,7 +4075,7 @@ class ElementControls extends ElementComponent {
     this.copyRibbon = this.plugin.addRibbonIcon(this.copyVisible ? 'copy' : 'hash', 'Exibindo copiadores', () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); });
     this.positionRibbon = this.plugin.addRibbonIcon('binary', ELEMENT_POSITIONS[ELEMENT_POSITION_CYCLE[0]], () => this.togglePosition());
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, ELEMENT_POSITIONS[this.position]);
-    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar os copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
+    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar copiadores', icon: 'copy', callback: () => { this.copyVisible = !this.copyVisible; this.save(); this.updateRibbon(this.copyRibbon, this.copyLabel()); this.sync(true); } });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.togglePosition() });
     this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
@@ -4059,8 +4128,8 @@ class ElementControls extends ElementComponent {
         entry.classList.toggle('prisma-page-note', !!this.plugin.prismaPage);
         continue;
       }
-      const navigation = text === 'Avançar' ? 1 : text === 'Voltar' ? 0 : null;
-      if (navigation !== null) {
+      const navigation = FOLDER_STEPS.findIndex(step => step.label === text);
+      if (navigation >= 0) {
         setFolderNavigationState(entry, navigation, !!availability?.[navigation]);
         continue;
       }
@@ -4083,13 +4152,13 @@ class ElementControls extends ElementComponent {
       const title = button.getAttribute('aria-label') || button.getAttribute('title') || '';
       const matches = (command, ...labels) => id === this.plugin.manifest.id + ':' + command || labels.some(label => title === label || title === this.plugin.manifest.name + ': ' + label);
       const pageLabel = this.plugin.app.workspace.leftRibbon?.items?.find(item => item.buttonEl === this.plugin.pageRibbon)?.title || this.plugin.manifest.name + ' ' + this.plugin.manifest.version;
-      const navigation = matches('avancar-nota', 'Avançar') ? 1 : matches('voltar-nota', 'Voltar') ? 0 : null;
+      const navigation = matches('avancar-nota', FOLDER_STEPS[1].label) ? 1 : matches('voltar-nota', FOLDER_STEPS[0].label) ? 0 : null;
       if (navigation !== null) {
         setFolderNavigationState(button, navigation, !!availability?.[navigation]);
         continue;
       }
       const opensPrisma = matches('abrir-pagina-plugin', PRISMA_OPEN_COMMAND, 'Abrir a página do plugin', pageLabel, this.plugin.prismaVersionLabel, 'Prisma');
-      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar os copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : opensPrisma ? this.plugin.manifest.name + ': ' + PRISMA_OPEN_COMMAND : null;
+      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...ELEMENT_POSITIONS) ? ELEMENT_POSITIONS[this.position] : matches('alternar-copiador', 'Exibir ou ocultar copiadores', 'Exibindo copiadores', 'Ocultando copiadores') ? this.copyLabel() : opensPrisma ? this.plugin.manifest.name + ': ' + PRISMA_OPEN_COMMAND : null;
       if (!label) continue;
       if (opensPrisma) button.classList.toggle('prisma-page-note', !!this.plugin.prismaPage);
       if (title !== label) button.setAttribute('aria-label', label);
@@ -4107,7 +4176,7 @@ class ElementControls extends ElementComponent {
       else if (button.hasAttribute('data-prisma-folder-step')) {
         button.removeAttribute('data-prisma-folder-step');
         button.removeAttribute('aria-disabled');
-        button.classList.remove('prisma-navigation-unavailable');
+        button.classList.remove('prisma-navigation-unavailable', 'prisma-navigation-clicked');
         if (button.tagName === 'BUTTON') button.disabled = false;
       }
     }
@@ -4575,7 +4644,7 @@ module.exports = class Prisma extends Plugin {
   prismaFieldLine(source, field) {
     const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
     const blocks = ProfileSettings.blocks(source, PRISMA_LANGUAGE);
-    if (field !== 'abrir' && field !== PRISMA_DATE_FIELD) blocks.push(...ProfileSettings.blocks(source, PRISMA_ELEMENTS));
+    if (field !== 'executar' && field !== PRISMA_DATE_FIELD) blocks.push(...ProfileSettings.blocks(source, PRISMA_ELEMENTS));
     for (const block of blocks) {
       const line = block.source.match(fieldLine)?.[0];
       if (line && ProfileSettings.alternativeText(ProfileSettings.fields(line, [field])[field])) return line;
@@ -4609,8 +4678,8 @@ module.exports = class Prisma extends Plugin {
     const { vault, workspace } = this.app;
     let file = this.refreshPrismaPage();
     if (file) {
-      const line = this.prismaFieldLine(await vault.cachedRead(file), 'abrir');
-      if (line) return SearchPlugin.nativeTools.openAction(this.app, 'abrir', line, file.path);
+      const line = this.prismaFieldLine(await vault.cachedRead(file), 'executar');
+      if (line) return SearchPlugin.nativeTools.openAction(this.app, 'executar', line, file.path);
     } else {
       this.prismaPageCreation ||= this.createPrismaPage().finally(() => { this.prismaPageCreation = null; });
       file = await this.prismaPageCreation;
@@ -4704,12 +4773,12 @@ module.exports = class Prisma extends Plugin {
     });
   }
   async openPrismaLink(params) {
-    const [name = 'abrir'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
+    const [name = 'executar'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
     const destination = PRISMA_LINKS.get(name);
-    if (!destination && name !== 'abrir' && name !== 'acessar') throw new Error('Link não reconhecido: obsidian://prisma?' + name);
+    if (!destination && !['executar', 'abrir', 'acessar'].includes(name)) throw new Error('Link não reconhecido: obsidian://prisma?' + name);
     await new Promise(resolve => this.app.workspace.onLayoutReady(resolve));
     await this.whenNotesIndexed();
-    if (name === 'abrir') return this.openPrismaPage();
+    if (name === 'executar' || name === 'abrir') return this.openPrismaPage();
     if (name === 'acessar') return this.accessPrisma();
     return this.openPrismaDestination(destination);
   }
@@ -4776,7 +4845,8 @@ module.exports = class Prisma extends Plugin {
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
-    const buttons = [this.pageRibbon, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon, ...this.optionalRibbons].filter(Boolean);
+    const [home, favorite, access] = this.optionalRibbons;
+    const buttons = [this.pageRibbon, home, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon, favorite, access].filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
     const saved = this.ribbonOrder;
@@ -4855,7 +4925,8 @@ module.exports = class Prisma extends Plugin {
   initializeHotkeyOrder() {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
-    const names = [PRISMA_OPEN_COMMAND, PRISMA_ACCESS_COMMAND, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar os copiadores', POSITION_COMMAND, 'Voltar', 'Avançar', ...PRISMA_DESTINATION_COMMANDS.map(({ name }) => name)];
+    const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar copiadores', POSITION_COMMAND, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -4931,7 +5002,7 @@ module.exports = class Prisma extends Plugin {
       }
       this.controls?.updateMobileRibbon(doc.body);
       for (const button of doc.querySelectorAll('[data-prisma-folder-step]')) {
-        if (button.matches('.menu-item') || button === app.mobileNavbar?.ribbonMenuItemEl) continue;
+        if (button.matches('.menu-item') || button.closest('.bv-nav') || button === app.mobileNavbar?.ribbonMenuItemEl) continue;
         const path = button.closest('.pn-box[data-prisma-source-path]')?.getAttribute('data-prisma-source-path');
         const index = Number(button.getAttribute('data-prisma-folder-step'));
         setFolderNavigationState(button, index, (path ? available(path) : availability)[index]);
@@ -4971,21 +5042,28 @@ module.exports = class Prisma extends Plugin {
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', hotkeys: [{ modifiers: ['Alt'], key: 'Home' }], callback: () => this.runPrismaPage() });
-    this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: 'external-link', hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.runPrismaAccess() });
+    this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: PRISMA_ACCESS_ICON, hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.runPrismaAccess() });
     const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
     this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.runPrismaPage());
     this.refreshPrismaPage();
     for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.schedulePrismaPage()));
     this.register(() => clearTimeout(this.prismaPageTimer));
-    this.backRibbon = this.addRibbonIcon('chevron-left', 'Voltar', event => this.openFolderStep(0, event?.currentTarget?.ownerDocument || this.backRibbon?.ownerDocument));
-    setFolderNavigationState(this.backRibbon, 0, false);
-    this.advanceRibbon = this.addRibbonIcon('chevron-right', 'Avançar', event => this.openFolderStep(1, event?.currentTarget?.ownerDocument || this.advanceRibbon?.ownerDocument));
+    [this.backRibbon, this.advanceRibbon] = FOLDER_STEPS.map((step, index) => {
+      const ribbon = this.addRibbonIcon(step.icon, PRISMA_STEP_RIBBONS[index], event => {
+        const button = event?.currentTarget || ribbon;
+        if (button?.matches?.('[data-prisma-folder-step]')) clickFolderStep(button, index);
+        return this.openFolderStep(index, button?.ownerDocument);
+      });
+      this.setRibbonLabel(ribbon, step.label);
+      setFolderNavigationState(ribbon, index, false);
+      return ribbon;
+    });
     const [home, favorite] = PRISMA_DESTINATION_COMMANDS;
     this.optionalRibbons = [
       this.addOptionalRibbon(home.icon, 'Página inicial', () => this.runPrismaDestination(home)),
       this.addOptionalRibbon(favorite.icon, 'Favorito', () => this.runPrismaDestination(favorite)),
-      this.addOptionalRibbon('external-link', PRISMA_ACCESS_RIBBON, () => this.runPrismaAccess())
+      this.addOptionalRibbon(PRISMA_ACCESS_ICON, PRISMA_ACCESS_RIBBON, () => this.runPrismaAccess())
     ];
     this.accessRibbon = this.optionalRibbons[2];
     this.setRibbonLabel(this.accessRibbon, PRISMA_ACCESS_COMMAND);
@@ -5002,8 +5080,8 @@ module.exports = class Prisma extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-paste', (event, editor) => this.controls.handlePaste(event, editor)));
     for (const component of [this.welcome, this.clock, this.search]) this.addChild(component);
     this.addChild(this.controls);
-    this.addCommand({ id: 'voltar-nota', name: 'Voltar', icon: 'chevron-left', callback: () => this.openFolderStep(0) });
-    this.addCommand({ id: 'avancar-nota', name: 'Avançar', icon: 'chevron-right', callback: () => this.openFolderStep(1) });
+    this.addCommand({ id: 'voltar-nota', name: FOLDER_STEPS[0].label, icon: FOLDER_STEPS[0].icon, hotkeys: [{ modifiers: ['Alt'], key: 'PageUp' }], callback: () => this.openFolderStep(0) });
+    this.addCommand({ id: 'avancar-nota', name: FOLDER_STEPS[1].label, icon: FOLDER_STEPS[1].icon, hotkeys: [{ modifiers: ['Alt'], key: 'PageDown' }], callback: () => this.openFolderStep(1) });
     for (const destination of PRISMA_DESTINATION_COMMANDS) {
       this.addCommand({
         id: 'abrir-destino-' + destination.field,
@@ -5015,7 +5093,7 @@ module.exports = class Prisma extends Plugin {
     this.registerMarkdownCodeBlockProcessor(PRISMA_LANGUAGE, (source, element, context) => {
       try {
         const names = [...PRISMA_LAYOUT_FIELDS, PRISMA_DATE_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS];
-        const fields = ProfileSettings.fields(source, [...names, 'abrir'], names);
+        const fields = ProfileSettings.fields(source, [...names, 'executar', 'abrir'], names);
         SearchPlugin.nativeTools.validateAccess(fields);
         if (!['verdadeiro', 'falso'].includes((fields[PRISMA_DATE_FIELD] ?? 'falso').toLowerCase())) throw Error('Use data: verdadeiro ou data: falso.');
         const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
