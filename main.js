@@ -2931,10 +2931,24 @@ async function navigateSibling(app, index, origin = null, sourcePath = '') {
     else await app.workspace.openLinkText(next.path, file.path, false);
   } catch (_) {}
 }
+function compareFolderItems(a, b) {
+  return a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path);
+}
+function folderNotes(folder) {
+  return (folder?.children || []).filter(item => item.extension === 'md').sort(compareFolderItems);
+}
 function folderNeighbours(file) {
-  const files = (file?.parent?.children || []).filter(item => item.extension === 'md').slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path));
+  const files = folderNotes(file?.parent);
   const index = files.findIndex(item => item.path === file?.path);
-  return index < 0 ? [null, null] : [files[index - 1] || null, files[index + 1] || null];
+  if (index < 0) return [null, null];
+  const neighbours = [files[index - 1] || null, files[index + 1] || null];
+  if (neighbours[0] && neighbours[1]) return neighbours;
+  const folders = (file.parent.parent?.children || []).filter(item => item.children).sort(compareFolderItems);
+  const position = folders.findIndex(item => item.path === file.parent.path);
+  if (position < 0) return neighbours;
+  for (let step = position - 1; !neighbours[0] && step >= 0; step--) neighbours[0] = folderNotes(folders[step]).pop() || null;
+  for (let step = position + 1; !neighbours[1] && step < folders.length; step++) neighbours[1] = folderNotes(folders[step])[0] || null;
+  return neighbours;
 }
 module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
