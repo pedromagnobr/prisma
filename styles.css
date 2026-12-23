@@ -445,6 +445,9 @@ body:not(.is-mobile) .boas-vindas > .bv-nav button:focus-visible { outline: 2px 
 }
 
 body .prisma-navigation-unavailable svg.svg-icon { color: inherit !important; }
+body .prisma-navigation-clicked, body .prisma-navigation-clicked .menu-item-icon { color: var(--text-accent, var(--interactive-accent)) !important; --icon-color: var(--text-accent, var(--interactive-accent)); opacity: 1 !important; }
+body .prisma-navigation-clicked svg.svg-icon { color: inherit !important; }
+body .boas-vindas .bv-nav .prisma-navigation-clicked { color: var(--interactive-accent) !important; }
 
 body .prisma-page-note, body .prisma-page-note .menu-item-icon { color: var(--text-accent, var(--interactive-accent)); --icon-color: var(--text-accent, var(--interactive-accent)); }
 .boas-vindas { overflow-anchor: none; }

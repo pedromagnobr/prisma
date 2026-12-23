@@ -59,7 +59,7 @@ Outros comandos úteis:
 - **Prisma: Exibir ou ocultar os copiadores** controla os botões de cópia nos cabeçalhos.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
 - **Prisma: Acessar a URL** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
-- **Prisma: Voltar** e **Prisma: Avançar** abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Avançar segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Voltar segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia.
+- **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na cor de destaque. Quando não há mais notas, ela aponta para uma barra e fica apagada.
 - **Prisma: Abrir a página inicial** e **Abrir favorito** usam os campos `pagina-inicial` e `favorito` dos elementos da nota marcada.
 - **Prisma: Abrir a primeira nota** até a sexta e **Abrir a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
 
@@ -146,7 +146,7 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 
 ### Botões da barra lateral
 
-Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Voltar e Avançar. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
+Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
 
 Também há três botões opcionais, que vêm ocultos: Página inicial, Favorito e Acessar a URL. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL mostra o nome do link quando o campo `acessar` tem um: com `acessar: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL**. Para exibir:
 
@@ -183,7 +183,7 @@ O botão de posicionamento alterna onde o cursor fica ao abrir uma nota: início
 | `10` | Fim da nota, antes das notas de rodapé finais |
 | `20` a `90` | Fim da seção: `20` e `30` para o primeiro e o último cabeçalho 1, `40` e `50` para o cabeçalho 2, `60` e `70` para o 3, `80` e `90` para o 4 |
 
-Um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúltima e `2.3` é a terceira linha da seção, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Voltar, Avançar e as setas dos elementos não usam o posicionamento.
+Um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúltima e `2.3` é a terceira linha da seção, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
 
 ### Preferências salvas
 

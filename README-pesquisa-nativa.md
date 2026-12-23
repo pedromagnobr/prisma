@@ -153,10 +153,15 @@ Ordem de `todos`:
 pagina-inicial, nota-diaria, prisma, favorito, h1, h2, h3, h4, h5, h6, tags, link-interno, link-externo, anexos, configuracao, troca-rapida, barra-lateral, explorador-de-arquivos, procurar, marcadores
 ```
 
-Outros botões não fazem parte de `todos` e precisam ser listados: `voltar` e `avancar`, que abrem a nota anterior e a seguinte da pasta, ou da pasta vizinha do mesmo nível quando a atual termina, na mesma altura de rolagem em que você estava, `n1` a `n6` e `u1` a `u6`. Os botões `n` e `u` exigem o campo de mesmo nome:
+Outros botões não fazem parte de `todos` e precisam ser listados:
+
+- `retroceder` e `prosseguir` abrem a nota anterior e a seguinte da pasta, ou da pasta vizinha do mesmo nível quando a atual termina, na mesma altura de rolagem em que você estava. As pastas da raiz do cofre não se ligam entre si.
+- `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
+- `acessar` abre o mesmo link do comando **Prisma: Acessar a URL**. O campo `acessar:` da própria pesquisa não muda o destino do botão.
+- `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
 
 ```text
-elementos: voltar, avancar, n1, u1, tags
+elementos: retroceder, prosseguir, acessar, n1, u1, tags
 n1: [[Projetos]]
 u1: https://pedromx.com
 ```
