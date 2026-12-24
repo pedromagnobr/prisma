@@ -88,7 +88,7 @@ Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
 
 Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões.
 
-Os botões de copiadores e de posicionamento gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique acrescenta a linha. No posicionamento, esse clique também leva à linha do campo, para você escolher o valor. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
+Os botões de copiadores e de posicionamento gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique o acrescenta como última linha do elemento em uso. No posicionamento, esse clique também leva à linha do campo, para você escolher o valor. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
 
 Se já houver uma nota `Prisma` na raiz sem a caixa marcada:
 

@@ -4028,11 +4028,10 @@ function prismaValue(line, field) { return ProfileSettings.fields(line, [field])
 function writePrismaValue(lines, first, last, field, value) {
   const eol = lines[first - 1].endsWith('\r') ? '\r' : '';
   let after = first;
-  const predecessors = PRISMA_BLOCK_FIELDS.slice(0, PRISMA_BLOCK_FIELDS.indexOf(field));
   for (let index = first; index < last; index++) {
     const name = /^[ \t]*([^:#]+):/.exec(lines[index])?.[1].trim().toLowerCase();
     if (name === field) { lines[index] = lines[index].slice(0, lines[index].indexOf(':') + 1) + ' ' + value + eol; return last; }
-    if (predecessors.includes(name)) after = index + 1;
+    if (lines[index].trim()) after = index + 1;
   }
   lines.splice(after, 0, field + ': ' + value + eol);
   return last + 1;
