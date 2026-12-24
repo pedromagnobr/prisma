@@ -445,8 +445,14 @@ body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="0"] > .bv-nav-right { right
 body:not(.is-mobile) .boas-vindas[data-bv-nav-recuo="1"] > .bv-nav { width: max(44px, var(--bv-side-width)); }
 body:not(.is-mobile) .boas-vindas > .bv-nav button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -3px; }
 
-.metadata-property[data-property-key="posicionar"].prisma-position-value-active .metadata-property-value :is(input, [contenteditable="true"], .metadata-input-number) {
+.metadata-property.prisma-property-active .metadata-property-value :is(input:not([type="checkbox"]), [contenteditable="true"], .metadata-input-number) {
   color: var(--text-accent, var(--interactive-accent)) !important;
+}
+.metadata-property.prisma-property-active .metadata-property-value input[type="checkbox"] {
+  --checkbox-color: var(--interactive-accent);
+  --checkbox-color-hover: var(--interactive-accent-hover);
+  --checkbox-border-color: var(--interactive-accent);
+  --checkbox-border-color-hover: var(--interactive-accent-hover);
 }
 
 body .prisma-navigation-unavailable svg.svg-icon { color: inherit !important; }

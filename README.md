@@ -56,7 +56,7 @@ pagina-inicial: [[Minha página inicial]]
 Outros comandos úteis:
 
 - **Prisma: Executar** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
-- **Prisma: Exibir ou ocultar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, ocultando ou mantidos.
+- **Prisma: Exibir ou ocultar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, mantidos ou ocultando.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota. Os dois comandos gravam a escolha na [nota Prisma](#nota-prisma).
 - **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada.
@@ -72,8 +72,10 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 perfil: nenhum
 recuo: 0
 escala: 150%-125%
+tag: nenhum
 copiar: 1
 posicionar: 0
+propriedades: falso
 data: verdadeiro
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
@@ -109,13 +111,15 @@ Ele aceita somente estes campos, todos opcionais:
 - `perfil`: copia a configuração de [outro elemento Prisma](#perfil-do-elemento-prisma). O padrão é `nenhum`.
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
-- `copiar`: `1` exibe os copiadores ao passar o mouse, `0` oculta e `2` mantém sempre visíveis. O padrão é `1`. Veja [Copiadores](#copiadores).
+- `tag`: uma tag, sem espaços, que toda nota nova recebe, como `projeto` ou `projeto/ideia`. O padrão é `nenhum`, que não adiciona nada. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
+- `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
-- `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe a propriedade `data` com a [data de criação](#data-nas-notas-novas). Sem o campo, vale `falso`.
+- `propriedades`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe as propriedades `copiar` e `posicionar` com os valores deste elemento. O padrão é `falso`. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
+- `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe a propriedade `data` com a [data de criação](#data). Sem o campo, vale `falso`.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `acessar`: os destinos dos atalhos.
 
-`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão. Os campos `data` e `menu` vêm como `verdadeiro`.
+`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão. Os campos `data` e `menu` vêm como `verdadeiro`, `propriedades` vem como `falso` e `tag`, como `nenhum`.
 
 Se a nota tiver mais de um elemento Prisma, vale, para cada campo, o primeiro elemento que o tiver.
 
@@ -144,14 +148,37 @@ posicionar: 0
 
 Um perfil válido copia toda a configuração do modelo, e os botões de copiadores e de posicionamento passam a gravar no modelo. Se a referência não existir ou for inválida, valem os campos do próprio elemento. Também é possível usar a linha em que o modelo começa, como `[[Sumário]].linha.13`, desde que ele tenha um `perfil`. `[[Sumário]]` sozinho é inválido e gera um aviso. Os nomes diferenciam maiúsculas de minúsculas e usam `_` em lugar de espaços.
 
-### Data nas notas novas
+### Propriedades nas notas novas
 
-Com `data: verdadeiro` no elemento Prisma da nota marcada, cada nota criada no Obsidian recebe a propriedade `data` com o dia da criação, como `2026-12-23`. Para desligar, use `data: falso`, remova o campo ou desmarque a nota.
+Os campos `tag`, `propriedades` e `data` do elemento Prisma da nota marcada definem o que cada nota criada no Obsidian recebe, nesta ordem:
 
-- Uma nota diária criada para outro dia, como ontem ou amanhã, recebe a data do dia dela. Ela é reconhecida pela pasta e pelo formato definidos no plugin nativo Notas diárias, que precisa estar ativo.
-- A propriedade entra logo depois da criação. Se a nota já tiver uma `data` preenchida, como a de um modelo, ela é mantida. Se a propriedade estiver vazia, é preenchida.
+| Propriedade | Quando é adicionada | Valor |
+| --- | --- | --- |
+| `tags` | `tag` com uma tag válida, se a nota ainda não tiver nenhuma tag | A tag do campo |
+| `copiar` | `propriedades: verdadeiro` | Conforme o `copiar` do elemento, na tabela abaixo |
+| `posicionar` | `propriedades: verdadeiro` | O valor de `posicionar` do elemento, exceto `110`, que não vale em notas |
+| `data` | `data: verdadeiro` | O dia da criação |
+
+| `copiar` do elemento | Propriedade `copiar` na nota nova |
+| --- | --- |
+| `1` | Caixa de seleção desmarcada |
+| `2` | Caixa de seleção marcada |
+| `10` | Número `1` |
+| `20` | Número `2` |
+| `0` | Número `0` |
+
+- Os valores de `copiar` e `posicionar` são os do momento da criação. Depois disso, você pode trocar ou remover as propriedades: mudar o elemento não altera as notas que já existem.
+- As propriedades entram logo depois da criação. As que já estiverem preenchidas, como as de um modelo, são mantidas. As vazias são preenchidas. Se a nota já nascer com uma tag, nas propriedades ou no texto, a tag do elemento não entra.
 - Notas que já existiam, que chegam por sincronização ou que são copiadas para o cofre por fora do Obsidian não são alteradas.
 - Notas criadas na pasta de modelos do Obsidian ou do Templater também não são alteradas.
+
+A tag não pode ter espaços nem ser só números.
+
+#### Data
+
+Com `data: verdadeiro`, cada nota criada no Obsidian recebe a propriedade `data` com o dia da criação, como `2026-12-23`. Para desligar, use `data: falso`, remova o campo ou desmarque a nota.
+
+- Uma nota diária criada para outro dia, como ontem ou amanhã, recebe a data do dia dela. Ela é reconhecida pela pasta e pelo formato definidos no plugin nativo Notas diárias, que precisa estar ativo.
 
 Para mostrar a data na nota, use o campo `data` do [Boas-vindas](README-boas-vindas.md#data).
 
@@ -217,11 +244,20 @@ O botão de copiadores da barra lateral passa por três opções e grava a escol
 
 | Botão | `copiar` | O que faz |
 | --- | --- | --- |
-| Exibindo copiadores | `1` | Aparecem ao passar o mouse no cabeçalho |
+| Exibindo copiadores | `1` ou `10` | Aparecem ao passar o mouse no cabeçalho |
+| Copiadores mantidos | `2` ou `20` | Ficam sempre visíveis nos cabeçalhos |
 | Ocultando copiadores | `0` | Não aparecem |
-| Copiadores mantidos | `2` | Ficam sempre visíveis nos cabeçalhos |
 
-Para uma exceção em uma nota, use nela a propriedade `copiar`, do tipo caixa de seleção: marcada, os copiadores ficam sempre visíveis; desmarcada, ficam ocultos. O ícone da propriedade acompanha a caixa. Sem a propriedade, a nota segue o elemento Prisma. A propriedade funciona mesmo sem uma nota Prisma. Um trecho incorporado segue a nota de onde ele vem.
+Com `10` no campo, o botão passa a `20` e depois a `0`. De `0`, ele volta sempre a `1`.
+
+Para uma exceção em uma nota, use nela a propriedade `copiar`, de um destes tipos:
+
+- **Caixa de seleção:** desmarcada, os copiadores aparecem ao passar o mouse; marcada, ficam sempre visíveis.
+- **Número:** `0` oculta, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. É o tipo que permite ocultar os copiadores em uma só nota.
+
+Na versão 3.2.0, a caixa desmarcada ocultava os copiadores. Para ocultar em uma nota, use agora o número `0`.
+
+Sem a propriedade, ou com outro valor, a nota segue o elemento Prisma. A propriedade funciona mesmo sem uma nota Prisma. Um trecho incorporado segue a nota de onde ele vem.
 
 Cada cabeçalho tem um botão de cópia:
 
@@ -233,6 +269,18 @@ Cada cabeçalho tem um botão de cópia:
 | `Ctrl+Shift` + clique | Título, conteúdo e subseções |
 
 Cole com `Ctrl+Shift+V` para inserir como texto simples. Se o plugin Copy Section ou Copiar Seção estiver ativo, os copiadores do Prisma ficam ocultos.
+
+### Ícones das propriedades
+
+As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem na cor de destaque:
+
+| Propriedade | Ícone |
+| --- | --- |
+| `prisma` | Pirâmide |
+| `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
+| `copiar`, número | Calendário com `×` em `0`, `−` em `1` e `✓` em `2` |
+| `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim, `H1` a `H6` nos cabeçalhos e sinal de proibido em `11` |
+| `data` | Calendário com coração |
 
 ### Posicionamento
 
@@ -256,6 +304,8 @@ Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, c
 | `100` | Fim absoluto: na leitura, rola até depois das notas de rodapé; na edição, o cursor fica no último caractere |
 | `110` | Desligado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
 | `120` a `150` | Fim da seção: `120` e `130` para o primeiro e o último cabeçalho 5, `140` e `150` para o 6 |
+
+O ícone do botão e o da propriedade mudam com o valor: início, fim, nível do cabeçalho ou desligado.
 
 Com `11` no elemento Prisma, uma nota com a propriedade `posicionar` ainda usa a posição dela.
 
