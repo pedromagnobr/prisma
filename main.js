@@ -1953,13 +1953,17 @@ function welcomeContentStart(lines) {
 }
 function welcomePositionLine(source, position) {
   if (position == null || String(position).trim().toLowerCase() === 'nenhum') return null;
-  const match = /^(0|[1-6]0?|8|9(?=\.))(?:\.([0-9]))?$/.exec(String(position).trim());
+  const match = /^(0|[1-6]0?|8(?!\.)|9(?=\.))(?:\.([0-9]))?$/.exec(String(position).trim());
   if (!match) return null;
   const lines = source.split(/\r\n?|\n/), last = lines.length - 1;
   const first = welcomeContentStart(lines);
   const base = Number(match[1]), selected = match[2] === undefined ? null : Number(match[2]);
   if (base === 0) return selected === 0 ? last : Math.min(last, first + (selected ?? 1) - 1);
-  if (base > 7 && base < 10) return Math.max(first, last - Math.max(0, (selected ?? 1) - 1));
+  if (base === 8) return last;
+  if (base === 9) {
+    const range = welcomeEndRange(source), end = positionOutsideElements(source, range.last, range);
+    return end === null ? null : Math.max(Math.min(first, end), end - Math.max(0, selected - 1));
+  }
   const sections = parseNote(source), headings = sections.filter(section => section.level === (base > 9 ? base / 10 : base));
   const heading = base < 10 ? headings[0] : headings[headings.length - 1];
   if (!heading) return last;
@@ -3972,17 +3976,17 @@ const PRISMA_DESTINATION_COMMANDS = [
 ];
 const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
-const POSITION_LABELS = { 0: POSITION_COMMAND, 8: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 99: 'Posicionamento desligado' };
+const POSITION_LABELS = { 0: POSITION_COMMAND, 9: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 999: 'Posicionamento desligado' };
 const POSITION_CUSTOM_LABEL = 'Posicionamento personalizado';
 const POSITION_TITLES = [...Object.values(POSITION_LABELS), POSITION_CUSTOM_LABEL];
-const SAVED_POSITIONS = ['99', '8', '1', '10', '0'];
+const SAVED_POSITIONS = ['999', '9', '1', '10', '0'];
 const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Copiadores mantidos', 0: 'Ocultando copiadores' };
 const COPY_TITLES = Object.values(COPY_LABELS);
 const COPY_ICONS = { 1: 'copy-minus', 2: 'copy-check', 0: 'copy-x' };
 const COPY_NUMBER_ICONS = { 1: 'calendar-minus', 2: 'calendar-check', 0: 'calendar-x' };
 const PRISMA_CONTROLS = {
   [PRISMA_COPY_FIELD]: { standard: '1', next: { 1: '2', 2: '0', 0: '1', 10: '20', 20: '0' }, pattern: /^(?:[012]|10|20)$/ },
-  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '8', 8: '1', 1: '10', 10: '99', 99: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
+  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
 };
 const POSITION_VALUE = /^(?:7|8|99|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/;
 function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, 'executar', 'abrir'], PRISMA_BLOCK_FIELDS); }
@@ -3990,7 +3994,7 @@ function prismaOptions(source, configPath = '') {
   const fields = prismaFields(source);
   SearchPlugin.nativeTools.validateAccess(fields);
   if (fields[PRISMA_COPY_FIELD] && !PRISMA_CONTROLS[PRISMA_COPY_FIELD].pattern.test(fields[PRISMA_COPY_FIELD])) throw Error('Use copiar: 0 para ocultar, 1 ou 10 para exibir e 2 ou 20 para manter os copiadores.');
-  if (fields[PRISMA_POSITION_FIELD] && !PRISMA_CONTROLS[PRISMA_POSITION_FIELD].pattern.test(fields[PRISMA_POSITION_FIELD])) throw Error('Use em posicionar um dos números do README, como 0, 8, 1, 10 ou 99.');
+  if (fields[PRISMA_POSITION_FIELD] && !PRISMA_CONTROLS[PRISMA_POSITION_FIELD].pattern.test(fields[PRISMA_POSITION_FIELD])) throw Error('Use em posicionar um dos números do README, como 0, 9, 1, 10 ou 999.');
   const tag = ProfileSettings.alternativeText(fields[PRISMA_TAG_FIELD]);
   if (tag && !PRISMA_TAG_VALUE.test(tag)) throw Error('Use em tag uma tag válida, sem espaços, como projeto ou projeto/ideia, ou nenhum.');
   for (const field of [PRISMA_PROPERTIES_FIELD, PRISMA_DATE_FIELD]) if (!['verdadeiro', 'falso'].includes((fields[field] ?? 'falso').toLowerCase())) throw Error('Use ' + field + ': verdadeiro ou ' + field + ': falso.');
@@ -4237,7 +4241,7 @@ class ElementControls extends ElementComponent {
   }
   copyLabel() { return COPY_LABELS[this.copy]; }
   copyIcon() { return COPY_ICONS[this.copy]; }
-  positionIcon() { return positionIcon(POSITION_LABELS[this.position] ? this.position : ''); }
+  positionIcon() { return this.position === '999' ? 'ban' : positionIcon(POSITION_LABELS[this.position] ? this.position : ''); }
   positionLabel() { return POSITION_LABELS[this.position] || POSITION_CUSTOM_LABEL; }
   noteProperties(source) {
     const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(source);
