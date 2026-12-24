@@ -272,7 +272,7 @@ Cole com `Ctrl+Shift+V` para inserir como texto simples. Se o plugin Copy Sectio
 
 ### Ícones das propriedades
 
-As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem na cor de destaque:
+As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem na cor de destaque, inclusive uma `data` escrita como texto, como `2026-12-24`:
 
 | Propriedade | Ícone |
 | --- | --- |
@@ -280,7 +280,7 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 | `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
 | `copiar`, número | Calendário com `×` em `0`, `−` em `1` e `✓` em `2` |
 | `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim, `H1` a `H6` nos cabeçalhos e sinal de proibido em `11` |
-| `data` | Calendário com coração |
+| `data` | Calendário com `✓` |
 
 ### Posicionamento
 

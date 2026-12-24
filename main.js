@@ -3881,6 +3881,7 @@ module.exports = class BoasVindas extends Plugin {
 };
 
 module.exports.nativeOptions = options;
+module.exports.noteDate = noteDate;
 return module.exports;
 })();
 const CopySectionEngine = (() => {
@@ -4033,7 +4034,12 @@ function propertyState(property) {
   const text = (input?.value ?? input?.textContent ?? holder?.textContent ?? '').trim().replace(',', '.');
   switch (property.getAttribute('data-property-key')) {
     case 'prisma': return { icon: 'pyramid', active: typeof checked === 'boolean' };
-    case PRISMA_DATE_FIELD: return { icon: 'calendar-heart', active: !!input?.matches('input[type="date"], input[type="datetime-local"]') && !!text };
+    case PRISMA_DATE_FIELD: {
+      const date = holder?.querySelector('.date-input');
+      const active = date ? date.getAttribute('aria-invalid') !== 'true' && !date.querySelector('.date-input-placeholder')
+        : !!text && (!!input?.matches('input[type="date"], input[type="datetime-local"]') || !!WelcomePlugin.noteDate({ data: text }));
+      return { icon: 'calendar-check', active };
+    }
     case PRISMA_POSITION_FIELD: return { icon: positionIcon(numeric ? text : ''), active: numeric && POSITION_VALUE.test(text) };
     default:
       if (typeof checked === 'boolean') return { icon: COPY_ICONS[checked ? 2 : 1], active: true };
@@ -4416,6 +4422,8 @@ class ElementControls extends ElementComponent {
               if (doc.body.classList.contains('prisma-copy-active') !== active) doc.body.classList.toggle('prisma-copy-active', active);
             } else if (record.target.matches?.('.cm-embed-block, .cm-preview-code-block, .el-pre, .block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .block-language-prisma, .edit-block-button, .code-block-flair')) this.markBlocks(record.target);
           }
+          const dated = record.target.nodeType === 1 && record.target.closest('.date-input')?.closest(PRISMA_PROPERTIES);
+          if (dated) updateProperty(dated);
           for (const node of record.addedNodes) if (node.nodeType === 1) {
             const content = '.block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .block-language-prisma, .edit-block-button, .code-block-flair';
             if (node.matches(content) || node.querySelector(content)) this.markBlocks(node);
