@@ -1,7 +1,7 @@
 {
   "id": "prisma",
   "name": "Prisma",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "minAppVersion": "1.7.2",
   "description": "Elementos integrados como os raios num prisma.",
   "author": "pedromagnobr",

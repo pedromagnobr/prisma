@@ -131,7 +131,7 @@ O `perfil` funciona como nos outros elementos. Dê um nome ao elemento que serve
 ```prisma
 perfil: perfil
 copiar: 2
-posicionar: 3
+posicionar: 10
 data: verdadeiro
 ```
 ````
@@ -156,7 +156,7 @@ Os campos `tag`, `propriedades` e `data` do elemento Prisma da nota marcada defi
 | --- | --- | --- |
 | `tags` | `tag` com uma tag válida, se a nota ainda não tiver nenhuma tag | A tag do campo |
 | `copiar` | `propriedades: verdadeiro` | Conforme o `copiar` do elemento, na tabela abaixo |
-| `posicionar` | `propriedades: verdadeiro` | O valor de `posicionar` do elemento, exceto `110`, que não vale em notas |
+| `posicionar` | `propriedades: verdadeiro` | O valor de `posicionar` do elemento, exceto `999`, que não vale em notas |
 | `data` | `data: verdadeiro` | O dia da criação |
 
 | `copiar` do elemento | Propriedade `copiar` na nota nova |
@@ -272,44 +272,40 @@ Cole com `Ctrl+Shift+V` para inserir como texto simples. Se o plugin Copy Sectio
 
 ### Ícones das propriedades
 
-As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem na cor de destaque:
+As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem na cor de destaque, inclusive uma `data` escrita como texto, como `2026-12-24`:
 
 | Propriedade | Ícone |
 | --- | --- |
 | `prisma` | Pirâmide |
 | `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
 | `copiar`, número | Calendário com `×` em `0`, `−` em `1` e `✓` em `2` |
-| `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim, `H1` a `H6` nos cabeçalhos e sinal de proibido em `11` |
-| `data` | Calendário com coração |
+| `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim, `H1` a `H6` nos cabeçalhos e sinal de proibido em `99` |
+| `data` | Calendário com `✓` |
 
 ### Posicionamento
 
-O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`1`), primeiro cabeçalho 1 (`2`), último cabeçalho 1 (`3`) ou desligado (`11`). Na nota, você pode usar qualquer valor da tabela. Se ele não for uma dessas cinco opções, o botão mostra **Posicionamento personalizado**, e o clique leva à linha do campo.
+O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`9`), primeiro cabeçalho 1 (`1`), último cabeçalho 1 (`10`) ou desligado (`999`). Na nota, você pode usar qualquer valor da tabela. Se ele não for uma dessas cinco opções, o botão mostra **Posicionamento personalizado**, e o clique leva à linha do campo.
 
 Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, com os mesmos valores, que prevalece sobre a nota Prisma:
 
 | Valor | Posição |
 | --- | --- |
 | `0` | Início da nota, depois das propriedades e dos elementos do Prisma |
-| `1` | Última linha da nota |
-| `2` e `3` | Primeiro e último cabeçalho 1 |
-| `4` e `5` | Primeiro e último cabeçalho 2 |
-| `6` e `7` | Primeiro e último cabeçalho 3 |
-| `8` e `9` | Primeiro e último cabeçalho 4 |
-| `10` | Fim da nota, antes das notas de rodapé finais |
-| `11` | Desligado |
-| `12` e `13` | Primeiro e último cabeçalho 5 |
-| `14` e `15` | Primeiro e último cabeçalho 6 |
-| `20` a `90` | Fim da seção: `20` e `30` para o primeiro e o último cabeçalho 1, `40` e `50` para o cabeçalho 2, `60` e `70` para o 3, `80` e `90` para o 4 |
-| `100` | Fim absoluto: na leitura, rola até depois das notas de rodapé; na edição, o cursor fica no último caractere |
-| `110` | Desligado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
-| `120` a `150` | Fim da seção: `120` e `130` para o primeiro e o último cabeçalho 5, `140` e `150` para o 6 |
+| `1` a `6` | Primeiro cabeçalho 1 a 6 |
+| `7` | Fim absoluto: na leitura, rola até depois das notas de rodapé; na edição, o cursor fica no último caractere |
+| `8` | Última linha de todas, mesmo que seja uma nota de rodapé |
+| `9` | Fim da nota: a última linha antes das notas de rodapé finais |
+| `10`, `20`, `30`, `40`, `50` e `60` | Último cabeçalho 1 a 6 |
+| `100`, `200`, `300`, `400`, `500` e `600` | Fim da seção do primeiro cabeçalho 1 a 6 |
+| `1000`, `2000`, `3000`, `4000`, `5000` e `6000` | Fim da seção do último cabeçalho 1 a 6 |
+| `99` | Desligado, próprio para a propriedade de uma nota |
+| `999` | Desligado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
 
 O ícone do botão e o da propriedade mudam com o valor: início, fim, nível do cabeçalho ou desligado.
 
-Com `11` no elemento Prisma, uma nota com a propriedade `posicionar` ainda usa a posição dela.
+Com `99` no elemento Prisma, uma nota com a propriedade `posicionar` ainda usa a posição dela, e o botão mostra **Posicionamento personalizado**. O **Posicionamento desligado** do botão é o `999`, que vale para todas as notas.
 
-De `0` a `9` e de `12` a `15`, um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúltima e `2.3` é a terceira linha da seção, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
+Em `0`, `9` e nos cabeçalhos (`1` a `6` e `10` a `60`), um decimal de `.1` a `.9` escolhe a linha: `0.4` é a quarta linha da nota, `9.1` é a mesma linha do `9`, `9.2` é a de cima e `1.3` é a terceira linha da seção do primeiro cabeçalho 1, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
 
 ## Elementos
 
