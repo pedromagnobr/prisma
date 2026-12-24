@@ -3977,8 +3977,6 @@ const PRISMA_DESTINATION_COMMANDS = [
 const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const POSITION_LABELS = { 0: POSITION_COMMAND, 9: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 999: 'Posicionamento desligado' };
-const POSITION_CUSTOM_LABEL = 'Posicionamento personalizado';
-const POSITION_TITLES = [...Object.values(POSITION_LABELS), POSITION_CUSTOM_LABEL];
 const SAVED_POSITIONS = ['999', '9', '1', '10', '0'];
 const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Copiadores mantidos', 0: 'Ocultando copiadores' };
 const COPY_TITLES = Object.values(COPY_LABELS);
@@ -3989,6 +3987,24 @@ const PRISMA_CONTROLS = {
   [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
 };
 const POSITION_VALUE = /^(?:7|8|99|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/;
+function positionLabel(value) {
+  if (POSITION_LABELS[value]) return POSITION_LABELS[value];
+  const [code, decimal] = value.split('.'), line = Number(decimal), level = code[0];
+  if (code === '7') return 'Posicionamento ao fim absoluto';
+  if (code === '8' || value === '0.0') return 'Posicionamento na última linha';
+  if (code === '99') return 'Posicionamento desligado, exceto nas notas';
+  if (code === '0') return line ? 'Posicionamento na linha ' + line + ' da nota' : POSITION_LABELS[0];
+  if (code === '9') return line ? 'Posicionamento na linha ' + line + ' a partir do fim' : POSITION_LABELS[9];
+  const heading = (code.length % 2 ? 'primeiro' : 'último') + ' cabeçalho ' + level;
+  if (code.length > 2 || decimal === '0') return 'Posicionamento ao fim do ' + heading;
+  return line ? 'Posicionamento na linha ' + line + ' do ' + heading : 'Posicionamento no ' + heading;
+}
+const POSITION_DECIMALS = ['', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(line => '.' + line)];
+const POSITION_TITLES = new Set([
+  ...['7', '8', '99', '999'],
+  ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
+  ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
+].map(positionLabel));
 function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, 'executar', 'abrir'], PRISMA_BLOCK_FIELDS); }
 function prismaOptions(source, configPath = '') {
   const fields = prismaFields(source);
@@ -4022,8 +4038,10 @@ function positionIcon(value) {
   if (!POSITION_VALUE.test(value)) return 'binary';
   const number = Math.trunc(Number(value));
   if (number === 99) return 'ban';
+  if (number === 7) return 'chevron-down';
+  if (number === 8 || value === '0.0') return 'arrow-down';
   if (number === 0) return 'arrow-up-to-line';
-  if (number > 6 && number < 10) return 'arrow-down-to-line';
+  if (number === 9) return 'arrow-down-to-line';
   return 'heading-' + String(number)[0];
 }
 const PRISMA_PROPERTIES = ['prisma', PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD].map(key => '.metadata-property[data-property-key="' + key + '"]').join(', ');
@@ -4241,8 +4259,8 @@ class ElementControls extends ElementComponent {
   }
   copyLabel() { return COPY_LABELS[this.copy]; }
   copyIcon() { return COPY_ICONS[this.copy]; }
-  positionIcon() { return this.position === '999' ? 'ban' : positionIcon(POSITION_LABELS[this.position] ? this.position : ''); }
-  positionLabel() { return POSITION_LABELS[this.position] || POSITION_CUSTOM_LABEL; }
+  positionIcon() { return this.position === '999' ? 'ban' : positionIcon(this.position); }
+  positionLabel() { return positionLabel(this.position); }
   noteProperties(source) {
     const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(source);
     if (!frontmatter) return null;
@@ -4313,7 +4331,7 @@ class ElementControls extends ElementComponent {
         setFolderNavigationState(entry, navigation, !!availability?.[navigation]);
         continue;
       }
-      const position = POSITION_TITLES.includes(text);
+      const position = POSITION_TITLES.has(text);
       const copy = COPY_TITLES.includes(text);
       if (!position && !copy) continue;
       entry.classList.toggle('prisma-position-ribbon', position);
@@ -4850,20 +4868,8 @@ module.exports = class Prisma extends Plugin {
     }
     const config = await this.readPrismaConfig(file => this.readSavedNote(file)), owner = config.owners[field];
     if (!owner) throw new Error('A nota ' + config.page.basename + ' está marcada, mas não tem o elemento Prisma. Adicione o elemento a ela para mudar esta opção.');
-    if (!next[config[field]]) return this.editPrismaField(owner, field);
-    await this.writePrismaFields(owner, { [field]: next[config[field]] });
+    await this.writePrismaFields(owner, { [field]: next[config[field]] ?? standard });
     await this.refreshPrismaConfig(true);
-  }
-  async editPrismaField(block, field) {
-    const { vault, workspace } = this.app;
-    const file = vault.getAbstractFileByPath(block.path);
-    let leaf = [workspace.activeLeaf, ...workspace.getLeavesOfType('markdown')].find(leaf => leaf?.view instanceof ElementMarkdownView && leaf.view.file === file);
-    if (!leaf) {
-      leaf = workspace.getLeaf(false);
-      await leaf.openFile(file, { active: true });
-    }
-    const offset = block.source.split('\n').findIndex(line => prismaLine(line, field));
-    await this.controls.editLine(leaf, file.path, block.line + offset);
   }
   setRibbonLabel(ribbon, label) {
     if (!ribbon || ribbon.getAttribute('aria-label') === label) return false;

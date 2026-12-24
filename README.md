@@ -279,12 +279,12 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 | `prisma` | Pirâmide |
 | `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
 | `copiar`, número | Calendário com `×` em `0`, `−` em `1` e `✓` em `2` |
-| `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim, `H1` a `H6` nos cabeçalhos e sinal de proibido em `99` |
+| `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim (com barra em `9`, sem barra em `8` e só a ponta em `7`), `H1` a `H6` nos cabeçalhos e sinal de proibido em `99` |
 | `data` | Calendário com `✓` |
 
 ### Posicionamento
 
-O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`9`), primeiro cabeçalho 1 (`1`), último cabeçalho 1 (`10`) ou desligado (`999`). Na nota, você pode usar qualquer valor da tabela. Se ele não for uma dessas cinco opções, o botão mostra **Posicionamento personalizado**, e o clique leva à linha do campo.
+O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`9`), primeiro cabeçalho 1 (`1`), último cabeçalho 1 (`10`) ou desligado (`999`). Na nota, você pode usar qualquer valor da tabela. O botão mostra o nome e o ícone de cada um deles. Se o valor não for uma dessas cinco opções, o clique volta ao início da nota (`0`) e segue a ordem normal.
 
 Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, com os mesmos valores, que prevalece sobre a nota Prisma:
 
@@ -301,9 +301,24 @@ Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, c
 | `99` | Desligado, próprio para a propriedade de uma nota |
 | `999` | Desligado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
 
-O ícone do botão e o da propriedade mudam com o valor: início, fim, nível do cabeçalho ou desligado.
+O botão e a propriedade mostram o mesmo ícone, e o botão mostra também o nome, em que `N` é o nível do cabeçalho:
 
-Com `99` no elemento Prisma, uma nota com a propriedade `posicionar` ainda usa a posição dela, e o botão mostra **Posicionamento personalizado**. O **Posicionamento desligado** do botão é o `999`, que vale para todas as notas.
+| Valor | Nome no botão | Ícone |
+| --- | --- | --- |
+| `0` | Posicionamento ao início da nota | Seta para cima com barra |
+| `9` | Posicionamento ao fim da nota | Seta para baixo com barra |
+| `8` | Posicionamento na última linha | Seta para baixo sem barra |
+| `7` | Posicionamento ao fim absoluto | Ponta de seta para baixo |
+| `1` a `6` | Posicionamento no primeiro cabeçalho N | `H1` a `H6` |
+| `10` a `60` | Posicionamento no último cabeçalho N | `H1` a `H6` |
+| `100` a `600` | Posicionamento ao fim do primeiro cabeçalho N | `H1` a `H6` |
+| `1000` a `6000` | Posicionamento ao fim do último cabeçalho N | `H1` a `H6` |
+| `99` | Posicionamento desligado, exceto nas notas | Sinal de proibido |
+| `999` | Posicionamento desligado | Sinal de proibido |
+
+Com decimal, o ícone é o mesmo do número inteiro e o nome mostra a linha: **Posicionamento na linha 4 da nota** (`0.4`), **Posicionamento na linha 2 a partir do fim** (`9.2`) e **Posicionamento na linha 3 do primeiro cabeçalho 2** (`2.3`).
+
+Com `99` no elemento Prisma, uma nota com a propriedade `posicionar` ainda usa a posição dela, e o botão mostra **Posicionamento desligado, exceto nas notas**. O **Posicionamento desligado** do botão é o `999`, que vale para todas as notas.
 
 Em `0`, `9` e nos cabeçalhos (`1` a `6` e `10` a `60`), um decimal de `.1` a `.9` escolhe a linha: `0.4` é a quarta linha da nota, `9.1` é a mesma linha do `9`, `9.2` é a de cima e `1.3` é a terceira linha da seção do primeiro cabeçalho 1, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
 
