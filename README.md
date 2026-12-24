@@ -56,8 +56,8 @@ pagina-inicial: [[Minha página inicial]]
 Outros comandos úteis:
 
 - **Prisma: Executar** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
-- **Prisma: Exibir ou ocultar copiadores** controla os botões de cópia nos cabeçalhos.
-- **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota.
+- **Prisma: Exibir ou ocultar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, ocultando ou mantidos.
+- **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota. Os dois comandos gravam a escolha na [nota Prisma](#nota-prisma).
 - **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada.
 - **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos `pagina-inicial` e `favorito` dos elementos da nota marcada.
@@ -69,8 +69,11 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 
 ````markdown
 ```prisma
+perfil: nenhum
 recuo: 0
 escala: 150%-125%
+copiar: 1
+posicionar: 0
 data: verdadeiro
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
@@ -79,7 +82,20 @@ acessar: https://community.obsidian.md/plugins/prisma
 ```
 ````
 
-Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. Se já houver uma nota `Prisma` na raiz sem a caixa marcada, ela é aberta sem alterações, com um aviso para marcar a caixa.
+Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
+
+Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões.
+
+Os botões de copiadores e de posicionamento gravam nela. Se ela não existir, o primeiro clique a cria, já com a sua escolha. Se ela não tiver o campo, o clique acrescenta a linha. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
+
+Se já houver uma nota `Prisma` na raiz sem a caixa marcada:
+
+- **Com o elemento Prisma:** ela é aberta no elemento, com um aviso para marcar a caixa. Nenhuma outra é criada.
+- **Sem o elemento:** é uma nota comum e não é alterada. O Prisma cria `Prisma-1` ou, se o nome também estiver em uso, a seguinte, até `Prisma-9` e, por último, `Prisma-0`. Com todos os nomes ocupados, um aviso pede para marcar uma nota.
+
+#### Mais de uma nota marcada
+
+Só uma nota vale: a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos. Enquanto houver mais de uma marcada, o botão Prisma fica vermelho, e o elemento Prisma das que não valem mostra o nome da que está valendo. Ao desmarcar ou apagar as que sobram, tudo volta ao normal na hora.
 
 ### Elemento Prisma
 
@@ -88,22 +104,51 @@ O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão d
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
 - **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Como nos outros elementos, você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
 
-Ele aceita somente estes campos, todos opcionais, e não usa perfis:
+Ele aceita somente estes campos, todos opcionais:
 
-- `acessar`, `pagina-inicial` e `favorito`: os destinos dos atalhos.
+- `perfil`: copia a configuração de [outro elemento Prisma](#perfil-do-elemento-prisma). O padrão é `nenhum`.
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
+- `copiar`: `1` exibe os copiadores ao passar o mouse, `0` oculta e `2` mantém sempre visíveis. O padrão é `1`. Veja [Copiadores](#copiadores).
+- `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe a propriedade `data` com a [data de criação](#data-nas-notas-novas). Sem o campo, vale `falso`.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
+- `pagina-inicial`, `favorito` e `acessar`: os destinos dos atalhos.
 
 `recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão. Os campos `data` e `menu` vêm como `verdadeiro`.
 
-Se houver mais de uma nota marcada, vale a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos.
+Se a nota tiver mais de um elemento Prisma, vale, para cada campo, o primeiro elemento que o tiver.
+
+#### Perfil do elemento Prisma
+
+O `perfil` funciona como nos outros elementos. Dê um nome ao elemento que serve de modelo, em qualquer nota, mesmo que ela não esteja marcada. Por exemplo, na nota `Sumário`:
+
+````markdown
+```prisma
+perfil: perfil
+copiar: 2
+posicionar: 3
+data: verdadeiro
+```
+````
+
+Na nota marcada, aponte para ele:
+
+````markdown
+```prisma
+perfil: [[Sumário]].perfil.perfil
+copiar: 1
+posicionar: 0
+```
+````
+
+Um perfil válido copia toda a configuração do modelo, e os botões de copiadores e de posicionamento passam a gravar no modelo. Se a referência não existir ou for inválida, valem os campos do próprio elemento. Também é possível usar a linha em que o modelo começa, como `[[Sumário]].linha.13`, desde que ele tenha um `perfil`. `[[Sumário]]` sozinho é inválido e gera um aviso. Os nomes diferenciam maiúsculas de minúsculas e usam `_` em lugar de espaços.
 
 ### Data nas notas novas
 
 Com `data: verdadeiro` no elemento Prisma da nota marcada, cada nota criada no Obsidian recebe a propriedade `data` com o dia da criação, como `2026-12-23`. Para desligar, use `data: falso`, remova o campo ou desmarque a nota.
 
+- Uma nota diária criada para outro dia, como ontem ou amanhã, recebe a data do dia dela. Ela é reconhecida pela pasta e pelo formato definidos no plugin nativo Notas diárias, que precisa estar ativo.
 - A propriedade entra logo depois da criação. Se a nota já tiver uma `data` preenchida, como a de um modelo, ela é mantida. Se a propriedade estiver vazia, é preenchida.
 - Notas que já existiam, que chegam por sincronização ou que são copiadas para o cofre por fora do Obsidian não são alteradas.
 - Notas criadas na pasta de modelos do Obsidian ou do Templater também não são alteradas.
@@ -146,14 +191,14 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 
 ### Botões da barra lateral
 
-Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin ou apagar o `data.json` não muda os botões de lugar.
+Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões de lugar.
 
 Três desses botões são opcionais e vêm ocultos: Página inicial, Favorito e Acessar a URL global. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `acessar` tem um: com `acessar: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir:
 
 - No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
 - No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
 
-A escolha de exibir ou ocultar esses três botões também é mantida ao atualizar o plugin ou apagar o `data.json`.
+A escolha de exibir ou ocultar esses três botões também é mantida ao atualizar o plugin. A ordem e a exibição dos botões são guardadas em cada aparelho.
 
 ### Barra de navegação e gesto no celular
 
@@ -168,7 +213,17 @@ Nessa barra, Retroceder e Prosseguir ficam ocultos quando não há nota para ond
 
 ### Copiadores
 
-Com os copiadores ativos, cada cabeçalho tem um botão de cópia:
+O botão de copiadores da barra lateral passa por três opções e grava a escolha no campo `copiar` da [nota Prisma](#nota-prisma):
+
+| Botão | `copiar` | O que faz |
+| --- | --- | --- |
+| Exibindo copiadores | `1` | Aparecem ao passar o mouse no cabeçalho |
+| Ocultando copiadores | `0` | Não aparecem |
+| Copiadores mantidos | `2` | Ficam sempre visíveis nos cabeçalhos |
+
+Para uma exceção em uma nota, use nela a propriedade `copiar`, do tipo caixa de seleção: marcada, os copiadores ficam sempre visíveis; desmarcada, ficam ocultos. O ícone da propriedade acompanha a caixa. Sem a propriedade, a nota segue o elemento Prisma. A propriedade funciona mesmo sem uma nota Prisma. Um trecho incorporado segue a nota de onde ele vem.
+
+Cada cabeçalho tem um botão de cópia:
 
 | Ação | O que é copiado |
 | --- | --- |
@@ -181,7 +236,9 @@ Cole com `Ctrl+Shift+V` para inserir como texto simples. Se o plugin Copy Sectio
 
 ### Posicionamento
 
-O botão de posicionamento alterna onde o cursor fica ao abrir uma nota: início, fim, primeiro cabeçalho 1, último cabeçalho 1 ou desligado. Para definir uma posição em uma nota específica, use a propriedade numérica `posicionar`, que prevalece sobre o botão:
+O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`1`), primeiro cabeçalho 1 (`2`), último cabeçalho 1 (`3`) ou desligado (`11`). Na nota, você pode usar qualquer valor da tabela. Se ele não for uma dessas cinco opções, o botão mostra **Posicionamento personalizado**, e o clique leva à linha do campo.
+
+Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, com os mesmos valores, que prevalece sobre a nota Prisma:
 
 | Valor | Posição |
 | --- | --- |
@@ -192,13 +249,17 @@ O botão de posicionamento alterna onde o cursor fica ao abrir uma nota: início
 | `6` e `7` | Primeiro e último cabeçalho 3 |
 | `8` e `9` | Primeiro e último cabeçalho 4 |
 | `10` | Fim da nota, antes das notas de rodapé finais |
+| `11` | Desligado |
+| `12` e `13` | Primeiro e último cabeçalho 5 |
+| `14` e `15` | Primeiro e último cabeçalho 6 |
 | `20` a `90` | Fim da seção: `20` e `30` para o primeiro e o último cabeçalho 1, `40` e `50` para o cabeçalho 2, `60` e `70` para o 3, `80` e `90` para o 4 |
+| `100` | Fim absoluto: na leitura, rola até depois das notas de rodapé; na edição, o cursor fica no último caractere |
+| `110` | Desligado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
+| `120` a `150` | Fim da seção: `120` e `130` para o primeiro e o último cabeçalho 5, `140` e `150` para o 6 |
 
-Um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúltima e `2.3` é a terceira linha da seção, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
+Com `11` no elemento Prisma, uma nota com a propriedade `posicionar` ainda usa a posição dela.
 
-### Preferências salvas
-
-O arquivo `data.json` do plugin guarda se os copiadores estão visíveis e o posicionamento escolhido. Apagar o arquivo e recarregar o plugin restaura somente essas duas preferências. A ordem dos botões e a escolha de exibir os opcionais ficam fora dele, guardadas em cada aparelho. No celular, o arquivo também registra que os comandos do Prisma já foram adicionados à barra de ferramentas.
+De `0` a `9` e de `12` a `15`, um decimal escolhe a linha: `0.4` é a quarta linha da nota, `1.2` é a penúltima e `2.3` é a terceira linha da seção, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
 
 ## Elementos
 
