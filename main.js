@@ -1953,15 +1953,15 @@ function welcomeContentStart(lines) {
 }
 function welcomePositionLine(source, position) {
   if (position == null || String(position).trim().toLowerCase() === 'nenhum') return null;
-  const match = /^([0-9]|1[2-5])(?:\.([0-9]))?$/.exec(String(position).trim());
+  const match = /^(0|[1-6]0?|8|9(?=\.))(?:\.([0-9]))?$/.exec(String(position).trim());
   if (!match) return null;
   const lines = source.split(/\r\n?|\n/), last = lines.length - 1;
   const first = welcomeContentStart(lines);
   const base = Number(match[1]), selected = match[2] === undefined ? null : Number(match[2]);
   if (base === 0) return selected === 0 ? last : Math.min(last, first + (selected ?? 1) - 1);
-  if (base === 1) return Math.max(first, last - Math.max(0, (selected ?? 1) - 1));
-  const sections = parseNote(source), headings = sections.filter(section => section.level === Math.floor((base > 9 ? base - 2 : base) / 2));
-  const heading = base % 2 === 0 ? headings[0] : headings[headings.length - 1];
+  if (base > 7 && base < 10) return Math.max(first, last - Math.max(0, (selected ?? 1) - 1));
+  const sections = parseNote(source), headings = sections.filter(section => section.level === (base > 9 ? base / 10 : base));
+  const heading = base < 10 ? headings[0] : headings[headings.length - 1];
   if (!heading) return last;
   if (selected === null) return heading.line;
   const next = sections.find(section => section.line > heading.line && section.level > 0 && section.level <= heading.level);
@@ -2007,28 +2007,28 @@ function positionOutsideElements(source, coordinate, endRange = null) {
   for (let previous = line - 1; previous >= 0; previous--) if (!invalid.has(previous)) return previous;
   return null;
 }
-function welcomeEndRange(source, code) {
+function welcomeEndRange(source, code = 9) {
   const lines = source.split(/\r\n?|\n/);
   const last = lines.length - 1;
-  if (code === 10) {
+  if (code === 9) {
     const frontmatterEnd = lines[0]?.replace(/^\uFEFF/, '') === '---'
       ? lines.findIndex((text, index) => index > 0 && /^(?:---|\.\.\.)\s*$/.test(text)) : -1;
     return { first: frontmatterEnd + 1, last };
   }
   const sections = parseNote(source);
-  const level = Math.floor((code > 100 ? code - 20 : code) / 20);
+  const level = code / (code < 1000 ? 100 : 1000);
   const headings = sections.filter(section => section.level === level);
-  const heading = code % 20 === 0 ? headings[0] : headings.at(-1);
-  if (!heading) return welcomeEndRange(source, 10);
+  const heading = code < 1000 ? headings[0] : headings.at(-1);
+  if (!heading) return welcomeEndRange(source);
   const next = sections.find(section => section.line > heading.line && section.level > 0 && section.level <= level);
   return { first: heading.line, last: next ? next.line - 1 : last };
 }
 function welcomePositionPoint(source, position) {
-  if (String(position).trim() === '100') {
+  if (String(position).trim() === '7') {
     const lines = source.split(/\r\n?|\n/), line = positionOutsideElements(source, lines.length - 1);
     return line === null ? null : { line, ch: lines[line].length };
   }
-  if (/^(?:[1-9]|1[2-5])0$/.test(String(position).trim())) {
+  if (/^(?:9|[1-6]000?)$/.test(String(position).trim())) {
     const range = welcomeEndRange(source, Number(position));
     const line = positionOutsideElements(source, range.last, range);
     return line === null ? null : { line, ch: source.split(/\r\n?|\n/)[line].length };
@@ -2150,7 +2150,7 @@ function positionWelcomePreview(preview, host, source, position, owner) {
   const point = welcomePositionPoint(source, position);
   if (!point) return;
   const scroller = preview.scrollHeight > preview.clientHeight ? preview : host;
-  scroller.scrollTop = String(position) === '100' ? scroller.scrollHeight : Math.max(0, welcomePreviewOffset(preview, source, point, scroller));
+  scroller.scrollTop = String(position) === '7' ? scroller.scrollHeight : Math.max(0, welcomePreviewOffset(preview, source, point, scroller));
 
 }
 
@@ -3972,25 +3972,25 @@ const PRISMA_DESTINATION_COMMANDS = [
 ];
 const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
-const POSITION_LABELS = { 0: POSITION_COMMAND, 1: 'Posicionamento ao fim da nota', 2: 'Posicionamento no primeiro cabeçalho 1', 3: 'Posicionamento no último cabeçalho 1', 11: 'Posicionamento desligado' };
+const POSITION_LABELS = { 0: POSITION_COMMAND, 8: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 99: 'Posicionamento desligado' };
 const POSITION_CUSTOM_LABEL = 'Posicionamento personalizado';
 const POSITION_TITLES = [...Object.values(POSITION_LABELS), POSITION_CUSTOM_LABEL];
-const SAVED_POSITIONS = ['11', '1', '2', '3', '0'];
+const SAVED_POSITIONS = ['99', '8', '1', '10', '0'];
 const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Copiadores mantidos', 0: 'Ocultando copiadores' };
 const COPY_TITLES = Object.values(COPY_LABELS);
 const COPY_ICONS = { 1: 'copy-minus', 2: 'copy-check', 0: 'copy-x' };
 const COPY_NUMBER_ICONS = { 1: 'calendar-minus', 2: 'calendar-check', 0: 'calendar-x' };
 const PRISMA_CONTROLS = {
   [PRISMA_COPY_FIELD]: { standard: '1', next: { 1: '2', 2: '0', 0: '1', 10: '20', 20: '0' }, pattern: /^(?:[012]|10|20)$/ },
-  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '1', 1: '2', 2: '3', 3: '11', 11: '0' }, pattern: /^(?:100|110|11|(?:[1-9]|1[2-5])0|(?:[0-9]|1[2-5])(?:\.[0-9])?)$/ }
+  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '8', 8: '1', 1: '10', 10: '99', 99: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
 };
-const POSITION_VALUE = /^(?:100|11|(?:[1-9]|1[2-5])0|(?:[0-9]|1[2-5])(?:\.[0-9])?)$/;
+const POSITION_VALUE = /^(?:7|8|99|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/;
 function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, 'executar', 'abrir'], PRISMA_BLOCK_FIELDS); }
 function prismaOptions(source, configPath = '') {
   const fields = prismaFields(source);
   SearchPlugin.nativeTools.validateAccess(fields);
   if (fields[PRISMA_COPY_FIELD] && !PRISMA_CONTROLS[PRISMA_COPY_FIELD].pattern.test(fields[PRISMA_COPY_FIELD])) throw Error('Use copiar: 0 para ocultar, 1 ou 10 para exibir e 2 ou 20 para manter os copiadores.');
-  if (fields[PRISMA_POSITION_FIELD] && !PRISMA_CONTROLS[PRISMA_POSITION_FIELD].pattern.test(fields[PRISMA_POSITION_FIELD])) throw Error('Use em posicionar um dos números do README, como 0, 1, 2, 3 ou 11.');
+  if (fields[PRISMA_POSITION_FIELD] && !PRISMA_CONTROLS[PRISMA_POSITION_FIELD].pattern.test(fields[PRISMA_POSITION_FIELD])) throw Error('Use em posicionar um dos números do README, como 0, 8, 1, 10 ou 99.');
   const tag = ProfileSettings.alternativeText(fields[PRISMA_TAG_FIELD]);
   if (tag && !PRISMA_TAG_VALUE.test(tag)) throw Error('Use em tag uma tag válida, sem espaços, como projeto ou projeto/ideia, ou nenhum.');
   for (const field of [PRISMA_PROPERTIES_FIELD, PRISMA_DATE_FIELD]) if (!['verdadeiro', 'falso'].includes((fields[field] ?? 'falso').toLowerCase())) throw Error('Use ' + field + ': verdadeiro ou ' + field + ': falso.');
@@ -4017,11 +4017,10 @@ function writePrismaValue(lines, first, last, field, value) {
 function positionIcon(value) {
   if (!POSITION_VALUE.test(value)) return 'binary';
   const number = Math.trunc(Number(value));
-  if (number === 11) return 'ban';
+  if (number === 99) return 'ban';
   if (number === 0) return 'arrow-up-to-line';
-  if ([1, 10, 100].includes(number)) return 'arrow-down-to-line';
-  const heading = number < 20 ? number : number / 10;
-  return 'heading-' + Math.floor(heading < 10 ? heading / 2 : heading / 2 - 1);
+  if (number > 6 && number < 10) return 'arrow-down-to-line';
+  return 'heading-' + String(number)[0];
 }
 const PRISMA_PROPERTIES = ['prisma', PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD].map(key => '.metadata-property[data-property-key="' + key + '"]').join(', ');
 function propertyState(property) {
@@ -4635,13 +4634,13 @@ class ElementControls extends ElementComponent {
     event.preventDefault(); editor.replaceSelection(plain ? text : markdown);
   }
   positionFor(view) {
-    if (this.position === '110') return null;
+    if (this.position === '999') return null;
     const source = view?.getViewData?.();
     const properties = typeof source === 'string' ? this.noteProperties(source) : this.app.metadataCache.getFileCache(view.file)?.frontmatter;
     const value = properties?.[PRISMA_POSITION_FIELD];
     const own = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';
     const position = POSITION_VALUE.test(own) ? own : this.position;
-    return position === '11' ? null : position;
+    return position === '99' ? null : position;
   }
   enter(opened = false) {
     if (!this.configured) { this.waitForConfig(); return; }
@@ -4696,7 +4695,7 @@ class ElementControls extends ElementComponent {
       if (focus || !valid()) { task.cleanup(); return; }
       const lines = source.split(/\r\n?|\n/);
       const point = SearchPlugin.nativeTools.welcomePositionPoint(source, task.position);
-      if (task.mode === 'preview' && task.position === '100') { this.scrollToEnd(task, lines.length - 1); return; }
+      if (task.mode === 'preview' && task.position === '7') { this.scrollToEnd(task, lines.length - 1); return; }
       if (!point || task.mode === 'preview' && SearchPlugin.nativeTools.welcomePositionApplied(task.view, point)) { task.cleanup(); return; }
       const { line } = point;
       this.plugin.search.autofocus.interaction();
