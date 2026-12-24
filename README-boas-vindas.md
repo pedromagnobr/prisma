@@ -123,7 +123,7 @@ Com `data: verdadeiro`, o elemento mostra acima do ícone a data da propriedade 
 
 O texto aparece em negrito. O ponto que separa a data do dia da semana fica no centro, alinhado ao ícone. O tamanho acompanha a `escala`, inclusive o segundo valor do par. A distância entre a data e o ícone é a mesma que existe entre o ícone e a mini pesquisa. A propriedade pode ser do tipo data ou data e hora. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `data` vem do modelo, mas a data mostrada é sempre a da nota onde o elemento está.
 
-Para que as notas novas já venham com essa propriedade, veja [Data nas notas novas](README.md#data-nas-notas-novas).
+Para que as notas novas já venham com essa propriedade, veja [Propriedades nas notas novas](README.md#propriedades-nas-notas-novas).
 
 ## Imagens
 
