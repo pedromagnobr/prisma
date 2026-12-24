@@ -3977,6 +3977,8 @@ const PRISMA_DESTINATION_COMMANDS = [
 const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const POSITION_LABELS = { 0: POSITION_COMMAND, 9: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 999: 'Posicionamento desligado' };
+const POSITION_SETUP_LABEL = 'Configurar o posicionamento';
+const POSITION_INVALID_LABEL = 'Posicionamento inválido';
 const SAVED_POSITIONS = ['999', '9', '1', '10', '0'];
 const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Copiadores mantidos', 0: 'Ocultando copiadores' };
 const COPY_TITLES = Object.values(COPY_LABELS);
@@ -3984,15 +3986,16 @@ const COPY_ICONS = { 1: 'copy-minus', 2: 'copy-check', 0: 'copy-x' };
 const COPY_NUMBER_ICONS = { 1: 'calendar-minus', 2: 'calendar-check', 0: 'calendar-x' };
 const PRISMA_CONTROLS = {
   [PRISMA_COPY_FIELD]: { standard: '1', next: { 1: '2', 2: '0', 0: '1', 10: '20', 20: '0' }, pattern: /^(?:[012]|10|20)$/ },
-  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
+  [PRISMA_POSITION_FIELD]: { standard: '99', invalid: '', first: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
 };
 const POSITION_VALUE = /^(?:7|8|99|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/;
 function positionLabel(value) {
   if (POSITION_LABELS[value]) return POSITION_LABELS[value];
+  if (!value) return POSITION_INVALID_LABEL;
+  if (value === '99') return POSITION_SETUP_LABEL;
   const [code, decimal] = value.split('.'), line = Number(decimal), level = code[0];
   if (code === '7') return 'Posicionamento ao fim absoluto';
   if (code === '8' || value === '0.0') return 'Posicionamento na última linha';
-  if (code === '99') return 'Posicionamento desligado, exceto nas notas';
   if (code === '0') return line ? 'Posicionamento na linha ' + line + ' da nota' : POSITION_LABELS[0];
   if (code === '9') return line ? 'Posicionamento na linha ' + line + ' a partir do fim' : POSITION_LABELS[9];
   const heading = (code.length % 2 ? 'primeiro' : 'último') + ' cabeçalho ' + level;
@@ -4001,7 +4004,7 @@ function positionLabel(value) {
 }
 const POSITION_DECIMALS = ['', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(line => '.' + line)];
 const POSITION_TITLES = new Set([
-  ...['7', '8', '99', '999'],
+  ...['', '7', '8', '99', '999'],
   ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
   ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
 ].map(positionLabel));
@@ -4211,7 +4214,7 @@ class ElementControls extends ElementComponent {
     this.running = true;
     SearchPlugin.nativeTools.installEditorCopiers(this);
     this.copyRibbon = this.plugin.addRibbonIcon(COPY_ICONS[1], COPY_LABELS[1], () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD));
-    this.positionRibbon = this.plugin.addRibbonIcon(positionIcon('0'), POSITION_COMMAND, () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD));
+    this.positionRibbon = this.plugin.addRibbonIcon('binary', POSITION_COMMAND, () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD));
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, this.positionLabel());
     this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar copiadores', icon: 'copy', callback: () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD) });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'binary', callback: () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD) });
@@ -4259,7 +4262,7 @@ class ElementControls extends ElementComponent {
   }
   copyLabel() { return COPY_LABELS[this.copy]; }
   copyIcon() { return COPY_ICONS[this.copy]; }
-  positionIcon() { return this.position === '999' ? 'ban' : positionIcon(this.position); }
+  positionIcon() { return this.position === '999' ? 'ban' : positionIcon(this.position === '99' ? '' : this.position); }
   positionLabel() { return positionLabel(this.position); }
   noteProperties(source) {
     const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(source);
@@ -4662,7 +4665,7 @@ class ElementControls extends ElementComponent {
     const value = properties?.[PRISMA_POSITION_FIELD];
     const own = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';
     const position = POSITION_VALUE.test(own) ? own : this.position;
-    return position === '99' ? null : position;
+    return position === '99' ? null : position || null;
   }
   enter(opened = false) {
     if (!this.configured) { this.waitForConfig(); return; }
@@ -4817,12 +4820,12 @@ module.exports = class Prisma extends Plugin {
     const page = this.prismaPage;
     const blocks = page ? await this.prismaBlocks(await read(page), page.path, read) : [];
     const config = { page, paths: [page?.path, ...blocks.map(block => block.path)], owners: {}, missing: [] };
-    for (const [field, { standard, pattern }] of Object.entries(PRISMA_CONTROLS)) {
+    for (const [field, { standard, invalid = standard, pattern }] of Object.entries(PRISMA_CONTROLS)) {
       const owner = blocks.find(block => prismaLine(block.source, field));
       const value = owner && prismaValue(prismaLine(owner.source, field), field);
       config.owners[field] = owner || blocks[0];
       if (!owner && blocks.length) config.missing.push(field);
-      config[field] = pattern.test(value ?? '') ? value : !owner && blocks.length && this.savedControls?.[field] || standard;
+      config[field] = pattern.test(value ?? '') ? value : value ? invalid : !owner && blocks.length && this.savedControls?.[field] || standard;
     }
     return config;
   }
@@ -4858,18 +4861,39 @@ module.exports = class Prisma extends Plugin {
     return this.controlChange;
   }
   async stepPrismaControl(field) {
-    const { standard, next } = PRISMA_CONTROLS[field];
+    const { standard, first = standard, next } = PRISMA_CONTROLS[field];
+    const read = file => this.readSavedNote(file);
     await this.whenNotesIndexed();
     if (!this.refreshPrismaPage()) {
-      const { file, created } = await this.preparePrismaPage({ [field]: next[standard] });
+      const choice = next[standard];
+      const { file, created } = await this.preparePrismaPage(choice ? { [field]: choice } : {});
       if (!created) return;
-      new ElementNotice('Prisma: A nota ' + file.basename + ' foi criada na raiz do cofre com a sua escolha.');
-      return this.refreshPrismaConfig(true);
+      new ElementNotice('Prisma: A nota ' + file.basename + ' foi criada na raiz do cofre' + (choice ? ' com a sua escolha.' : '.'));
+      await this.refreshPrismaConfig(true);
+      if (!choice) await this.editPrismaField((await this.readPrismaConfig(read)).owners[field], field);
+      return;
     }
-    const config = await this.readPrismaConfig(file => this.readSavedNote(file)), owner = config.owners[field];
+    const config = await this.readPrismaConfig(read), owner = config.owners[field];
     if (!owner) throw new Error('A nota ' + config.page.basename + ' está marcada, mas não tem o elemento Prisma. Adicione o elemento a ela para mudar esta opção.');
-    await this.writePrismaFields(owner, { [field]: next[config[field]] ?? standard });
+    if (field === PRISMA_POSITION_FIELD && ['', '99'].includes(config[field])) {
+      if (!config.missing.includes(field)) return this.editPrismaField(owner, field);
+      await this.writePrismaFields(owner, { [field]: standard });
+      await this.refreshPrismaConfig(true);
+      return this.editPrismaField((await this.readPrismaConfig(read)).owners[field], field);
+    }
+    await this.writePrismaFields(owner, { [field]: next[config[field]] ?? first });
     await this.refreshPrismaConfig(true);
+  }
+  async editPrismaField(block, field) {
+    const { vault, workspace } = this.app;
+    const file = vault.getAbstractFileByPath(block.path);
+    let leaf = [workspace.activeLeaf, ...workspace.getLeavesOfType('markdown')].find(leaf => leaf?.view instanceof ElementMarkdownView && leaf.view.file === file);
+    if (!leaf) {
+      leaf = workspace.getLeaf(false);
+      await leaf.openFile(file, { active: true });
+    }
+    const offset = block.source.split('\n').findIndex(line => prismaLine(line, field));
+    await this.controls.editLine(leaf, file.path, block.line + offset);
   }
   setRibbonLabel(ribbon, label) {
     if (!ribbon || ribbon.getAttribute('aria-label') === label) return false;
@@ -4943,7 +4967,7 @@ module.exports = class Prisma extends Plugin {
     if (await active(PRISMA_PROPERTIES_FIELD)) {
       const config = await this.readPrismaConfig(file => this.app.vault.cachedRead(file)), copy = config[PRISMA_COPY_FIELD];
       properties.push([PRISMA_COPY_FIELD, copy === '1' || copy === '2' ? copy === '2' : Number(copy[0])]);
-      if (POSITION_VALUE.test(config[PRISMA_POSITION_FIELD])) properties.push([PRISMA_POSITION_FIELD, Number(config[PRISMA_POSITION_FIELD])]);
+      if (config[PRISMA_POSITION_FIELD] !== '99' && POSITION_VALUE.test(config[PRISMA_POSITION_FIELD])) properties.push([PRISMA_POSITION_FIELD, Number(config[PRISMA_POSITION_FIELD])]);
     }
     if (await active(PRISMA_DATE_FIELD)) properties.push([PRISMA_DATE_FIELD, date]);
     return properties;
@@ -4994,7 +5018,7 @@ module.exports = class Prisma extends Plugin {
       return { file: existing };
     }
     if (!path) throw new Error('As notas Prisma e Prisma-1 a Prisma-0 já existem e não têm o elemento Prisma. Marque uma nota com a caixa de seleção prisma.');
-    const file = await vault.create(path, prismaPageSource({ copiar: '1', posicionar: '0', ...choices }));
+    const file = await vault.create(path, prismaPageSource({ copiar: '1', posicionar: '99', ...choices }));
     if (!metadataCache.getFileCache(file)?.frontmatter) await new Promise(resolve => {
       const finish = () => { clearTimeout(timer); metadataCache.offref(event); resolve(); };
       const event = metadataCache.on('changed', changed => { if (changed.path === file.path) finish(); });

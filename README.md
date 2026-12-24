@@ -74,7 +74,7 @@ recuo: 0
 escala: 150%-125%
 tag: nenhum
 copiar: 1
-posicionar: 0
+posicionar: 99
 propriedades: falso
 data: verdadeiro
 menu: verdadeiro
@@ -88,7 +88,7 @@ Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
 
 Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões.
 
-Os botões de copiadores e de posicionamento gravam nela. Se ela não existir, o primeiro clique a cria, já com a sua escolha. Se ela não tiver o campo, o clique acrescenta a linha. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
+Os botões de copiadores e de posicionamento gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique acrescenta a linha. No posicionamento, esse clique também leva à linha do campo, para você escolher o valor. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
 
 Se já houver uma nota `Prisma` na raiz sem a caixa marcada:
 
@@ -113,7 +113,7 @@ Ele aceita somente estes campos, todos opcionais:
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
 - `tag`: uma tag, sem espaços, que toda nota nova recebe, como `projeto` ou `projeto/ideia`. O padrão é `nenhum`, que não adiciona nada. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
-- `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
+- `posicionar`: o número da posição em que as notas abrem. O padrão é `99`, que deixa a posição por conta do Obsidian até você configurar. Veja [Posicionamento](#posicionamento).
 - `propriedades`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe as propriedades `copiar` e `posicionar` com os valores deste elemento. O padrão é `falso`. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
 - `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe a propriedade `data` com a [data de criação](#data). Sem o campo, vale `falso`.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
@@ -156,7 +156,7 @@ Os campos `tag`, `propriedades` e `data` do elemento Prisma da nota marcada defi
 | --- | --- | --- |
 | `tags` | `tag` com uma tag válida, se a nota ainda não tiver nenhuma tag | A tag do campo |
 | `copiar` | `propriedades: verdadeiro` | Conforme o `copiar` do elemento, na tabela abaixo |
-| `posicionar` | `propriedades: verdadeiro` | O valor de `posicionar` do elemento, exceto `999`, que não vale em notas |
+| `posicionar` | `propriedades: verdadeiro` | O valor de `posicionar` do elemento, exceto `99` e `999`, que não são escritos nas notas |
 | `data` | `data: verdadeiro` | O dia da criação |
 
 | `copiar` do elemento | Propriedade `copiar` na nota nova |
@@ -286,6 +286,13 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 
 O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`9`), primeiro cabeçalho 1 (`1`), último cabeçalho 1 (`10`) ou desligado (`999`). Na nota, você pode usar qualquer valor da tabela. O botão mostra o nome e o ícone de cada um deles. Se o valor não for uma dessas cinco opções, o clique volta ao início da nota (`0`) e segue a ordem normal.
 
+Em dois casos, o clique leva à linha do campo `posicionar` da nota Prisma, para você digitar o valor:
+
+- **Configurar o posicionamento** aparece com `99`, que é o padrão, com o campo vazio ou sem ele. Se faltar a linha ou a nota Prisma, o clique cria o que falta, com `posicionar: 99`.
+- **Posicionamento inválido** aparece quando o valor não está na tabela.
+
+Nos dois, o Obsidian decide onde a nota abre, mas uma nota com a propriedade `posicionar` ainda usa a posição dela.
+
 Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, com os mesmos valores, que prevalece sobre a nota Prisma:
 
 | Valor | Posição |
@@ -298,10 +305,10 @@ Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, c
 | `10`, `20`, `30`, `40`, `50` e `60` | Último cabeçalho 1 a 6 |
 | `100`, `200`, `300`, `400`, `500` e `600` | Fim da seção do primeiro cabeçalho 1 a 6 |
 | `1000`, `2000`, `3000`, `4000`, `5000` e `6000` | Fim da seção do último cabeçalho 1 a 6 |
-| `99` | Desligado, próprio para a propriedade de uma nota |
+| `99` | Desligado na nota. No elemento Prisma, equivale a não ter configurado o posicionamento |
 | `999` | Desligado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
 
-O botão e a propriedade mostram o mesmo ícone, e o botão mostra também o nome, em que `N` é o nível do cabeçalho:
+Exceto em `99`, o botão e a propriedade mostram o mesmo ícone. O botão mostra também o nome, em que `N` é o nível do cabeçalho:
 
 | Valor | Nome no botão | Ícone |
 | --- | --- | --- |
@@ -313,12 +320,11 @@ O botão e a propriedade mostram o mesmo ícone, e o botão mostra também o nom
 | `10` a `60` | Posicionamento no último cabeçalho N | `H1` a `H6` |
 | `100` a `600` | Posicionamento ao fim do primeiro cabeçalho N | `H1` a `H6` |
 | `1000` a `6000` | Posicionamento ao fim do último cabeçalho N | `H1` a `H6` |
-| `99` | Posicionamento desligado, exceto nas notas | Sinal de proibido |
 | `999` | Posicionamento desligado | Sinal de proibido |
+| `99` | Configurar o posicionamento | Números `0` e `1` no botão, sinal de proibido na propriedade |
+| Outro valor | Posicionamento inválido | Números `0` e `1` |
 
 Com decimal, o ícone é o mesmo do número inteiro e o nome mostra a linha: **Posicionamento na linha 4 da nota** (`0.4`), **Posicionamento na linha 2 a partir do fim** (`9.2`) e **Posicionamento na linha 3 do primeiro cabeçalho 2** (`2.3`).
-
-Com `99` no elemento Prisma, uma nota com a propriedade `posicionar` ainda usa a posição dela, e o botão mostra **Posicionamento desligado, exceto nas notas**. O **Posicionamento desligado** do botão é o `999`, que vale para todas as notas.
 
 Em `0`, `9` e nos cabeçalhos (`1` a `6` e `10` a `60`), um decimal de `.1` a `.9` escolhe a linha: `0.4` é a quarta linha da nota, `9.1` é a mesma linha do `9`, `9.2` é a de cima e `1.3` é a terceira linha da seção do primeiro cabeçalho 1, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
 
