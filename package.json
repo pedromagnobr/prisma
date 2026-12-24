@@ -1,6 +1,6 @@
 {
   "name": "prisma",
-  "description": "Elementos nativamente integrados.",
+  "description": "Elementos integrados como os raios num prisma.",
   "author": "pedromagnobr",
   "license": "GPL-3.0-only",
   "private": true,
