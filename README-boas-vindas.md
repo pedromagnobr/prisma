@@ -22,7 +22,7 @@ texto: **Boas-vindas**
 trecho: nenhum
 recuo: 0
 escala: 150%-125%
-data: falso
+calendario: hoje
 setas: verdadeiro
 png-direito: nenhum
 png-esquerdo: nenhum
@@ -44,9 +44,9 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `recuo` | `0` a `3`, ou um par como `0-3`: aproxima as imagens do ícone | `0` |
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`: tamanho do ícone e das imagens | `150%-125%` |
 | `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
-| `data` | `verdadeiro` ou `falso`: mostra acima do ícone a [data da nota](#data) | `falso` |
+| `calendario` | `hoje`, o nome de uma propriedade de data da nota, como `data` ou `modificado`, ou `nenhum`: [data mostrada](#calendário) acima do ícone | Sem data |
 
-Os campos não podem se repetir. `recuo`, `escala`, `setas` e `data` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
+Os campos não podem se repetir. `recuo`, `escala` e `setas` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
 
 ## Ícones
 
@@ -108,17 +108,25 @@ texto: !((Sumário##link-interno))
 
 Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Retroceder** e **Prosseguir**, que abrem a nota anterior e a seguinte da mesma pasta, em ordem alfabética. No fim ou no começo da pasta, elas seguem para a próxima pasta ou para a anterior do mesmo nível, pulando as que não têm notas. As pastas da raiz do cofre não se ligam entre si. Ao clicar nelas, a nota seguinte abre na mesma altura de rolagem em que você estava. Uma nota mais curta vai até onde der. As setas usam a cor de destaque e, no clique, aparecem dentro de um círculo. Uma seta sem destino aponta para uma barra e fica desativada. As setas somem quando não cabem ao lado do conteúdo. Com `setas: falso`, o espaço delas fica livre para a frase ou a pesquisa.
 
-## Data
+## Calendário
 
-Com `data: verdadeiro`, o elemento mostra acima do ícone a data da propriedade `data` da nota onde ele está:
+O campo `calendario` define a data que aparece acima do ícone:
+
+- `hoje`: o dia atual, que muda sozinho na virada do dia. A nota não precisa de nenhuma propriedade.
+- `data`, `modificado` ou o nome de qualquer outra propriedade de data: o dia dessa propriedade na nota onde o elemento está.
+- `nenhum`: nada aparece.
+
+A data aparece assim:
 
 ```text
 23/dez · quarta
 ```
 
-O texto aparece em negrito. O ponto que separa a data do dia da semana fica no centro, alinhado ao ícone. O tamanho acompanha a `escala`, inclusive o segundo valor do par. A distância entre a data e o ícone é a mesma que existe entre o ícone e a mini pesquisa. A propriedade pode ser do tipo data ou data e hora. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `data` vem do modelo, mas a data mostrada é sempre a da nota onde o elemento está.
+O texto aparece em negrito. O ponto que separa a data do dia da semana fica no centro, alinhado ao ícone. O tamanho acompanha a `escala`, inclusive o segundo valor do par. A distância entre a data e o ícone é a mesma que existe entre o ícone e a mini pesquisa. A propriedade pode ser do tipo data ou data e hora, e só o dia aparece. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `calendario` vem do modelo, mas a propriedade lida é sempre a da nota onde o elemento está.
 
-Para que as notas novas já venham com essa propriedade, veja [Propriedades nas notas novas](README.md#propriedades-nas-notas-novas).
+O campo antigo `data` continua aceito: `data: verdadeiro` equivale a `calendario: data`, e `data: falso`, a `calendario: nenhum`. Se os dois estiverem no elemento, vale `calendario`.
+
+Para que as notas novas já venham com `data` ou `modificado`, veja [Propriedades nas notas novas](README.md#propriedades-nas-notas-novas).
 
 ## Imagens
 

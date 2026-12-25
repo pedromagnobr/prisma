@@ -71,7 +71,7 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 ````markdown
 ---
 tags: configurar
-copiar: true
+copiar: 0
 posicionar: 0
 data: 2026-12-25
 modificado: 2026-12-25T11:36:00
@@ -81,7 +81,7 @@ prisma: true
 perfil: nenhum
 recuo: 0
 escala: 150%-125%
-data: falso
+calendario: hoje
 propriedades: tags, copiar, posicionar, data, modificado
 tags: rascunho
 copiar: 1
@@ -123,7 +123,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `perfil`: copia a configuração de [outro elemento Prisma](#perfil-do-elemento-prisma). O padrão é `nenhum`.
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
-- `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, mostra acima do ícone a data da propriedade `data` da nota, como no [Boas-vindas](README-boas-vindas.md#data). Sem o campo, vale `falso`.
+- `calendario`: a data mostrada acima do ícone, como no [Boas-vindas](README-boas-vindas.md#calendário). Use `hoje` para o dia atual ou o nome de uma propriedade de data da nota, como `data` ou `modificado`. Com `nenhum`, vazio ou sem o campo, nada aparece.
 - `propriedades`: a lista do que toda nota nova recebe: `tags`, `copiar`, `posicionar`, `data` e `modificado`, separados por vírgula, ou `nenhum`. Sem o campo, nada é adicionado. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
 - `tags`: a tag, sem espaços, usada nas notas novas quando `tags` está em `propriedades`, como `projeto` ou `projeto/ideia`. Com `nenhum`, vazio ou sem o campo, nenhuma tag é adicionada.
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
@@ -132,7 +132,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `pagina-inicial`, `favorito` e `acessar`: os [destinos dos atalhos](#campos-acessar-pagina-inicial-e-favorito).
 - `executar`: o que o botão Prisma e o comando **Prisma: Executar** fazem. O padrão é `configurar`. Veja [Campo `executar`](#campo-executar).
 
-`recuo`, `escala` e `data` funcionam como no [Boas-vindas](README-boas-vindas.md).
+`recuo`, `escala` e `calendario` funcionam como no [Boas-vindas](README-boas-vindas.md).
 
 Se a nota tiver mais de um elemento Prisma, vale, para cada campo, o primeiro elemento que o tiver.
 
@@ -194,7 +194,7 @@ Com `data` em `propriedades`, cada nota criada no Obsidian recebe a propriedade 
 
 - Uma nota diária criada para outro dia, como ontem ou amanhã, recebe a data do dia dela. Ela é reconhecida pela pasta e pelo formato definidos no plugin nativo Notas diárias, que precisa estar ativo.
 
-Para mostrar a data na nota, use o campo `data` do elemento Prisma ou do [Boas-vindas](README-boas-vindas.md#data).
+Para mostrar a data na nota, use `calendario: data` no elemento Prisma ou no [Boas-vindas](README-boas-vindas.md#calendário).
 
 #### Modificado
 
