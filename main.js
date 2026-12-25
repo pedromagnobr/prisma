@@ -3272,7 +3272,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ncalendario: hoje\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ncalendario: nenhum\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...Object.fromEntries(Object.entries(SearchPlugin.nativeTools.icons).filter(([name]) => !/^[nu][1-6]$/.test(name))),
@@ -3979,7 +3979,7 @@ const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': hoje\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [

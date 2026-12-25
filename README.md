@@ -81,7 +81,7 @@ prisma: true
 perfil: nenhum
 recuo: 0
 escala: 150%-125%
-calendario: hoje
+calendario: nenhum
 propriedades: tags, copiar, posicionar, data, modificado
 tags: rascunho
 copiar: 1
