@@ -8,7 +8,7 @@ Transforme uma nota diária, um índice ou um painel no ponto de partida do seu 
 
 - **Pesquisar dentro da nota.** Encontre trechos e filtre os resultados por cabeçalhos, etiquetas, links e anexos. Abra ou edite o trecho direto no resultado e incorpore buscas em outras notas.
 - **Criar uma entrada para o seu cofre.** Monte um Boas-vindas com texto, ícone, imagens e setas de navegação. Use um trecho mais curto quando o espaço apertar.
-- **Acessar seus destinos favoritos.** Reúna a página inicial, notas e URLs em botões e atalhos. Marque uma nota com a caixa de seleção `prisma` para torná-la o destino do comando **Prisma: Executar**.
+- **Acessar seus destinos favoritos.** Reúna a página inicial, notas e URLs em botões e atalhos. Marque uma nota com a caixa de seleção `prisma` para torná-la o destino do comando **Prisma: Ação**.
 - **Copiar seções com precisão.** Copie o conteúdo, apenas o título, a seção completa ou a seção com suas subseções. A cópia também pode ser colada como texto simples.
 - **Saber quando cada nota nasceu e mudou.** Dê às notas novas uma tag, a data de criação e outras propriedades, e deixe o Prisma atualizar a data e a hora da última alteração.
 - **Escolher onde começar a escrever.** Defina em que linha o cursor deve ficar ao abrir uma nota, como o início, o fim ou uma seção específica.
@@ -56,17 +56,17 @@ pagina-inicial: [[Minha página inicial]]
 
 Outros comandos úteis:
 
-- **Prisma: Executar** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção, ou o destino do campo [`executar`](#campo-executar). Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
+- **Prisma: Ação** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção, ou o destino do campo [`acao`](#campo-acao). Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
 - **Prisma: Exibir ou ocultar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, mantidos ou ocultando.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota. Os dois comandos gravam a escolha na [nota Prisma](#nota-prisma).
-- **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) do elemento Prisma da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`url-global`](#campos-url-global-pagina-inicial-e-favorito) do elemento Prisma da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada.
-- **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos [`pagina-inicial` e `favorito`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada.
+- **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos [`pagina-inicial` e `favorito`](#campos-url-global-pagina-inicial-e-favorito) da nota marcada.
 - **Prisma: Abrir a primeira nota** até a sexta e **Acessar a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
 
 ### Nota Prisma
 
-Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Executar**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada, as outras [propriedades do Prisma](#ícones-das-propriedades) e o elemento Prisma:
+Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Ação**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada, as outras [propriedades do Prisma](#ícones-das-propriedades) e o elemento Prisma:
 
 ````markdown
 ---
@@ -89,8 +89,8 @@ posicionar: 0
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
-acessar: https://community.obsidian.md/plugins/prisma
-executar: configurar
+url-global: https://community.obsidian.md/plugins/prisma
+acao: configurar
 ```
 ````
 
@@ -129,8 +129,8 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
-- `pagina-inicial`, `favorito` e `acessar`: os [destinos dos atalhos](#campos-acessar-pagina-inicial-e-favorito).
-- `executar`: o que o botão Prisma e o comando **Prisma: Executar** fazem. O padrão é `configurar`. Veja [Campo `executar`](#campo-executar).
+- `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
+- `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
 
 `recuo`, `escala` e `calendario` funcionam como no [Boas-vindas](README-boas-vindas.md).
 
@@ -206,11 +206,11 @@ A propriedade `modificado` guarda o dia e a hora da última alteração da nota,
 - Um valor que não é uma data, como um texto, é mantido. Notas na pasta de modelos não são atualizadas.
 - Enquanto o cursor estiver em uma propriedade da nota, a atualização espera você sair dela.
 
-### Campos `acessar`, `pagina-inicial` e `favorito`
+### Campos `url-global`, `pagina-inicial` e `favorito`
 
 Os três campos são opcionais e definem o que **Prisma: Acessar a URL global**, **Abrir a página inicial** e **Abrir o favorito** abrem:
 
-| Elemento | `acessar` | `pagina-inicial` e `favorito` |
+| Elemento | `url-global` | `pagina-inicial` e `favorito` |
 | --- | --- | --- |
 | Prisma | Sim | Sim |
 | [Pesquisa nativa](README-pesquisa-nativa.md) | Não | Sim, também para os botões da própria pesquisa |
@@ -218,18 +218,20 @@ Os três campos são opcionais e definem o que **Prisma: Acessar a URL global**,
 
 Para os atalhos, vale o elemento Prisma da nota marcada. Se `pagina-inicial` ou `favorito` faltar nele, vale o campo da primeira Pesquisa nativa da mesma nota que o tiver. Os botões de uma pesquisa usam sempre os campos dela.
 
-Com `nenhum` ou vazio, o campo é ignorado. O campo `acessar` só aceita link externo com protocolo, como `https://`.
+Com `nenhum` ou vazio, o campo é ignorado. O campo `url-global` só aceita link externo com protocolo, como `https://`. O nome antigo dele, `acessar`, continua aceito. Se os dois estiverem no elemento, vale `url-global`.
 
-### Campo `executar`
+### Campo `acao`
 
-Define o que acontece no clique do botão Prisma da barra lateral, no comando **Prisma: Executar** e no link `obsidian://prisma`, quando há uma nota marcada:
+Define o que acontece no clique do botão Prisma da barra lateral, no comando **Prisma: Ação** e no link `obsidian://prisma`, quando há uma nota marcada:
 
-| `executar` | O que faz |
+| `acao` | O que faz |
 | --- | --- |
 | `configurar`, vazio ou sem o campo | Abre a nota Prisma |
 | `nenhum` | Nada |
 | Link interno, como `[[Minha nota]]` | Abre a nota |
 | Link externo, como `https://pedromx.com` | Abre o endereço |
+
+O nome antigo do campo, `executar`, continua aceito. Se os dois estiverem no elemento, vale `acao`.
 
 ### Links para os atalhos
 
@@ -237,20 +239,20 @@ Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em 
 
 | Link | O que faz |
 | --- | --- |
-| `obsidian://prisma` ou `obsidian://prisma?executar` | **Prisma: Executar** |
-| `obsidian://prisma?acessar` | **Prisma: Acessar a URL global** |
+| `obsidian://prisma` ou `obsidian://prisma?acao` | **Prisma: Ação** |
+| `obsidian://prisma?url-global` | **Prisma: Acessar a URL global** |
 | `obsidian://prisma?pagina-inicial` | Abre a página inicial |
 | `obsidian://prisma?favorito` | Abre o favorito |
 | `obsidian://prisma?nota1` a `obsidian://prisma?nota6` | Abre a nota dos campos `n1` a `n6` |
 | `obsidian://prisma?url1` a `obsidian://prisma?url6` | Abre a URL dos campos `u1` a `u6` |
 
-Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre.
+Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre. Os links antigos `?acessar` e `?executar` continuam funcionando.
 
 ### Botões da barra lateral
 
 Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões de lugar.
 
-Três desses botões são opcionais e vêm ocultos: Página inicial, Favorito e Acessar a URL global. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `acessar` tem um: com `acessar: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir:
+Três desses botões são opcionais e vêm ocultos: Página inicial, Favorito e Acessar a URL global. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir:
 
 - No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
 - No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
