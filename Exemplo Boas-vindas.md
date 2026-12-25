@@ -11,7 +11,6 @@ perfil: nenhum
 icone: sol
 texto: **Boas-vindas**
 trecho: nenhum
-comportamento: nenhum
 recuo: 0
 escala: 150%-125%
 data: falso

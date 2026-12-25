@@ -10,6 +10,7 @@ Transforme uma nota diária, um índice ou um painel no ponto de partida do seu 
 - **Criar uma entrada para o seu cofre.** Monte um Boas-vindas com texto, ícone, imagens e setas de navegação. Use um trecho mais curto quando o espaço apertar.
 - **Acessar seus destinos favoritos.** Reúna a página inicial, notas e URLs em botões e atalhos. Marque uma nota com a caixa de seleção `prisma` para torná-la o destino do comando **Prisma: Executar**.
 - **Copiar seções com precisão.** Copie o conteúdo, apenas o título, a seção completa ou a seção com suas subseções. A cópia também pode ser colada como texto simples.
+- **Saber quando cada nota nasceu e mudou.** Dê às notas novas uma tag, a data de criação e outras propriedades, e deixe o Prisma atualizar a data e a hora da última alteração.
 - **Escolher onde começar a escrever.** Defina em que linha o cursor deve ficar ao abrir uma nota, como o início, o fim ou uma seção específica.
 - **Adicionar um relógio à nota.** Mostre a hora e a data com um relógio transparente, formato e fuso horário configuráveis.
 
@@ -55,34 +56,45 @@ pagina-inicial: [[Minha página inicial]]
 
 Outros comandos úteis:
 
-- **Prisma: Executar** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção. Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
+- **Prisma: Executar** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção, ou o destino do campo [`executar`](#campo-executar). Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
 - **Prisma: Exibir ou ocultar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, mantidos ou ocultando.
 - **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota. Os dois comandos gravam a escolha na [nota Prisma](#nota-prisma).
-- **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
+- **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`acessar`](#campos-acessar-pagina-inicial-e-favorito) do elemento Prisma da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada.
-- **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos `pagina-inicial` e `favorito` dos elementos da nota marcada.
+- **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos [`pagina-inicial` e `favorito`](#campos-acessar-pagina-inicial-e-favorito) da nota marcada.
 - **Prisma: Abrir a primeira nota** até a sexta e **Acessar a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
 
 ### Nota Prisma
 
-Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Executar**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada e com o elemento Prisma:
+Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Executar**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada, as outras [propriedades do Prisma](#ícones-das-propriedades) e o elemento Prisma:
 
 ````markdown
+---
+tags: configurar
+copiar: true
+posicionar: 0
+data: 2026-12-25
+modificado: 2026-12-25T11:36:00
+prisma: true
+---
 ```prisma
 perfil: nenhum
 recuo: 0
 escala: 150%-125%
-tag: nenhum
+data: falso
+propriedades: tags, copiar, posicionar, data, modificado
+tags: rascunho
 copiar: 1
 posicionar: 0
-propriedades: falso
-data: verdadeiro
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
 acessar: https://community.obsidian.md/plugins/prisma
+executar: configurar
 ```
 ````
+
+Em `data` e `modificado` entram o dia e a hora da criação. Com esse padrão, toda nota nova recebe a tag `rascunho` e as outras quatro propriedades. Para não adicionar nada, use `propriedades: nenhum`.
 
 Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
 
@@ -106,20 +118,21 @@ O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão d
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
 - **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Como nos outros elementos, você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
 
-Ele aceita somente estes campos, todos opcionais:
+Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera um aviso:
 
 - `perfil`: copia a configuração de [outro elemento Prisma](#perfil-do-elemento-prisma). O padrão é `nenhum`.
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
-- `tag`: uma tag, sem espaços, que toda nota nova recebe, como `projeto` ou `projeto/ideia`. O padrão é `nenhum`, que não adiciona nada. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
+- `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, mostra acima do ícone a data da propriedade `data` da nota, como no [Boas-vindas](README-boas-vindas.md#data). Sem o campo, vale `falso`.
+- `propriedades`: a lista do que toda nota nova recebe: `tags`, `copiar`, `posicionar`, `data` e `modificado`, separados por vírgula, ou `nenhum`. Sem o campo, nada é adicionado. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
+- `tags`: a tag, sem espaços, usada nas notas novas quando `tags` está em `propriedades`, como `projeto` ou `projeto/ideia`. Com `nenhum`, vazio ou sem o campo, nenhuma tag é adicionada.
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
-- `propriedades`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe as propriedades `copiar` e `posicionar` com os valores deste elemento. O padrão é `falso`. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
-- `data`: `verdadeiro` ou `falso`. Com `verdadeiro`, toda nota nova recebe a propriedade `data` com a [data de criação](#data). Sem o campo, vale `falso`.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
-- `pagina-inicial`, `favorito` e `acessar`: os destinos dos atalhos.
+- `pagina-inicial`, `favorito` e `acessar`: os [destinos dos atalhos](#campos-acessar-pagina-inicial-e-favorito).
+- `executar`: o que o botão Prisma e o comando **Prisma: Executar** fazem. O padrão é `configurar`. Veja [Campo `executar`](#campo-executar).
 
-`recuo` e `escala` funcionam como no [Boas-vindas](README-boas-vindas.md) e vêm na nota criada pelo Prisma com os valores padrão. Os campos `data` e `menu` vêm como `verdadeiro`, `propriedades` vem como `falso` e `tag`, como `nenhum`.
+`recuo`, `escala` e `data` funcionam como no [Boas-vindas](README-boas-vindas.md).
 
 Se a nota tiver mais de um elemento Prisma, vale, para cada campo, o primeiro elemento que o tiver.
 
@@ -132,7 +145,7 @@ O `perfil` funciona como nos outros elementos. Dê um nome ao elemento que serve
 perfil: perfil
 copiar: 2
 posicionar: 10
-data: verdadeiro
+propriedades: data, modificado
 ```
 ````
 
@@ -150,14 +163,15 @@ Um perfil válido copia toda a configuração do modelo, e os botões de copiado
 
 ### Propriedades nas notas novas
 
-Os campos `tag`, `propriedades` e `data` do elemento Prisma da nota marcada definem o que cada nota criada no Obsidian recebe, nesta ordem:
+O campo `propriedades` do elemento Prisma da nota marcada lista o que cada nota criada no Obsidian recebe, na ordem da lista:
 
-| Propriedade | Quando é adicionada | Valor |
-| --- | --- | --- |
-| `tags` | `tag` com uma tag válida, se a nota ainda não tiver nenhuma tag | A tag do campo |
-| `copiar` | `propriedades: verdadeiro` | Conforme o `copiar` do elemento, na tabela abaixo |
-| `posicionar` | `propriedades: verdadeiro` | O valor de `posicionar` do elemento, exceto `999`, que não vale em notas |
-| `data` | `data: verdadeiro` | O dia da criação |
+| Propriedade | Valor na nota nova |
+| --- | --- |
+| `tags` | A tag do campo `tags` do elemento, se a nota ainda não tiver nenhuma tag. Com `nenhum` ou vazio, nem a propriedade é adicionada |
+| `copiar` | Conforme o campo `copiar` do elemento, na tabela abaixo |
+| `posicionar` | O valor do campo `posicionar` do elemento, exceto `999`, que não vale em notas |
+| `data` | O [dia da criação](#data) |
+| `modificado` | O dia e a hora da criação, [atualizados a cada edição](#modificado) |
 
 | `copiar` do elemento | Propriedade `copiar` na nota nova |
 | --- | --- |
@@ -167,8 +181,8 @@ Os campos `tag`, `propriedades` e `data` do elemento Prisma da nota marcada defi
 | `20` | Número `2` |
 | `0` | Número `0` |
 
-- Os valores de `copiar` e `posicionar` são os do momento da criação. Depois disso, você pode trocar ou remover as propriedades: mudar o elemento não altera as notas que já existem.
-- As propriedades entram logo depois da criação. As que já estiverem preenchidas, como as de um modelo, são mantidas. As vazias são preenchidas. Se a nota já nascer com uma tag, nas propriedades ou no texto, a tag do elemento não entra.
+- Cada propriedade só é adicionada se a nota ainda não a tiver. As que já estiverem preenchidas, como as de um modelo, são mantidas. As vazias são preenchidas. Se a nota já nascer com uma tag, nas propriedades ou no texto, a tag do elemento não entra.
+- Os valores são os do momento da criação. Depois disso, você pode trocar ou remover as propriedades: mudar o elemento não altera as notas que já existem. Só `modificado` continua sendo atualizado.
 - Notas que já existiam, que chegam por sincronização ou que são copiadas para o cofre por fora do Obsidian não são alteradas.
 - Notas criadas na pasta de modelos do Obsidian ou do Templater também não são alteradas.
 
@@ -176,30 +190,46 @@ A tag não pode ter espaços nem ser só números.
 
 #### Data
 
-Com `data: verdadeiro`, cada nota criada no Obsidian recebe a propriedade `data` com o dia da criação, como `2026-12-23`. Para desligar, use `data: falso`, remova o campo ou desmarque a nota.
+Com `data` em `propriedades`, cada nota criada no Obsidian recebe a propriedade `data` com o dia da criação, como `2026-12-23`.
 
 - Uma nota diária criada para outro dia, como ontem ou amanhã, recebe a data do dia dela. Ela é reconhecida pela pasta e pelo formato definidos no plugin nativo Notas diárias, que precisa estar ativo.
 
-Para mostrar a data na nota, use o campo `data` do [Boas-vindas](README-boas-vindas.md#data).
+Para mostrar a data na nota, use o campo `data` do elemento Prisma ou do [Boas-vindas](README-boas-vindas.md#data).
+
+#### Modificado
+
+A propriedade `modificado` guarda o dia e a hora da última alteração da nota, como `2026-12-25T11:36:00`, no horário do aparelho. O Prisma a atualiza alguns segundos depois que você para de editar ou ao sair da nota. Se você fechar o Obsidian logo depois de editar, a hora dessa última edição pode não entrar.
+
+- Vale para toda nota que tenha a propriedade, inclusive as em que você a adicionou à mão, vazia ou com uma data. Não depende da nota Prisma. Para parar de atualizar uma nota, remova a propriedade dela.
+- Notas sem a propriedade nunca são alteradas, e abrir uma nota sem mudar nada também não a altera.
+- Mudanças que chegam por sincronização ou feitas fora do Obsidian não contam. Os links que o Obsidian corrige em notas fechadas, ao renomear outra nota, também não.
+- Um valor que não é uma data, como um texto, é mantido. Notas na pasta de modelos não são atualizadas.
+- Enquanto o cursor estiver em uma propriedade da nota, a atualização espera você sair dela.
 
 ### Campos `acessar`, `pagina-inicial` e `favorito`
 
-Os três campos são opcionais e podem ser usados em todos os elementos: Prisma, Pesquisa nativa, Boas-vindas e Relógio transparente. Eles definem o que **Prisma: Acessar a URL global**, **Abrir a página inicial** e **Abrir o favorito** abrem:
+Os três campos são opcionais e definem o que **Prisma: Acessar a URL global**, **Abrir a página inicial** e **Abrir o favorito** abrem:
 
-````markdown
-```relogio-transparente
-fuso: UTC-03:00
-acessar: [Pedro Azevedo](https://pedromx.com)
-pagina-inicial: [[Minha página inicial]]
-```
-````
+| Elemento | `acessar` | `pagina-inicial` e `favorito` |
+| --- | --- | --- |
+| Prisma | Sim | Sim |
+| [Pesquisa nativa](README-pesquisa-nativa.md) | Não | Sim, também para os botões da própria pesquisa |
+| [Boas-vindas](README-boas-vindas.md) e [Relógio transparente](README-relogio-transparente.md) | Não | Não |
 
-Se a nota marcada tiver o mesmo campo em mais de um elemento, a ordem para cada campo é:
-
-1. O primeiro elemento Prisma que tiver o campo, em qualquer lugar da nota.
-2. O campo que estiver na linha mais alta entre os outros elementos.
+Para os atalhos, vale o elemento Prisma da nota marcada. Se `pagina-inicial` ou `favorito` faltar nele, vale o campo da primeira Pesquisa nativa da mesma nota que o tiver. Os botões de uma pesquisa usam sempre os campos dela.
 
 Com `nenhum` ou vazio, o campo é ignorado. O campo `acessar` só aceita link externo com protocolo, como `https://`.
+
+### Campo `executar`
+
+Define o que acontece no clique do botão Prisma da barra lateral, no comando **Prisma: Executar** e no link `obsidian://prisma`, quando há uma nota marcada:
+
+| `executar` | O que faz |
+| --- | --- |
+| `configurar`, vazio ou sem o campo | Abre a nota Prisma |
+| `nenhum` | Nada |
+| Link interno, como `[[Minha nota]]` | Abre a nota |
+| Link externo, como `https://pedromx.com` | Abre o endereço |
 
 ### Links para os atalhos
 
@@ -278,9 +308,10 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 | --- | --- |
 | `prisma` | Pirâmide |
 | `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
-| `copiar`, número | Calendário com `×` em `0`, `−` em `1` e `✓` em `2` |
+| `copiar`, número | Páginas com `×` em `0`, `−` em `1` e `✓` em `2` |
 | `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim (com barra em `9`, sem barra em `8` e só a ponta em `7`), `H1` a `H6` nos cabeçalhos e sinal de proibido em `99`, vazio ou inválido |
-| `data` | Calendário com `✓` |
+| `data` | Calendário |
+| `modificado` | Quadrado com lápis |
 
 ### Posicionamento
 

@@ -42,7 +42,6 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 | `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | Página do Prisma na comunidade Obsidian |
 | `n1` a `n6` | Notas dos botões `n1` a `n6`, somente links internos | Necessário se o botão estiver em `elementos` |
 | `u1` a `u6` | Endereços dos botões `u1` a `u6`, somente links externos | Necessário se o botão estiver em `elementos` |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL global**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
 
 O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.
@@ -161,7 +160,7 @@ Estes outros botões podem ser acrescentados à lista:
 
 - `h1` e `h6` filtram os cabeçalhos desses níveis.
 - `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
-- `acessar` abre o mesmo link do comando **Prisma: Acessar a URL global**. O campo `acessar:` da própria pesquisa não muda o destino do botão.
+- `acessar` abre o mesmo link do comando **Prisma: Acessar a URL global**. O destino é definido somente no [elemento Prisma](README.md#campos-acessar-pagina-inicial-e-favorito).
 - `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
 
 ```text
