@@ -20,7 +20,6 @@ perfil: nenhum
 icone: sol
 texto: **Boas-vindas**
 trecho: nenhum
-comportamento: nenhum
 recuo: 0
 escala: 150%-125%
 data: falso
@@ -46,10 +45,6 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`: tamanho do ícone e das imagens | `150%-125%` |
 | `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
 | `data` | `verdadeiro` ou `falso`: mostra acima do ícone a [data da nota](#data) | `falso` |
-| `acessar` | Opcional: link externo aberto por **Prisma: Acessar a URL global**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue o primeiro link da nota |
-| `pagina-inicial` | Opcional: destino de **Prisma: Abrir a página inicial**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
-| `favorito` | Opcional: destino de **Prisma: Abrir o favorito**, descrito no [README do Prisma](README.md#campos-acessar-pagina-inicial-e-favorito) | Segue os outros elementos da nota |
-| `comportamento` | Aceito por compatibilidade, sem efeito. Use a propriedade `posicionar`, descrita no [README do Prisma](README.md#posicionamento) | Sem efeito |
 
 Os campos não podem se repetir. `recuo`, `escala`, `setas` e `data` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
 

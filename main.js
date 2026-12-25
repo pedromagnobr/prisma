@@ -184,7 +184,7 @@ function silenceHoverHints(root) {
     element.removeAttribute('aria-label');
   }
 }
-function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'acessar', 'pagina-inicial', 'favorito', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 'u' + number])], ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'acessar', 'pagina-inicial', 'favorito', 'n1-6', 'u1-6']); }
+function configFields(source) { return ProfileSettings.fields(source, ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'pagina-inicial', 'favorito', ...[1, 2, 3, 4, 5, 6].flatMap(number => ['n' + number, 'u' + number])], ['perfil', 'elementos', 'texto', 'trecho', 'invertido', 'foco', 'pagina-inicial', 'favorito', 'n1-6', 'u1-6']); }
 function boxText(source) {
   return configFields(source).texto || DEFAULT_TEXT;
 }
@@ -313,7 +313,6 @@ function boxElements(source) {
 const profileValue = ProfileSettings.value;
 function boxOptions(source, configPath = '') {
   const fields = configFields(source);
-  validateAccess(fields);
   for (const element of boxElements(source)) if (/^[nu][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
   const placeholder = fields.texto || DEFAULT_TEXT;
   const shortPlaceholder = ProfileSettings.shortText(placeholder, ProfileSettings.alternativeText(fields.trecho));
@@ -522,7 +521,7 @@ function displayedHeading(markdown) {
   return normalize(plainText(markdown.replace(/\[\[([^\]]+)\]\]/g, (_, value) => value.includes('|') ? value.slice(value.indexOf('|') + 1) : value))).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 function navigationTarget(source, field) {
-  let target = (field === 'executar' ? ProfileSettings.fields(source, ['executar']) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
+  let target = (['acessar', 'executar'].includes(field) ? ProfileSettings.fields(source, [field]) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
   const missingMessage = /^[nu][1-6]$/.test(field) ? 'Configure o campo ' + field + '.' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
   if (!target) throw new Error(missingMessage);
   const wiki = target.match(/^\[\[([^]+)\]\]$/);
@@ -539,13 +538,17 @@ function navigationTarget(source, field) {
   if (/^n[1-6]$/.test(field) && scheme) throw new Error('O campo ' + field + ': aceita somente link interno.');
   return { kind: scheme ? 'external' : 'internal', target };
 }
+function opensPrismaNote(value) { return !value || value.toLocaleLowerCase('pt-BR') === 'configurar'; }
 function validateAccess(fields) {
-  for (const field of ['acessar', 'executar']) if (ProfileSettings.alternativeText(fields[field])) navigationTarget(field + ': ' + fields[field], field);
+  for (const field of ['acessar', 'executar']) {
+    if (!ProfileSettings.alternativeText(fields[field]) || field === 'executar' && opensPrismaNote(fields[field])) continue;
+    navigationTarget(field + ': ' + fields[field], field);
+  }
 }
 function accessLabel(source) {
   try {
     if (navigationTarget(source, 'acessar').kind !== 'external') return '';
-    return /^\[([^\]]*)\]\(/.exec(configFields(source).acessar)?.[1].replace(/[*`~]/g, '').trim() || '';
+    return /^\[([^\]]*)\]\(/.exec(ProfileSettings.fields(source, ['acessar']).acessar)?.[1].replace(/[*`~]/g, '').trim() || '';
   } catch (_) { return ''; }
 }
 function configuredSearchLinks(source) {
@@ -3032,7 +3035,7 @@ function folderNeighbours(file) {
   for (let step = position + 1; !neighbours[1] && step < folders.length; step++) neighbours[1] = folderNotes(folders[step])[0] || null;
   return neighbours;
 }
-module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, opensPrismaNote, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -3047,12 +3050,11 @@ const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Jul
 const pad = value => String(value).padStart(2, "0");
 
 const profileValue = ProfileSettings.value;
-function rawOptions(source) { return ProfileSettings.fields(source, ["perfil", "linhas", "ajuste", "formato", "fuso", "acessar", "pagina-inicial", "favorito"]); }
+function rawOptions(source) { return ProfileSettings.fields(source, ["perfil", "linhas", "ajuste", "formato", "fuso"]); }
 function parseOptions(source, configPath = "") {
   const raw = rawOptions(source);
-  const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil", "linhas", "acessar", "pagina-inicial", "favorito"].includes(key));
-  if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas perfil, linhas, ajuste, formato, fuso, acessar, pagina-inicial e favorito.`);
-  SearchPlugin.nativeTools.validateAccess(raw);
+  const unknown = Object.keys(raw).find(key => !["fuso", "formato", "ajuste", "perfil", "linhas"].includes(key));
+  if (unknown) throw new Error(`Configuração inválida: ${unknown}. Use apenas perfil, linhas, ajuste, formato e fuso.`);
   const linhas = (raw.linhas ?? "verdadeiro").toLocaleLowerCase("pt-BR");
   if (linhas !== "verdadeiro" && linhas !== "falso") throw new Error("Use verdadeiro ou falso.");
   const formato = raw.formato || "24h";
@@ -3270,7 +3272,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\ncomportamento: nenhum\nrecuo: 0\nescala: 150%-125%\ndata: falso\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ndata: falso\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...Object.fromEntries(Object.entries(SearchPlugin.nativeTools.icons).filter(([name]) => !/^[nu][1-6]$/.test(name))),
@@ -3283,7 +3285,8 @@ const DRAWINGS = {
   lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
 };
 
-function fields(source) { return ProfileSettings.fields(source, ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'comportamento', 'recuo', 'setas', 'data', 'escala', 'trecho', 'acessar', 'pagina-inicial', 'favorito']); }
+const WELCOME_FIELDS = ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'recuo', 'setas', 'data', 'escala', 'trecho'];
+function fields(source) { return ProfileSettings.fields(source, [...WELCOME_FIELDS, 'comportamento'], WELCOME_FIELDS); }
 const profileValue = ProfileSettings.value;
 const DATE_WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const DATE_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -3298,7 +3301,6 @@ function noteDate(properties) {
 }
 function options(source, configPath = '') {
   const raw = fields(source);
-  SearchPlugin.nativeTools.validateAccess(raw);
   const icon = (raw.icone || 'sol').toLowerCase();
   if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, sol, lua, leitura, edicao, cafe, cha, nota, URL, cofre, relogio ou um ícone da pesquisa nativa sem numeração.');
   const insets = /^([0-3])(?:-([0-3]))?$/.exec(raw.recuo ?? '0');
@@ -3945,23 +3947,28 @@ const PRISMA_ACCESS_RIBBON = 'Acessar';
 const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const PRISMA_LANGUAGE = 'prisma';
-const PRISMA_ELEMENTS = ['pesquisa-nativa', 'boas-vindas', 'relogio-transparente'];
 const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'acessar'];
-const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala'];
+const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala', 'data'];
 const PRISMA_COPY_FIELD = 'copiar';
 const PRISMA_POSITION_FIELD = 'posicionar';
 const PRISMA_DATE_FIELD = 'data';
-const PRISMA_TAG_FIELD = 'tag';
+const PRISMA_MODIFIED_FIELD = 'modificado';
+const PRISMA_TAG_FIELD = 'tags';
+const PRISMA_OLD_TAG_FIELD = 'tag';
 const PRISMA_PROPERTIES_FIELD = 'propriedades';
-const PRISMA_NOTE_FIELDS = [PRISMA_TAG_FIELD, PRISMA_PROPERTIES_FIELD, PRISMA_DATE_FIELD];
-const PRISMA_TAG_PROPERTY = 'tags';
+const PRISMA_NOTE_PROPERTIES = [PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD, PRISMA_MODIFIED_FIELD];
 const PRISMA_TAG_VALUE = /^(?!\d+$)[^\u2000-\u206F\u2E00-\u2E7F'!"#$%&()*+,.:;<=>?@^`{|}~[\]\\\s]+$/;
 const PRISMA_MENU_FIELD = 'menu';
 const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
-const PRISMA_BLOCK_FIELDS = ['perfil', ...PRISMA_LAYOUT_FIELDS, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_PROPERTIES_FIELD, PRISMA_DATE_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS];
+const PRISMA_MODIFIED_DELAY = 3000;
+const PRISMA_MOMENT_VALUE = /^(?:null|~|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)$/i;
+const PRISMA_BLOCK_FIELDS = ['perfil', ...PRISMA_LAYOUT_FIELDS, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS, 'executar'];
+const twoDigits = value => String(value).padStart(2, '0');
+const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
+const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }) => '---\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\ntag: nenhum\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\npropriedades: falso\ndata: verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: true\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\ndata: falso\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -3982,7 +3989,6 @@ const SAVED_POSITIONS = ['999', '9', '1', '10', '0'];
 const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Copiadores mantidos', 0: 'Ocultando copiadores' };
 const COPY_TITLES = Object.values(COPY_LABELS);
 const COPY_ICONS = { 1: 'copy-minus', 2: 'copy-check', 0: 'copy-x' };
-const COPY_NUMBER_ICONS = { 1: 'calendar-minus', 2: 'calendar-check', 0: 'calendar-x' };
 const PRISMA_CONTROLS = {
   [PRISMA_COPY_FIELD]: { standard: '1', next: { 1: '2', 2: '0', 0: '1', 10: '20', 20: '0' }, pattern: /^(?:[012]|10|20)$/ },
   [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
@@ -4006,15 +4012,38 @@ const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => 
   ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
   ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
 ].map(positionLabel)]);
-function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, 'executar', 'abrir'], PRISMA_BLOCK_FIELDS); }
+function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_TAG_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
+function notePropertyNames(value) {
+  const names = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  if (!names.length || names.length === 1 && ['nenhum', 'falso'].includes(names[0])) return [];
+  if (names.length === 1 && names[0] === 'verdadeiro') return [PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD];
+  for (const [index, name] of names.entries()) {
+    if (!PRISMA_NOTE_PROPERTIES.includes(name)) throw Error('Use em propriedades: ' + PRISMA_NOTE_PROPERTIES.slice(0, -1).join(', ') + ' e ' + PRISMA_NOTE_PROPERTIES.at(-1) + ', separadas por vírgula, ou somente nenhum.');
+    if (names.indexOf(name) !== index) throw Error('Propriedade repetida em propriedades: ' + name + '.');
+  }
+  return names;
+}
+function stampModified(text, value) {
+  const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
+  if (!frontmatter) return text;
+  const start = text.indexOf('\n') + 1, block = text.slice(start, frontmatter[0].length);
+  const property = /^((["']?)modificado\2[ \t]*:)(?:[ \t]+([^\r\n]*))?(?=\r?\n([^\r\n]*))/im.exec(block);
+  if (!property) return text;
+  const current = (property[3] || '').replace(/(?:^|[ \t]+)#.*$/, '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();
+  if (current ? !PRISMA_MOMENT_VALUE.test(current) : /^(?:[ \t]+\S|-[ \t])/.test(property[4])) return text;
+  const from = start + property.index;
+  return text.slice(0, from) + property[1] + ' ' + value + text.slice(from + property[0].length);
+}
 function prismaOptions(source, configPath = '') {
   const fields = prismaFields(source);
   SearchPlugin.nativeTools.validateAccess(fields);
   if (fields[PRISMA_COPY_FIELD] && !PRISMA_CONTROLS[PRISMA_COPY_FIELD].pattern.test(fields[PRISMA_COPY_FIELD])) throw Error('Use copiar: 0 para ocultar, 1 ou 10 para exibir e 2 ou 20 para manter os copiadores.');
   if (fields[PRISMA_POSITION_FIELD] && !PRISMA_CONTROLS[PRISMA_POSITION_FIELD].pattern.test(fields[PRISMA_POSITION_FIELD])) throw Error('Use em posicionar um dos números do README, como 0, 9, 1, 10 ou 999.');
-  const tag = ProfileSettings.alternativeText(fields[PRISMA_TAG_FIELD]);
-  if (tag && !PRISMA_TAG_VALUE.test(tag)) throw Error('Use em tag uma tag válida, sem espaços, como projeto ou projeto/ideia, ou nenhum.');
-  for (const field of [PRISMA_PROPERTIES_FIELD, PRISMA_DATE_FIELD]) if (!['verdadeiro', 'falso'].includes((fields[field] ?? 'falso').toLowerCase())) throw Error('Use ' + field + ': verdadeiro ou ' + field + ': falso.');
+  for (const field of [PRISMA_TAG_FIELD, PRISMA_OLD_TAG_FIELD]) {
+    const tag = ProfileSettings.alternativeText(fields[field]);
+    if (tag && !PRISMA_TAG_VALUE.test(tag)) throw Error('Use em ' + field + ' uma tag válida, sem espaços, como projeto ou projeto/ideia, ou nenhum.');
+  }
+  notePropertyNames(fields[PRISMA_PROPERTIES_FIELD]);
   const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
   if (!['verdadeiro', 'falso'].includes(menu)) throw Error('Use menu: verdadeiro ou menu: falso.');
   const layout = Object.fromEntries(PRISMA_LAYOUT_FIELDS.filter(field => field in fields).map(field => [field, fields[field]]));
@@ -4044,7 +4073,7 @@ function positionIcon(value) {
   if (number === 9) return 'arrow-down-to-line';
   return 'heading-' + String(number)[0];
 }
-const PRISMA_PROPERTIES = ['prisma', PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD].map(key => '.metadata-property[data-property-key="' + key + '"]').join(', ');
+const PRISMA_PROPERTIES = ['prisma', PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD, PRISMA_MODIFIED_FIELD].map(key => '.metadata-property[data-property-key="' + key + '"]').join(', ');
 function propertyState(property) {
   const holder = property.querySelector('.metadata-property-value');
   const checkbox = holder?.querySelector('input[type="checkbox"]');
@@ -4053,18 +4082,20 @@ function propertyState(property) {
   const type = property.getAttribute('data-property-type');
   const numeric = type ? type === 'number' : !!input?.matches('input[type="number"], .metadata-input-number');
   const text = (input?.value ?? input?.textContent ?? holder?.textContent ?? '').trim().replace(',', '.');
-  switch (property.getAttribute('data-property-key')) {
+  const key = property.getAttribute('data-property-key');
+  switch (key) {
     case 'prisma': return { icon: 'pyramid', active: typeof checked === 'boolean' };
-    case PRISMA_DATE_FIELD: {
+    case PRISMA_DATE_FIELD:
+    case PRISMA_MODIFIED_FIELD: {
       const date = holder?.querySelector('.date-input');
       const active = date ? date.getAttribute('aria-invalid') !== 'true' && !date.querySelector('.date-input-placeholder')
         : !!text && (!!input?.matches('input[type="date"], input[type="datetime-local"]') || !!WelcomePlugin.noteDate({ data: text }));
-      return { icon: 'calendar-check', active };
+      return { icon: key === PRISMA_DATE_FIELD ? 'calendar-days' : 'square-pen', active };
     }
     case PRISMA_POSITION_FIELD: return { icon: positionIcon(numeric ? text : ''), active: numeric && POSITION_VALUE.test(text) };
     default:
       if (typeof checked === 'boolean') return { icon: COPY_ICONS[checked ? 2 : 1], active: true };
-      return { icon: numeric && COPY_NUMBER_ICONS[text] || '', active: numeric && !!COPY_NUMBER_ICONS[text] };
+      return { icon: numeric && COPY_ICONS[text] || '', active: numeric && !!COPY_ICONS[text] };
   }
 }
 function updateProperty(property) {
@@ -4847,6 +4878,7 @@ module.exports = class Prisma extends Plugin {
   async writePrismaFields(block, values) {
     const file = this.app.vault.getAbstractFileByPath(block.path);
     if (!file) throw new Error('Nota não encontrada: ' + block.path + '.');
+    this.editedNotes.add(file);
     await this.app.vault.process(file, text => {
       const current = ProfileSettings.blocks(text, PRISMA_LANGUAGE).find(current => current.line === block.line);
       if (current?.source !== block.source) throw new Error('A nota ' + file.basename + ' mudou durante a gravação. Tente de novo.');
@@ -4928,7 +4960,7 @@ module.exports = class Prisma extends Plugin {
       const file = await create.apply(this, arguments);
       if (plugin.newNotes && file?.extension === 'md' && !options?.ctime && !options?.mtime) {
         const now = new Date();
-        const date = SearchPlugin.nativeTools.dailyNoteDate(plugin.app, file.path) || [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+        const date = SearchPlugin.nativeTools.dailyNoteDate(plugin.app, file.path) || localDay(now);
         plugin.newNotes.set(file, { date, time: now.getTime() });
         schedule(file, date);
       }
@@ -4958,20 +4990,28 @@ module.exports = class Prisma extends Plugin {
     });
   }
   async newNoteProperties(page, date) {
-    const value = async field => {
-      const configured = await this.prismaField(page, field);
-      return configured ? ProfileSettings.alternativeText(prismaValue(configured.line, field)) : '';
+    const read = file => this.app.vault.cachedRead(file);
+    const blocks = await this.prismaBlocks(await read(page), page.path, read);
+    const configured = (...fields) => {
+      for (const { source } of blocks) for (const field of fields) {
+        const line = prismaLine(source, field);
+        if (line) return { field, value: prismaValue(line, field) };
+      }
+      return {};
     };
-    const active = async field => (await value(field)).toLowerCase() === 'verdadeiro';
-    const properties = [], tag = await value(PRISMA_TAG_FIELD);
-    if (PRISMA_TAG_VALUE.test(tag)) properties.push([PRISMA_TAG_PROPERTY, [tag]]);
-    if (await active(PRISMA_PROPERTIES_FIELD)) {
-      const config = await this.readPrismaConfig(file => this.app.vault.cachedRead(file)), copy = config[PRISMA_COPY_FIELD];
-      properties.push([PRISMA_COPY_FIELD, copy === '1' || copy === '2' ? copy === '2' : Number(copy[0])]);
-      if (POSITION_VALUE.test(config[PRISMA_POSITION_FIELD])) properties.push([PRISMA_POSITION_FIELD, Number(config[PRISMA_POSITION_FIELD])]);
-    }
-    if (await active(PRISMA_DATE_FIELD)) properties.push([PRISMA_DATE_FIELD, date]);
-    return properties;
+    const list = configured(PRISMA_PROPERTIES_FIELD).value, tag = configured(PRISMA_TAG_FIELD, PRISMA_OLD_TAG_FIELD);
+    const names = notePropertyNames(list), config = await this.readPrismaConfig(read);
+    if (tag.field === PRISMA_OLD_TAG_FIELD && /^(?:verdadeiro|falso)?$/i.test(list || '')) names.unshift(PRISMA_TAG_FIELD);
+    const copy = config[PRISMA_COPY_FIELD], position = config[PRISMA_POSITION_FIELD];
+    const tagName = ProfileSettings.alternativeText(tag.value);
+    const values = {
+      [PRISMA_TAG_FIELD]: PRISMA_TAG_VALUE.test(tagName) ? [tagName] : undefined,
+      [PRISMA_COPY_FIELD]: copy === '1' || copy === '2' ? copy === '2' : Number(copy[0]),
+      [PRISMA_POSITION_FIELD]: POSITION_VALUE.test(position) ? Number(position) : undefined,
+      [PRISMA_DATE_FIELD]: date,
+      [PRISMA_MODIFIED_FIELD]: localMoment(new Date())
+    };
+    return names.filter(name => values[name] !== undefined).map(name => [name, values[name]]);
   }
   async addNoteProperties(file, date) {
     const { vault, workspace, fileManager, metadataCache } = this.app;
@@ -4984,21 +5024,119 @@ module.exports = class Prisma extends Plugin {
     if (!this.newNotes || vault.getAbstractFileByPath(file.path) !== file) return;
     const keysOf = (properties, name) => Object.keys(properties || {}).filter(key => key.toLowerCase() === name);
     const tagged = !!require('obsidian').getAllTags(metadataCache.getFileCache(file) || {})?.length;
-    const filled = (properties, name) => name === PRISMA_TAG_PROPERTY && tagged || keysOf(properties, name).some(key => [properties[key]].flat().some(value => value !== null && value !== ''));
+    const filled = (properties, name) => name === PRISMA_TAG_FIELD && tagged || keysOf(properties, name).some(key => [properties[key]].flat().some(value => value !== null && value !== ''));
     const missing = properties => additions.filter(([name]) => !filled(properties, name));
     const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(await vault.read(file));
     if (frontmatter && !missing(require('obsidian').parseYaml(frontmatter[1])).length) return;
-    await fileManager.processFrontMatter(file, properties => {
-      for (const [name, addition] of missing(properties)) properties[keysOf(properties, name)[0] || name] = addition;
+    this.stampedNotes.add(file);
+    try {
+      await fileManager.processFrontMatter(file, properties => {
+        for (const [name, addition] of missing(properties)) properties[keysOf(properties, name)[0] || name] = addition;
+      });
+    } finally { this.stampedNotes.delete(file); }
+  }
+  watchNoteEdits() {
+    const { vault, workspace } = this.app, plugin = this, wrapped = {};
+    this.editedNotes = new WeakSet(); this.stampedNotes = new Set(); this.pendingNotes = new Map(); this.modifiedWrites = new Set();
+    const changed = (file, options) => {
+      if (!plugin.pendingNotes || file?.extension !== 'md' || options?.ctime || options?.mtime || plugin.stampedNotes.has(file)) return;
+      if (plugin.editedNotes.has(file) || workspace.getLeavesOfType('markdown').some(leaf => leaf.view.file === file)) plugin.scheduleModified(file, new Date());
+    };
+    for (const method of ['modify', 'append', 'process']) {
+      const inherited = !Object.hasOwn(vault, method), original = vault[method];
+      const write = async function (file, data, options) {
+        let different = true;
+        const args = [...arguments];
+        if (method === 'process') args[1] = text => {
+          const result = data(text);
+          different = result !== text;
+          return result;
+        };
+        const result = await original.apply(this, args);
+        if (different) changed(file, options);
+        return result;
+      };
+      wrapped[method] = { inherited, original, write };
+      vault[method] = write;
+    }
+    this.registerEvent(workspace.on('editor-change', (_editor, { file } = {}) => {
+      if (!file) return;
+      this.editedNotes.add(file);
+      const pending = this.pendingNotes?.get(file);
+      if (pending) this.scheduleModified(file, pending.date);
+    }));
+    const leave = () => {
+      const active = workspace.getActiveFile();
+      for (const file of [...this.pendingNotes?.keys() || []]) if (file !== active) this.writeModified(file, true);
+    };
+    for (const event of ['file-open', 'active-leaf-change', 'layout-change']) this.registerEvent(workspace.on(event, leave));
+    const stop = () => {
+      for (const { timer } of this.pendingNotes?.values() || []) clearTimeout(timer);
+      this.pendingNotes = null;
+    };
+    this.registerEvent(workspace.on('quit', tasks => {
+      stop();
+      if (this.modifiedWrites.size) tasks?.addPromise?.(Promise.all(this.modifiedWrites));
+    }));
+    this.register(() => {
+      stop();
+      for (const [method, { inherited, original, write }] of Object.entries(wrapped)) {
+        if (vault[method] !== write) continue;
+        if (inherited) delete vault[method];
+        else vault[method] = original;
+      }
     });
+  }
+  scheduleModified(file, date) {
+    clearTimeout(this.pendingNotes.get(file)?.timer);
+    const timer = setTimeout(() => this.writeModified(file), PRISMA_MODIFIED_DELAY);
+    this.pendingNotes.set(file, { date, timer });
+  }
+  writeModified(file, leaving) {
+    const write = this.stampNote(file, leaving).finally(() => this.modifiedWrites.delete(write));
+    this.modifiedWrites.add(write);
+    return write;
+  }
+  async stampNote(file, leaving = false) {
+    const pending = this.pendingNotes?.get(file);
+    if (!pending) return;
+    const { vault, workspace } = this.app;
+    const views = workspace.getLeavesOfType('markdown').map(leaf => leaf.view).filter(view => view.file === file);
+    if (!leaving && views.some(view => view.editor?.cm?.composing || view.containerEl.ownerDocument.activeElement?.closest('.metadata-container') && view.containerEl.contains(view.containerEl.ownerDocument.activeElement))) {
+      this.scheduleModified(file, pending.date);
+      return;
+    }
+    clearTimeout(pending.timer);
+    this.pendingNotes.delete(file);
+    if (vault.getAbstractFileByPath(file.path) !== file || this.isTemplateNote(file.path)) return;
+    const value = localMoment(pending.date);
+    this.stampedNotes.add(file);
+    try {
+      const editing = views.find(view => view.getMode?.() === 'source' && view.editor?.cm);
+      if (editing) {
+        const { cm } = editing.editor, before = cm.state.doc.toString(), after = stampModified(before, value);
+        if (after !== before) {
+          let from = 0, removed = before.length, added = after.length;
+          while (before[from] === after[from]) from++;
+          while (removed > from && added > from && before[removed - 1] === after[added - 1]) { removed--; added--; }
+          cm.dispatch({ changes: { from, to: removed, insert: after.slice(from, added) }, annotations: require('@codemirror/state').Transaction.addToHistory.of(false) });
+          editing.loadFrontmatter?.(after);
+        }
+      }
+      for (const view of views) await view.save?.();
+      const source = await vault.read(file);
+      if (stampModified(source, value) !== source) await vault.process(file, text => stampModified(text, value));
+    } catch (_) {
+    } finally { this.stampedNotes.delete(file); }
   }
   async prismaField(page, field) {
     const read = file => this.app.vault.cachedRead(file), source = await read(page);
     const blocks = await this.prismaBlocks(source, page.path, read);
-    if (field !== 'executar' && !PRISMA_NOTE_FIELDS.includes(field)) blocks.push(...ProfileSettings.blocks(source, PRISMA_ELEMENTS).map(block => ({ source: block.source, path: page.path })));
+    if (['pagina-inicial', 'favorito'].includes(field)) blocks.push(...ProfileSettings.blocks(source, 'pesquisa-nativa').map(block => ({ source: block.source, path: page.path })));
     for (const block of blocks) {
       const line = prismaLine(block.source, field);
-      if (line && ProfileSettings.alternativeText(prismaValue(line, field))) return { line, path: block.path };
+      const value = line && prismaValue(line, field);
+      if (field === 'executar' ? value : ProfileSettings.alternativeText(value)) return { line, value, path: block.path };
     }
     return null;
   }
@@ -5049,7 +5187,8 @@ module.exports = class Prisma extends Plugin {
     let file = this.refreshPrismaPage();
     if (file) {
       const field = await this.prismaField(file, 'executar');
-      if (field) return SearchPlugin.nativeTools.openAction(this.app, 'executar', field.line, field.path);
+      if (field && !ProfileSettings.alternativeText(field.value)) return;
+      if (field && !SearchPlugin.nativeTools.opensPrismaNote(field.value)) return SearchPlugin.nativeTools.openAction(this.app, 'executar', field.line, field.path);
     } else {
       this.prismaPageCreation ||= this.preparePrismaPage().finally(() => { this.prismaPageCreation = null; });
       ({ file } = await this.prismaPageCreation);
@@ -5063,7 +5202,7 @@ module.exports = class Prisma extends Plugin {
     if (PRISMA_FIELDS.includes(field)) {
       const configured = await this.prismaField(file, field);
       if (configured) return SearchPlugin.nativeTools.openAction(this.app, action, configured.line, configured.path);
-      throw new Error('Configure ' + field + ' em um elemento da nota marcada.');
+      throw new Error('Configure ' + field + ' no elemento Prisma ou na Pesquisa nativa da nota marcada.');
     }
     const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
     for (const block of ProfileSettings.blocks(await this.app.vault.cachedRead(file), 'pesquisa-nativa')) {
@@ -5100,7 +5239,7 @@ module.exports = class Prisma extends Plugin {
         const markdown = source.replace(/^\uFEFF?---[\t ]*\r?\n(?:[^\r\n]*\r?\n)*?---[\t ]*(?:\r?\n|$)/, '')
           .replace(/^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?\n([\s\S]*?)(^ {0,3}\1[`~]*[\t ]*(?:\r?\n|$)|(?![\s\S]))/gm, (block, fence, language, body, end) => {
             const element = language.trim();
-            if (!end || element !== PRISMA_LANGUAGE && !PRISMA_ELEMENTS.includes(element)) return '\n';
+            if (!end || ![PRISMA_LANGUAGE, 'pesquisa-nativa'].includes(element)) return '\n';
             const model = element === PRISMA_LANGUAGE ? inherited.get(body.replace(/\r\n/g, '\n').trim()) : null;
             if (model) body = model.source;
             const links = SearchPlugin.nativeTools.configuredSearchLinks(element === 'pesquisa-nativa' ? body : body.split(/\r?\n/).filter(line => /^[\t ]*(?:pagina-inicial|favorito)[\t ]*:/i.test(line)).join('\n'));
@@ -5528,6 +5667,7 @@ module.exports = class Prisma extends Plugin {
     this.setRibbonLabel(this.accessRibbon, PRISMA_ACCESS_COMMAND);
     this.updateAccessRibbon();
     this.watchNewNotes();
+    this.watchNoteEdits();
     this.updateNavigation();
     this.search = new SearchPlugin(this.app, this.manifest);
     this.clock = new ClockPlugin(this.app, this.manifest);
