@@ -3272,7 +3272,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ncalendario: data\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ncalendario: hoje\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...Object.fromEntries(Object.entries(SearchPlugin.nativeTools.icons).filter(([name]) => !/^[nu][1-6]$/.test(name))),
@@ -3287,6 +3287,8 @@ const DRAWINGS = {
 
 const CALENDAR_FIELD = 'calendario';
 const OLD_CALENDAR_FIELD = 'data';
+const CALENDAR_TODAY = 'hoje';
+const CALENDAR_CHECK = 60000;
 const WELCOME_FIELDS = ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'recuo', 'setas', CALENDAR_FIELD, 'escala', 'trecho'];
 function fields(source) { return ProfileSettings.fields(source, [...WELCOME_FIELDS, OLD_CALENDAR_FIELD, 'comportamento'], WELCOME_FIELDS); }
 const profileValue = ProfileSettings.value;
@@ -3312,7 +3314,7 @@ function options(source, configPath = '') {
   const arrows = (raw.setas ?? 'verdadeiro').toLowerCase();
   if (arrows !== 'verdadeiro' && arrows !== 'falso') throw Error('Use verdadeiro ou falso.');
   const oldDate = (raw[OLD_CALENDAR_FIELD] ?? 'falso').toLowerCase();
-  if (oldDate !== 'verdadeiro' && oldDate !== 'falso') throw Error('Use ' + CALENDAR_FIELD + ' com o nome de uma propriedade de data, como data ou modificado, ou nenhum.');
+  if (oldDate !== 'verdadeiro' && oldDate !== 'falso') throw Error('Use ' + CALENDAR_FIELD + ': hoje, o nome de uma propriedade de data, como data ou modificado, ou nenhum.');
   const calendar = (raw[CALENDAR_FIELD] ?? (oldDate === 'verdadeiro' ? 'data' : 'nenhum')).normalize('NFC').toLowerCase();
   const behaviorText = raw.comportamento?.toLowerCase();
   if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
@@ -3536,8 +3538,12 @@ class Welcome extends MarkdownRenderChild {
     this.refresh();
   }
   syncDate() {
-    const file = this.effectiveOptions?.date && this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
-    const parts = file ? noteDate(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter, this.effectiveOptions.date) : null;
+    const name = this.effectiveOptions?.date, now = new Date();
+    window.clearTimeout(this.dayTimer);
+    if (name === CALENDAR_TODAY && !this.disposed) this.dayTimer = window.setTimeout(() => this.syncDate(), Math.min(CALENDAR_CHECK, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now + 50));
+    const file = name && name !== CALENDAR_TODAY && this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
+    const properties = name === CALENDAR_TODAY ? { [CALENDAR_TODAY]: localDay(now) } : file && this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+    const parts = name ? noteDate(properties, name) : null;
     if (this.date.textContent !== (parts || []).join('')) {
       this.date.empty();
       for (const text of parts || []) this.date.createSpan({ text });
@@ -3754,7 +3760,7 @@ class Welcome extends MarkdownRenderChild {
       else slot.style.removeProperty('height');
     }
   }
-  onunload() { this.disposed = true; this.request = null; this.plugin.elements.delete(this); this.date?.remove(); this.root?.remove(); }
+  onunload() { this.disposed = true; this.request = null; window.clearTimeout(this.dayTimer); this.plugin.elements.delete(this); this.date?.remove(); this.root?.remove(); }
 }
 class PrismaElement extends Welcome {
   onload() {
@@ -3973,7 +3979,7 @@ const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': modificado\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': hoje\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
