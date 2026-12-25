@@ -208,12 +208,14 @@ const SEARCH_OPTIONS = [
   { name: 'troca-rapida', action: 'switcher', label: 'Troca rápida', icon: 'arrow-left-right' },
   { name: 'voltar', action: 'back', label: 'Voltar', icon: 'chevron-left', optional: true },
   { name: 'avancar', action: 'forward', label: 'Avançar', icon: 'chevron-right', optional: true },
-  { name: 'acessar', action: 'access', label: 'Acessar a URL global', icon: 'square-arrow-out-up-left', optional: true },
+  { name: 'url-global', action: 'access', label: 'Acessar a URL global', icon: 'square-arrow-out-up-left', optional: true },
   ...[1, 2, 3, 4, 5, 6].flatMap(number => [
     { name: 'n' + number, action: 'n' + number, label: 'Nota ' + number, icon: 'file-text', optional: true },
     { name: 'u' + number, action: 'u' + number, label: 'URL ' + number, icon: 'globe', optional: true }
   ])
 ];
+const OLD_ELEMENTS = new Map([['acessar', 'url-global']]);
+const currentElement = name => OLD_ELEMENTS.get(name) || name;
 const DEFAULT_ELEMENTS = SEARCH_OPTIONS.filter(option => !option.optional);
 const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: ' + DEFAULT_ELEMENTS.map(option => option.name).join(', ') + '\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const textCanvases = new WeakMap(), fittedTextNodes = new WeakMap();
@@ -287,10 +289,10 @@ function fitWelcomeLabels(root) {
   return requiredWidth;
 }
 function miniSearchOption(name) {
-  return SEARCH_OPTIONS.find(option => option.name === name && !['home', 'favorite'].includes(option.action) && !/^[nu][1-6]$/.test(option.action || '')) || null;
+  return SEARCH_OPTIONS.find(option => option.name === currentElement(name) && !['home', 'favorite'].includes(option.action) && !/^[nu][1-6]$/.test(option.action || '')) || null;
 }
 function optionNames(value) {
-  const names = value.split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  const names = value.split(',').map(name => currentElement(name.trim().toLowerCase())).filter(Boolean);
   const seen = new Set();
   for (const name of names) {
     if (seen.has(name)) throw new Error('Elemento repetido em elementos: ' + name + '.');
@@ -521,7 +523,7 @@ function displayedHeading(markdown) {
   return normalize(plainText(markdown.replace(/\[\[([^\]]+)\]\]/g, (_, value) => value.includes('|') ? value.slice(value.indexOf('|') + 1) : value))).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 function navigationTarget(source, field) {
-  let target = (['acessar', 'executar'].includes(field) ? ProfileSettings.fields(source, [field]) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
+  let target = (['url-global', 'acao'].includes(field) ? ProfileSettings.fields(source, [field]) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
   const missingMessage = /^[nu][1-6]$/.test(field) ? 'Configure o campo ' + field + '.' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
   if (!target) throw new Error(missingMessage);
   const wiki = target.match(/^\[\[([^]+)\]\]$/);
@@ -532,7 +534,7 @@ function navigationTarget(source, field) {
   if (/^\/\//.test(target)) target = 'https:' + target;
   const scheme = target.match(/^([a-z][a-z\d+.-]*):/i)?.[1].toLowerCase();
   if (field === 'favorito' && ['javascript', 'data', 'vbscript'].includes(scheme)) throw new Error('Use uma nota, link ou comando do Obsidian no Favorito.');
-  if (field === 'acessar' && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('O campo acessar: aceita somente link externo com protocolo, como https://.');
+  if (field === 'url-global' && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('O campo url-global: aceita somente link externo com protocolo, como https://.');
   if (field !== 'favorito' && scheme && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('Use um link interno ou um endereço http, https, mailto ou obsidian em ' + field + ':.');
   if (/^u[1-6]$/.test(field) && !scheme) throw new Error('O campo ' + field + ': aceita somente link externo com protocolo, como https://.');
   if (/^n[1-6]$/.test(field) && scheme) throw new Error('O campo ' + field + ': aceita somente link interno.');
@@ -540,15 +542,15 @@ function navigationTarget(source, field) {
 }
 function opensPrismaNote(value) { return !value || value.toLocaleLowerCase('pt-BR') === 'configurar'; }
 function validateAccess(fields) {
-  for (const field of ['acessar', 'executar']) {
-    if (!ProfileSettings.alternativeText(fields[field]) || field === 'executar' && opensPrismaNote(fields[field])) continue;
+  for (const field of ['url-global', 'acao']) {
+    if (!ProfileSettings.alternativeText(fields[field]) || field === 'acao' && opensPrismaNote(fields[field])) continue;
     navigationTarget(field + ': ' + fields[field], field);
   }
 }
 function accessLabel(source) {
   try {
-    if (navigationTarget(source, 'acessar').kind !== 'external') return '';
-    return /^\[([^\]]*)\]\(/.exec(ProfileSettings.fields(source, ['acessar']).acessar)?.[1].replace(/[*`~]/g, '').trim() || '';
+    if (navigationTarget(source, 'url-global').kind !== 'external') return '';
+    return /^\[([^\]]*)\]\(/.exec(ProfileSettings.fields(source, ['url-global'])['url-global'])?.[1].replace(/[*`~]/g, '').trim() || '';
   } catch (_) { return ''; }
 }
 function configuredSearchLinks(source) {
@@ -658,7 +660,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
   }
   if (action === 'prisma') {
     if (!app.commands.executeCommandById('prisma-beta:abrir-pagina-plugin') &&
-        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Executar indisponível.');
+        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Ação indisponível.');
     return;
   }
   if (action === 'back' || action === 'forward') {
@@ -672,7 +674,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
         !app.commands.executeCommandById('prisma:acessar')) throw new Error('Comando Prisma: Acessar a URL global indisponível.');
     return;
   }
-  if (['home', 'favorite', 'acessar', 'executar'].includes(action) || /^[nu][1-6]$/.test(action)) {
+  if (['home', 'favorite', 'url-global', 'acao'].includes(action) || /^[nu][1-6]$/.test(action)) {
     const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : action);
     if (action === 'favorite' && [DEFAULT_README, pluginReadmePath(app)].includes(home.target)) { external(DEFAULT_FAVORITE); return; }
     if (action === 'favorite' && /^comando:/i.test(home.target)) {
@@ -3272,11 +3274,11 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ncalendario: hoje\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ncalendario: nenhum\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...Object.fromEntries(Object.entries(SearchPlugin.nativeTools.icons).filter(([name]) => !/^[nu][1-6]$/.test(name))),
-  url: ['globe'], limpar: ['x']
+  url: ['globe'], limpar: ['x'], acessar: ['square-arrow-out-up-left']
 };
 const DRAWINGS = {
   cafe: [['path', { d: 'M4 9h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z' }], ['path', { d: 'M16 10h1a3 3 0 0 1 0 6h-1M7 3v3M11 2v4M15 3v3M3 22h15' }]],
@@ -3951,13 +3953,15 @@ return pe;
 })();
 const { Component: ElementComponent, MarkdownRenderChild: ElementRenderChild, MarkdownView: ElementMarkdownView, Notice: ElementNotice, setIcon: elementIcon, setTooltip: elementTooltip, MarkdownRenderer: ElementRenderer } = require('obsidian');
 const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHover: true, displayTitle: true, displayH1: true, displayH2: true, displayH3: true, displayH4: true, displayH5: true, displayH6: true, displayInLivePreview: true, displayInSourceMode: true, displayInReadingMode: true, excludeSubsections: true, includeSectionHeading: false, stripComments: true, stripLinks: false, stripMetadata: false, stripModifiedEmpty: false, stripTagLines: false });
-const PRISMA_OPEN_COMMAND = 'Executar';
+const PRISMA_OPEN_COMMAND = 'Ação';
 const PRISMA_ACCESS_COMMAND = 'Acessar a URL global';
 const PRISMA_ACCESS_RIBBON = 'Acessar';
 const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const PRISMA_LANGUAGE = 'prisma';
-const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'acessar'];
+const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'url-global'];
+const PRISMA_OLD_FIELDS = { 'url-global': 'acessar', acao: 'executar' };
+const PRISMA_RENAMED_FIELDS = Object.keys(PRISMA_OLD_FIELDS);
 const [PRISMA_CALENDAR_FIELD, PRISMA_OLD_CALENDAR_FIELD] = WelcomePlugin.calendarFields;
 const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala', PRISMA_CALENDAR_FIELD];
 const PRISMA_COPY_FIELD = 'copiar';
@@ -3974,12 +3978,12 @@ const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
 const PRISMA_MODIFIED_DELAY = 3000;
 const PRISMA_MOMENT_VALUE = /^(?:null|~|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)$/i;
-const PRISMA_BLOCK_FIELDS = ['perfil', ...PRISMA_LAYOUT_FIELDS, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS, 'executar'];
+const PRISMA_BLOCK_FIELDS = ['perfil', ...PRISMA_LAYOUT_FIELDS, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS, 'acao'];
 const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': hoje\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nurl-global: https://community.obsidian.md/plugins/prisma\nacao: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4023,7 +4027,7 @@ const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => 
   ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
   ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
 ].map(positionLabel)]);
-function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
+function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), 'abrir'], PRISMA_BLOCK_FIELDS); }
 function notePropertyNames(value) {
   const names = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   if (!names.length || names.length === 1 && ['nenhum', 'falso'].includes(names[0])) return [];
@@ -4047,7 +4051,7 @@ function stampModified(text, value) {
 }
 function prismaOptions(source, configPath = '') {
   const fields = prismaFields(source);
-  SearchPlugin.nativeTools.validateAccess(fields);
+  SearchPlugin.nativeTools.validateAccess(Object.fromEntries(PRISMA_RENAMED_FIELDS.map(field => [field, fields[field] ?? fields[PRISMA_OLD_FIELDS[field]]])));
   if (fields[PRISMA_COPY_FIELD] && !PRISMA_CONTROLS[PRISMA_COPY_FIELD].pattern.test(fields[PRISMA_COPY_FIELD])) throw Error('Use copiar: 0 para ocultar, 1 ou 10 para exibir e 2 ou 20 para manter os copiadores.');
   if (fields[PRISMA_POSITION_FIELD] && !PRISMA_CONTROLS[PRISMA_POSITION_FIELD].pattern.test(fields[PRISMA_POSITION_FIELD])) throw Error('Use em posicionar um dos números do README, como 0, 9, 1, 10 ou 999.');
   for (const field of [PRISMA_TAG_FIELD, PRISMA_OLD_TAG_FIELD]) {
@@ -4953,7 +4957,7 @@ module.exports = class Prisma extends Plugin {
     const request = this.accessRequest = Symbol();
     let label = '';
     try {
-      const field = this.prismaPage && await this.prismaField(this.prismaPage, 'acessar');
+      const field = this.prismaPage && await this.prismaField(this.prismaPage, 'url-global');
       if (field) label = SearchPlugin.nativeTools.accessLabel(field.line);
     } catch (_) {}
     if (this.accessRequest === request) this.setRibbonLabel(this.accessRibbon, label || PRISMA_ACCESS_COMMAND);
@@ -5145,9 +5149,10 @@ module.exports = class Prisma extends Plugin {
     const blocks = await this.prismaBlocks(source, page.path, read);
     if (['pagina-inicial', 'favorito'].includes(field)) blocks.push(...ProfileSettings.blocks(source, 'pesquisa-nativa').map(block => ({ source: block.source, path: page.path })));
     for (const block of blocks) {
-      const line = prismaLine(block.source, field);
-      const value = line && prismaValue(line, field);
-      if (field === 'executar' ? value : ProfileSettings.alternativeText(value)) return { line, value, path: block.path };
+      const name = prismaLine(block.source, field) || !PRISMA_OLD_FIELDS[field] ? field : PRISMA_OLD_FIELDS[field];
+      const line = prismaLine(block.source, name);
+      const value = line && prismaValue(line, name);
+      if (field === 'acao' ? value : ProfileSettings.alternativeText(value)) return { line: field + ': ' + value, value, path: block.path };
     }
     return null;
   }
@@ -5197,9 +5202,9 @@ module.exports = class Prisma extends Plugin {
     const { workspace } = this.app;
     let file = this.refreshPrismaPage();
     if (file) {
-      const field = await this.prismaField(file, 'executar');
+      const field = await this.prismaField(file, 'acao');
       if (field && !ProfileSettings.alternativeText(field.value)) return;
-      if (field && !SearchPlugin.nativeTools.opensPrismaNote(field.value)) return SearchPlugin.nativeTools.openAction(this.app, 'executar', field.line, field.path);
+      if (field && !SearchPlugin.nativeTools.opensPrismaNote(field.value)) return SearchPlugin.nativeTools.openAction(this.app, 'acao', field.line, field.path);
     } else {
       this.prismaPageCreation ||= this.preparePrismaPage().finally(() => { this.prismaPageCreation = null; });
       ({ file } = await this.prismaPageCreation);
@@ -5237,8 +5242,8 @@ module.exports = class Prisma extends Plugin {
     if (file) {
       const { vault, workspace } = this.app;
       const source = await vault.cachedRead(file);
-      const field = await this.prismaField(file, 'acessar');
-      if (field) return SearchPlugin.nativeTools.openAction(this.app, 'acessar', field.line, field.path);
+      const field = await this.prismaField(file, 'url-global');
+      if (field) return SearchPlugin.nativeTools.openAction(this.app, 'url-global', field.line, field.path);
       const inherited = new Map((await this.prismaBlocks(source, file.path, file => vault.cachedRead(file))).filter(block => block.source !== block.local).map(block => [block.local.trim(), block]));
       const owner = new ElementComponent();
       const root = window.document.createElement('div');
@@ -5295,13 +5300,13 @@ module.exports = class Prisma extends Plugin {
     });
   }
   async openPrismaLink(params) {
-    const [name = 'executar'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
+    const [name = 'acao'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
     const destination = PRISMA_LINKS.get(name);
-    if (!destination && !['executar', 'abrir', 'acessar'].includes(name)) throw new Error('Link não reconhecido: obsidian://prisma?' + name);
+    if (!destination && !['acao', 'executar', 'abrir', 'url-global', 'acessar'].includes(name)) throw new Error('Link não reconhecido: obsidian://prisma?' + name);
     await new Promise(resolve => this.app.workspace.onLayoutReady(resolve));
     await this.whenNotesIndexed();
-    if (name === 'executar' || name === 'abrir') return this.openPrismaPage();
-    if (name === 'acessar') return this.accessPrisma();
+    if (['acao', 'executar', 'abrir'].includes(name)) return this.openPrismaPage();
+    if (name === 'url-global' || name === 'acessar') return this.accessPrisma();
     return this.openPrismaDestination(destination);
   }
   prefersBeta() {

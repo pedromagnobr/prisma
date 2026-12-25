@@ -160,11 +160,11 @@ Estes outros botões podem ser acrescentados à lista:
 
 - `h1` e `h6` filtram os cabeçalhos desses níveis.
 - `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
-- `acessar` abre o mesmo link do comando **Prisma: Acessar a URL global**. O destino é definido somente no [elemento Prisma](README.md#campos-acessar-pagina-inicial-e-favorito).
+- `url-global` abre o mesmo link do comando **Prisma: Acessar a URL global**. O destino é definido somente no [elemento Prisma](README.md#campos-url-global-pagina-inicial-e-favorito). O nome antigo `acessar` continua aceito.
 - `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
 
 ```text
-elementos: retroceder, prosseguir, acessar, h1, n1, u1, tags
+elementos: retroceder, prosseguir, url-global, h1, n1, u1, tags
 n1: [[Projetos]]
 u1: https://pedromx.com
 ```
@@ -310,7 +310,7 @@ Consulte [LICENSE](LICENSE) e [NOTICE](NOTICE) para as licenças do Prisma e de 
 
 **Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples.
 
-Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) executa o comando **Prisma: Executar**.
+Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) executa o comando **Prisma: Ação**.
 
 `explorador-de-arquivos`, `procurar`, `marcadores` e `configuracao` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
 
