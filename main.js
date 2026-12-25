@@ -3272,7 +3272,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownView, MarkdownRenderChild, MarkdownRenderer, Component, Notice, getIcon } = require('obsidian');
 
 const LANGUAGE = 'boas-vindas';
-const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ndata: falso\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
+const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 150%-125%\ncalendario: data\nsetas: verdadeiro\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
   ...Object.fromEntries(Object.entries(SearchPlugin.nativeTools.icons).filter(([name]) => !/^[nu][1-6]$/.test(name))),
@@ -3285,13 +3285,15 @@ const DRAWINGS = {
   lua: [['path', { d: 'M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z' }]]
 };
 
-const WELCOME_FIELDS = ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'recuo', 'setas', 'data', 'escala', 'trecho'];
-function fields(source) { return ProfileSettings.fields(source, [...WELCOME_FIELDS, 'comportamento'], WELCOME_FIELDS); }
+const CALENDAR_FIELD = 'calendario';
+const OLD_CALENDAR_FIELD = 'data';
+const WELCOME_FIELDS = ['perfil', 'texto', 'icone', 'png-esquerdo', 'png-direito', 'recuo', 'setas', CALENDAR_FIELD, 'escala', 'trecho'];
+function fields(source) { return ProfileSettings.fields(source, [...WELCOME_FIELDS, OLD_CALENDAR_FIELD, 'comportamento'], WELCOME_FIELDS); }
 const profileValue = ProfileSettings.value;
 const DATE_WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const DATE_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-function noteDate(properties) {
-  const key = Object.keys(properties || {}).find(key => key.toLowerCase() === 'data');
+function noteDate(properties, name = 'data') {
+  const key = Object.keys(properties || {}).find(key => key.normalize('NFC').toLowerCase() === name);
   const match = key && /^(\d{4})-(\d{2})-(\d{2})(?=$|[T ])/.exec(String(properties[key] ?? '').trim());
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
@@ -3309,8 +3311,9 @@ function options(source, configPath = '') {
   if (tightInset < inset) throw Error('O segundo recuo deve ser igual ou maior que o primeiro.');
   const arrows = (raw.setas ?? 'verdadeiro').toLowerCase();
   if (arrows !== 'verdadeiro' && arrows !== 'falso') throw Error('Use verdadeiro ou falso.');
-  const date = (raw.data ?? 'falso').toLowerCase();
-  if (date !== 'verdadeiro' && date !== 'falso') throw Error('Use data: verdadeiro ou data: falso.');
+  const oldDate = (raw[OLD_CALENDAR_FIELD] ?? 'falso').toLowerCase();
+  if (oldDate !== 'verdadeiro' && oldDate !== 'falso') throw Error('Use ' + CALENDAR_FIELD + ' com o nome de uma propriedade de data, como data ou modificado, ou nenhum.');
+  const calendar = (raw[CALENDAR_FIELD] ?? (oldDate === 'verdadeiro' ? 'data' : 'nenhum')).normalize('NFC').toLowerCase();
   const behaviorText = raw.comportamento?.toLowerCase();
   if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
   const behavior = behaviorText === undefined ? undefined : !behaviorText || behaviorText === 'nenhum' ? null : behaviorText;
@@ -3329,7 +3332,7 @@ function options(source, configPath = '') {
   const scale = Number(scales[1]);
   const tightScale = Number(scales[2] ?? scales[1]);
   if (tightScale > scale) throw Error('A segunda escala deve ser igual ou menor que a primeira.');
-  return { source, configPath, profile: profileValue(raw.perfil), phrase, shortPhrase, shortSearch, scale, tightScale, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, arrows: arrows === 'verdadeiro', date: date === 'verdadeiro', inset, tightInset };
+  return { source, configPath, profile: profileValue(raw.perfil), phrase, shortPhrase, shortSearch, scale, tightScale, left: raw['png-esquerdo'] || '', right: raw['png-direito'] || '', icon, behavior, arrows: arrows === 'verdadeiro', date: calendar === 'nenhum' ? '' : calendar, inset, tightInset };
 }
 
 function imageTarget(value) {
@@ -3534,7 +3537,7 @@ class Welcome extends MarkdownRenderChild {
   }
   syncDate() {
     const file = this.effectiveOptions?.date && this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
-    const parts = file ? noteDate(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter) : null;
+    const parts = file ? noteDate(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter, this.effectiveOptions.date) : null;
     if (this.date.textContent !== (parts || []).join('')) {
       this.date.empty();
       for (const text of parts || []) this.date.createSpan({ text });
@@ -3888,6 +3891,7 @@ module.exports = class BoasVindas extends Plugin {
 
 module.exports.nativeOptions = options;
 module.exports.noteDate = noteDate;
+module.exports.calendarFields = [CALENDAR_FIELD, OLD_CALENDAR_FIELD];
 return module.exports;
 })();
 const CopySectionEngine = (() => {
@@ -3948,7 +3952,8 @@ const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const PRISMA_LANGUAGE = 'prisma';
 const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'acessar'];
-const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala', 'data'];
+const [PRISMA_CALENDAR_FIELD, PRISMA_OLD_CALENDAR_FIELD] = WelcomePlugin.calendarFields;
+const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala', PRISMA_CALENDAR_FIELD];
 const PRISMA_COPY_FIELD = 'copiar';
 const PRISMA_POSITION_FIELD = 'posicionar';
 const PRISMA_DATE_FIELD = 'data';
@@ -3968,7 +3973,7 @@ const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: true\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\ndata: falso\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': modificado\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nacessar: https://community.obsidian.md/plugins/prisma\nexecutar: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4012,7 +4017,7 @@ const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => 
   ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
   ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
 ].map(positionLabel)]);
-function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_TAG_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
+function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
 function notePropertyNames(value) {
   const names = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   if (!names.length || names.length === 1 && ['nenhum', 'falso'].includes(names[0])) return [];
@@ -4046,7 +4051,7 @@ function prismaOptions(source, configPath = '') {
   notePropertyNames(fields[PRISMA_PROPERTIES_FIELD]);
   const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
   if (!['verdadeiro', 'falso'].includes(menu)) throw Error('Use menu: verdadeiro ou menu: falso.');
-  const layout = Object.fromEntries(PRISMA_LAYOUT_FIELDS.filter(field => field in fields).map(field => [field, fields[field]]));
+  const layout = Object.fromEntries([...PRISMA_LAYOUT_FIELDS, PRISMA_OLD_CALENDAR_FIELD].filter(field => field in fields).map(field => [field, fields[field]]));
   WelcomePlugin.nativeOptions(Object.entries(layout).map(([field, value]) => field + ': ' + value).join('\n'));
   return { source, configPath, profile: ProfileSettings.value(fields.perfil), layout, menu: menu === 'verdadeiro' };
 }
