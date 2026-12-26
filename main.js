@@ -5079,9 +5079,10 @@ module.exports = class Prisma extends Plugin {
   }
   watchNoteEdits() {
     const { vault, workspace } = this.app, plugin = this, wrapped = {};
-    this.editedNotes = new WeakMap(); this.liveMinutes = new WeakMap(); this.liveEdits = new Map(); this.stampedNotes = new Set(); this.pendingNotes = new Map(); this.modifiedWrites = new Set();
+    this.editedNotes = new WeakMap(); this.arrivedProperties = new WeakMap(); this.liveMinutes = new WeakMap(); this.liveEdits = new Map(); this.stampedNotes = new Set(); this.pendingNotes = new Map(); this.modifiedWrites = new Set();
     const changed = (file, options) => {
       if (!plugin.pendingNotes || file?.extension !== 'md' || options?.ctime || options?.mtime || plugin.stampedNotes.has(file)) return;
+      if (plugin.arrivedProperties.get(file) && !plugin.app.metadataCache.getFileCache(file)?.frontmatter) return;
       const now = new Date(), edited = plugin.editedNotes.get(file);
       if (edited || workspace.getLeavesOfType('markdown').some(leaf => leaf.view.file === file)) plugin.scheduleModified(file, edited && now - edited < PRISMA_MODIFIED_SAVE ? edited : now);
     };
@@ -5105,6 +5106,7 @@ module.exports = class Prisma extends Plugin {
     this.registerEvent(workspace.on('editor-change', (_editor, view) => {
       const file = view?.file;
       if (!file || !this.pendingNotes || this.stampingEditor) return;
+      if (this.propertiesArrived(view)) return;
       const date = new Date();
       this.editedNotes.set(file, date);
       if (this.pendingNotes.has(file)) this.scheduleModified(file, date);
@@ -5132,6 +5134,16 @@ module.exports = class Prisma extends Plugin {
         else vault[method] = original;
       }
     });
+  }
+  propertiesArrived(view) {
+    const { file } = view, first = view.editor?.cm?.state.doc.line(1).text;
+    if (!/^\uFEFF?---[ \t]*$/.test(first ?? '') || this.app.metadataCache.getFileCache(file)?.frontmatter) { this.arrivedProperties.delete(file); return false; }
+    const arrived = !this.arrivedProperties.has(file);
+    this.arrivedProperties.set(file, arrived);
+    if (!arrived) return false;
+    clearTimeout(this.pendingNotes.get(file)?.timer); this.pendingNotes.delete(file);
+    clearTimeout(this.liveEdits.get(view)?.timer); this.liveEdits.delete(view);
+    return true;
   }
   scheduleModified(file, date) {
     clearTimeout(this.pendingNotes.get(file)?.timer);
@@ -5587,15 +5599,13 @@ module.exports = class Prisma extends Plugin {
     return SearchPlugin.nativeTools.navigateSibling(this.app, index, null, leaf.view.file.path);
   }
   updateNavigation() {
-    const app = this.app;
-    const cache = new Map();
+    const app = this.app, cache = this.neighbourAvailability ??= new Map();
     const available = path => {
       if (!path) return [false, false];
-      if (!cache.has(path)) {
-        const file = app.vault.getAbstractFileByPath(path) || app.metadataCache.getFirstLinkpathDest(path, path);
-        cache.set(path, SearchPlugin.nativeTools.folderNeighbours(file).map(Boolean));
-      }
-      return cache.get(path);
+      const file = app.vault.getAbstractFileByPath(path) || app.metadataCache.getFirstLinkpathDest(path, path);
+      if (!file) return [false, false];
+      if (!cache.has(file.path)) cache.set(file.path, SearchPlugin.nativeTools.folderNeighbours(file).map(Boolean));
+      return cache.get(file.path);
     };
     const docs = new Set(this.controls?.documents?.keys() || []);
     for (const leaf of app.workspace.getLeavesOfType('markdown')) {
@@ -5771,7 +5781,7 @@ module.exports = class Prisma extends Plugin {
       catch (error) { element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } }); }
     });
     this.registerObsidianProtocolHandler('prisma', params => this.openPrismaLink(params).catch(error => new ElementNotice('Prisma: ' + error.message)));
-    for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.updateNavigation()));
+    for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => { this.neighbourAvailability?.clear(); this.updateNavigation(); }));
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
       this.refreshPrismaPage();

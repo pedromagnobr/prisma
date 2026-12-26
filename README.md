@@ -199,7 +199,7 @@ Para mostrar a data na nota, use `calendario: criado` no elemento Prisma ou no [
 
 #### Modificado
 
-A propriedade `modificado` guarda o dia e a hora da última alteração da nota, como `2026-12-25T11:36`, no horário do aparelho e sem os segundos. O Prisma a atualiza na hora em que você edita, no máximo uma vez por minuto.
+A propriedade `modificado` guarda o dia e a hora da última alteração da nota, como `2026-12-25T11:36`, no horário do aparelho e sem os segundos. O Prisma a atualiza na hora em que você edita, no máximo uma vez por minuto. Ao colar propriedades em uma nota que não tem nenhuma, o `modificado` que veio no texto fica como está até a próxima edição.
 
 - Vale para toda nota que tenha a propriedade, inclusive as em que você a adicionou à mão, vazia ou com uma data. Não depende da nota Prisma. Para parar de atualizar uma nota, remova a propriedade dela.
 - Notas sem a propriedade nunca são alteradas, e abrir uma nota sem mudar nada também não a altera.
