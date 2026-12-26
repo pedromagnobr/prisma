@@ -58,13 +58,13 @@ setas: verdadeiro
 
 ## Data da nota
 
-Mostra acima do ícone o dia da propriedade `data` desta nota, como `23/dez · quarta`. Troque por `hoje`, `modificado` ou pelo nome de outra propriedade de data. Sem a propriedade, nada aparece.
+Mostra acima do ícone o dia da propriedade `criado` desta nota, como `23/dez · quarta`. Troque por `hoje`, `modificado` ou pelo nome de outra propriedade de data. Sem a propriedade, nada aparece.
 
 ```boas-vindas
 perfil: nenhum
 texto: **Boas-vindas**
 icone: sol
-calendario: data
+calendario: criado
 ```
 
 ## Mini pesquisa

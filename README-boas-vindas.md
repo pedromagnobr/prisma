@@ -44,7 +44,7 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `recuo` | `0` a `3`, ou um par como `0-3`: aproxima as imagens do ícone | `0` |
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`: tamanho do ícone e das imagens | `150%-125%` |
 | `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
-| `calendario` | `hoje`, o nome de uma propriedade de data da nota, como `data` ou `modificado`, ou `nenhum`: [data mostrada](#calendário) acima do ícone | Sem data |
+| `calendario` | `hoje`, o nome de uma propriedade de data da nota, como `criado` ou `modificado`, ou `nenhum`: [data mostrada](#calendário) acima do ícone | Sem data |
 
 Os campos não podem se repetir. `recuo`, `escala` e `setas` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
 
@@ -113,7 +113,7 @@ Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Retroceder*
 O campo `calendario` define a data que aparece acima do ícone:
 
 - `hoje`: o dia atual, que muda sozinho na virada do dia. A nota não precisa de nenhuma propriedade.
-- `data`, `modificado` ou o nome de qualquer outra propriedade de data: o dia dessa propriedade na nota onde o elemento está.
+- `criado`, `modificado` ou o nome de qualquer outra propriedade de data: o dia dessa propriedade na nota onde o elemento está. `criado` e o nome antigo `data` se equivalem: se a nota só tiver um dos dois, vale o que ela tiver.
 - `nenhum`: nada aparece.
 
 A data aparece assim:
@@ -124,9 +124,9 @@ A data aparece assim:
 
 O texto aparece em negrito. O ponto que separa a data do dia da semana fica no centro, alinhado ao ícone. O tamanho acompanha a `escala`, inclusive o segundo valor do par. A distância entre a data e o ícone é a mesma que existe entre o ícone e a mini pesquisa. A propriedade pode ser do tipo data ou data e hora, e só o dia aparece. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `calendario` vem do modelo, mas a propriedade lida é sempre a da nota onde o elemento está.
 
-O campo antigo `data` continua aceito: `data: verdadeiro` equivale a `calendario: data`, e `data: falso`, a `calendario: nenhum`. Se os dois estiverem no elemento, vale `calendario`.
+O campo antigo `data` continua aceito: `data: verdadeiro` equivale a `calendario: criado`, e `data: falso`, a `calendario: nenhum`. Se os dois estiverem no elemento, vale `calendario`.
 
-Para que as notas novas já venham com `data` ou `modificado`, veja [Propriedades nas notas novas](README.md#propriedades-nas-notas-novas).
+Para que as notas novas já venham com `criado` ou `modificado`, veja [Propriedades nas notas novas](README.md#propriedades-nas-notas-novas).
 
 ## Imagens
 
