@@ -3974,9 +3974,10 @@ const PRISMA_MODIFIED_FIELD = 'modificado';
 const PRISMA_TAG_FIELD = 'tags';
 const PRISMA_OLD_TAG_FIELD = 'tag';
 const PRISMA_PROPERTIES_FIELD = 'propriedades';
-const PRISMA_NOTE_PROPERTIES = [PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD, PRISMA_MODIFIED_FIELD];
+const PRISMA_NOTE_PROPERTIES = [PRISMA_TAG_FIELD, PRISMA_DATE_FIELD, PRISMA_MODIFIED_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD];
 const PRISMA_TAG_VALUE = /^(?!\d+$)[^\u2000-\u206F\u2E00-\u2E7F'!"#$%&()*+,.:;<=>?@^`{|}~[\]\\\s]+$/;
-const PRISMA_PASTE_FIELD = 'colar';
+const PRISMA_PASTE_FIELD = 'colagem-corretiva';
+const PRISMA_OLD_PASTE_FIELD = 'colar';
 const PRISMA_MENU_FIELD = 'menu';
 const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
@@ -3991,7 +3992,7 @@ const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nurl-global: https://community.obsidian.md/plugins/prisma\nacao: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nurl-global: https://community.obsidian.md/plugins/prisma\nacao: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4035,7 +4036,7 @@ const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => 
   ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
   ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
 ].map(positionLabel)]);
-function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), 'abrir'], PRISMA_BLOCK_FIELDS); }
+function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), PRISMA_OLD_PASTE_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
 function notePropertyNames(value) {
   const listed = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   const names = listed.filter(name => name !== PRISMA_OLD_DATE_FIELD || !listed.includes(PRISMA_DATE_FIELD)).map(name => name === PRISMA_OLD_DATE_FIELD ? PRISMA_DATE_FIELD : name);
@@ -4068,7 +4069,7 @@ function prismaOptions(source, configPath = '') {
     if (tag && !PRISMA_TAG_VALUE.test(tag)) throw Error('Use em ' + field + ' uma tag válida, sem espaços, como projeto ou projeto/ideia, ou nenhum.');
   }
   notePropertyNames(fields[PRISMA_PROPERTIES_FIELD]);
-  if (!['verdadeiro', 'falso'].includes((fields[PRISMA_PASTE_FIELD] ?? 'falso').toLowerCase())) throw Error('Use colar: verdadeiro ou colar: falso.');
+  if (!['verdadeiro', 'falso'].includes((fields[PRISMA_PASTE_FIELD] ?? fields[PRISMA_OLD_PASTE_FIELD] ?? 'falso').toLowerCase())) throw Error('Use colagem-corretiva: verdadeiro ou colagem-corretiva: falso.');
   const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
   if (!['verdadeiro', 'falso'].includes(menu)) throw Error('Use menu: verdadeiro ou menu: falso.');
   const layout = Object.fromEntries([...PRISMA_LAYOUT_FIELDS, PRISMA_OLD_CALENDAR_FIELD].filter(field => field in fields).map(field => [field, fields[field]]));
@@ -4898,8 +4899,8 @@ module.exports = class Prisma extends Plugin {
       config[field] = pattern.test(value ?? '') ? value : !owner && blocks.length && this.savedControls?.[field] || standard;
       if (field === PRISMA_POSITION_FIELD) config.positionState = value ? pattern.test(value) ? null : 'invalid' : !owner && blocks.length && this.savedControls?.[field] ? null : 'setup';
     }
-    const paste = blocks.map(block => prismaLine(block.source, PRISMA_PASTE_FIELD)).find(Boolean);
-    config[PRISMA_PASTE_FIELD] = !!paste && (prismaValue(paste, PRISMA_PASTE_FIELD) || '').toLowerCase() === 'verdadeiro';
+    const paste = blocks.flatMap(({ source }) => [PRISMA_PASTE_FIELD, PRISMA_OLD_PASTE_FIELD].map(field => { const line = prismaLine(source, field); return line && { line, field }; })).find(Boolean);
+    config[PRISMA_PASTE_FIELD] = !!paste && (prismaValue(paste.line, paste.field) || '').toLowerCase() === 'verdadeiro';
     return config;
   }
   async refreshPrismaConfig(clicked = false) {
