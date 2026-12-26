@@ -4527,14 +4527,26 @@ class ElementControls extends ElementComponent {
     this.registerDomEvent(doc, 'selectionchange', () => { if (state.target && this.isEditingSection(state.target, state.heading)) this.hide(state); });
     this.registerDomEvent(doc, 'keydown', () => this.hide(state), true);
     this.registerDomEvent(doc, 'keydown', event => { if ((event.ctrlKey || event.metaKey) && event.shiftKey && (event.key || '').toLowerCase() === 'v') this.plainPaste.set(doc, Date.now()); else this.plainPaste.delete(doc); }, true);
-    this.registerDomEvent(doc, 'paste', event => {
-      if (event.target?.closest?.('input, textarea, select')) return;
-      const content = event.target?.closest?.('.cm-content[contenteditable="true"]');
-      if (!content) return;
+    const inputView = target => {
+      const content = target?.closest?.('.cm-content[contenteditable="true"]');
+      if (!content) return null;
       const host = content.closest('.pn-native-editor');
       const embedded = host && SearchPlugin.nativeTools.nativeCopyEditors.get(host);
       const view = embedded || this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view.editor?.cm?.contentDOM === content) || this.app.workspace.activeEditor;
-      if (view?.editor?.cm?.contentDOM === content) this.handlePaste(event, view.editor);
+      return view?.editor?.cm?.contentDOM === content ? view : null;
+    };
+    this.registerDomEvent(doc, 'paste', event => {
+      if (event.target?.closest?.('input, textarea, select')) return;
+      const view = inputView(event.target);
+      if (view) this.handlePaste(event, view.editor);
+    }, true);
+    this.registerDomEvent(doc, 'beforeinput', event => {
+      if (event.inputType !== 'insertText' || !event.cancelable || !/[\r\n]/.test(event.data || '')) return;
+      if (event.target?.closest?.('input, textarea, select, table')) return;
+      const cm = inputView(event.target)?.editor.cm;
+      if (!cm || cm.composing || cm.state.readOnly) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      cm.dispatch(cm.state.replaceSelection(event.data), { userEvent: 'input.paste', scrollIntoView: true });
     }, true);
     if (doc.defaultView) this.registerDomEvent(doc.defaultView, 'resize', () => this.hide(state));
     this.registerDomEvent(button, 'pointerdown', event => { event.preventDefault(); event.stopPropagation(); });
