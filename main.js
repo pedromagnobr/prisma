@@ -3296,8 +3296,10 @@ function fields(source) { return ProfileSettings.fields(source, [...WELCOME_FIEL
 const profileValue = ProfileSettings.value;
 const DATE_WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const DATE_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-function noteDate(properties, name = 'data') {
-  const key = Object.keys(properties || {}).find(key => key.normalize('NFC').toLowerCase() === name);
+const DATE_NAMES = { criado: 'data', data: 'criado' };
+function noteDate(properties, name = 'criado') {
+  const find = name => Object.keys(properties || {}).find(key => key.normalize('NFC').toLowerCase() === name);
+  const key = find(name) ?? (Object.hasOwn(DATE_NAMES, name) ? find(DATE_NAMES[name]) : undefined);
   const match = key && /^(\d{4})-(\d{2})-(\d{2})(?=$|[T ])/.exec(String(properties[key] ?? '').trim());
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
@@ -3316,8 +3318,8 @@ function options(source, configPath = '') {
   const arrows = (raw.setas ?? 'verdadeiro').toLowerCase();
   if (arrows !== 'verdadeiro' && arrows !== 'falso') throw Error('Use verdadeiro ou falso.');
   const oldDate = (raw[OLD_CALENDAR_FIELD] ?? 'falso').toLowerCase();
-  if (oldDate !== 'verdadeiro' && oldDate !== 'falso') throw Error('Use ' + CALENDAR_FIELD + ': hoje, o nome de uma propriedade de data, como data ou modificado, ou nenhum.');
-  const calendar = (raw[CALENDAR_FIELD] ?? (oldDate === 'verdadeiro' ? 'data' : 'nenhum')).normalize('NFC').toLowerCase();
+  if (oldDate !== 'verdadeiro' && oldDate !== 'falso') throw Error('Use ' + CALENDAR_FIELD + ': hoje, o nome de uma propriedade de data, como criado ou modificado, ou nenhum.');
+  const calendar = (raw[CALENDAR_FIELD] ?? (oldDate === 'verdadeiro' ? 'criado' : 'nenhum')).normalize('NFC').toLowerCase();
   const behaviorText = raw.comportamento?.toLowerCase();
   if (behaviorText && !/^(?:nenhum|[0-9](?:\.[0-9])?)$/.test(behaviorText)) throw Error('Use comportamento: nenhum, 0 a 9 ou comportamento.linha (por exemplo, 0.4).');
   const behavior = behaviorText === undefined ? undefined : !behaviorText || behaviorText === 'nenhum' ? null : behaviorText;
@@ -3966,7 +3968,8 @@ const [PRISMA_CALENDAR_FIELD, PRISMA_OLD_CALENDAR_FIELD] = WelcomePlugin.calenda
 const PRISMA_LAYOUT_FIELDS = ['recuo', 'escala', PRISMA_CALENDAR_FIELD];
 const PRISMA_COPY_FIELD = 'copiar';
 const PRISMA_POSITION_FIELD = 'posicionar';
-const PRISMA_DATE_FIELD = 'data';
+const PRISMA_DATE_FIELD = 'criado';
+const PRISMA_OLD_DATE_FIELD = 'data';
 const PRISMA_MODIFIED_FIELD = 'modificado';
 const PRISMA_TAG_FIELD = 'tags';
 const PRISMA_OLD_TAG_FIELD = 'tag';
@@ -3977,13 +3980,16 @@ const PRISMA_MENU_FIELD = 'menu';
 const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
 const PRISMA_MODIFIED_DELAY = 3000;
+const PRISMA_MODIFIED_READING_DELAY = 300;
+const PRISMA_MODIFIED_RETRY = 250;
+const PRISMA_MODIFIED_SAVE = 5000;
 const PRISMA_MOMENT_VALUE = /^(?:null|~|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)$/i;
 const PRISMA_BLOCK_FIELDS = ['perfil', ...PRISMA_LAYOUT_FIELDS, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS, 'acao'];
 const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
-const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes(), date.getSeconds()].map(twoDigits).join(':');
+const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ndata: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nurl-global: https://community.obsidian.md/plugins/prisma\nacao: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncopiar: 0\nposicionar: 0\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 150%-125%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nurl-global: https://community.obsidian.md/plugins/prisma\nacao: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4029,7 +4035,8 @@ const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => 
 ].map(positionLabel)]);
 function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), 'abrir'], PRISMA_BLOCK_FIELDS); }
 function notePropertyNames(value) {
-  const names = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  const listed = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  const names = listed.filter(name => name !== PRISMA_OLD_DATE_FIELD || !listed.includes(PRISMA_DATE_FIELD)).map(name => name === PRISMA_OLD_DATE_FIELD ? PRISMA_DATE_FIELD : name);
   if (!names.length || names.length === 1 && ['nenhum', 'falso'].includes(names[0])) return [];
   if (names.length === 1 && names[0] === 'verdadeiro') return [PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD];
   for (const [index, name] of names.entries()) {
@@ -4088,7 +4095,7 @@ function positionIcon(value) {
   if (number === 9) return 'arrow-down-to-line';
   return 'heading-' + String(number)[0];
 }
-const PRISMA_PROPERTIES = ['prisma', PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD, PRISMA_MODIFIED_FIELD].map(key => '.metadata-property[data-property-key="' + key + '"]').join(', ');
+const PRISMA_PROPERTIES = ['prisma', PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_DATE_FIELD, PRISMA_OLD_DATE_FIELD, PRISMA_MODIFIED_FIELD].map(key => '.metadata-property[data-property-key="' + key + '"]').join(', ');
 function propertyState(property) {
   const holder = property.querySelector('.metadata-property-value');
   const checkbox = holder?.querySelector('input[type="checkbox"]');
@@ -4101,11 +4108,12 @@ function propertyState(property) {
   switch (key) {
     case 'prisma': return { icon: 'pyramid', active: typeof checked === 'boolean' };
     case PRISMA_DATE_FIELD:
+    case PRISMA_OLD_DATE_FIELD:
     case PRISMA_MODIFIED_FIELD: {
       const date = holder?.querySelector('.date-input');
       const active = date ? date.getAttribute('aria-invalid') !== 'true' && !date.querySelector('.date-input-placeholder')
-        : !!text && (!!input?.matches('input[type="date"], input[type="datetime-local"]') || !!WelcomePlugin.noteDate({ data: text }));
-      return { icon: key === PRISMA_DATE_FIELD ? 'calendar-days' : 'square-pen', active };
+        : !!text && (!!input?.matches('input[type="date"], input[type="datetime-local"]') || !!WelcomePlugin.noteDate({ criado: text }));
+      return { icon: key === PRISMA_MODIFIED_FIELD ? 'square-pen' : 'calendar-days', active };
     }
     case PRISMA_POSITION_FIELD: return { icon: positionIcon(numeric ? text : ''), active: numeric && POSITION_VALUE.test(text) };
     default:
@@ -5039,23 +5047,25 @@ module.exports = class Prisma extends Plugin {
     if (!this.newNotes || vault.getAbstractFileByPath(file.path) !== file) return;
     const keysOf = (properties, name) => Object.keys(properties || {}).filter(key => key.toLowerCase() === name);
     const tagged = !!require('obsidian').getAllTags(metadataCache.getFileCache(file) || {})?.length;
-    const filled = (properties, name) => name === PRISMA_TAG_FIELD && tagged || keysOf(properties, name).some(key => [properties[key]].flat().some(value => value !== null && value !== ''));
+    const namesOf = name => name === PRISMA_DATE_FIELD ? [name, PRISMA_OLD_DATE_FIELD] : [name];
+    const filled = (properties, name) => name === PRISMA_TAG_FIELD && tagged || namesOf(name).flatMap(name => keysOf(properties, name)).some(key => [properties[key]].flat().some(value => value !== null && value !== ''));
     const missing = properties => additions.filter(([name]) => !filled(properties, name));
     const frontmatter = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(await vault.read(file));
     if (frontmatter && !missing(require('obsidian').parseYaml(frontmatter[1])).length) return;
     this.stampedNotes.add(file);
     try {
       await fileManager.processFrontMatter(file, properties => {
-        for (const [name, addition] of missing(properties)) properties[keysOf(properties, name)[0] || name] = addition;
+        for (const [name, addition] of missing(properties)) properties[namesOf(name).flatMap(name => keysOf(properties, name))[0] || name] = addition;
       });
     } finally { this.stampedNotes.delete(file); }
   }
   watchNoteEdits() {
     const { vault, workspace } = this.app, plugin = this, wrapped = {};
-    this.editedNotes = new WeakSet(); this.stampedNotes = new Set(); this.pendingNotes = new Map(); this.modifiedWrites = new Set();
+    this.editedNotes = new WeakMap(); this.liveMinutes = new WeakMap(); this.liveEdits = new Map(); this.stampedNotes = new Set(); this.pendingNotes = new Map(); this.modifiedWrites = new Set();
     const changed = (file, options) => {
       if (!plugin.pendingNotes || file?.extension !== 'md' || options?.ctime || options?.mtime || plugin.stampedNotes.has(file)) return;
-      if (plugin.editedNotes.has(file) || workspace.getLeavesOfType('markdown').some(leaf => leaf.view.file === file)) plugin.scheduleModified(file, new Date());
+      const now = new Date(), edited = plugin.editedNotes.get(file);
+      if (edited || workspace.getLeavesOfType('markdown').some(leaf => leaf.view.file === file)) plugin.scheduleModified(file, edited && now - edited < PRISMA_MODIFIED_SAVE ? edited : now);
     };
     for (const method of ['modify', 'append', 'process']) {
       const inherited = !Object.hasOwn(vault, method), original = vault[method];
@@ -5074,11 +5084,13 @@ module.exports = class Prisma extends Plugin {
       wrapped[method] = { inherited, original, write };
       vault[method] = write;
     }
-    this.registerEvent(workspace.on('editor-change', (_editor, { file } = {}) => {
-      if (!file) return;
-      this.editedNotes.add(file);
-      const pending = this.pendingNotes?.get(file);
-      if (pending) this.scheduleModified(file, pending.date);
+    this.registerEvent(workspace.on('editor-change', (_editor, view) => {
+      const file = view?.file;
+      if (!file || !this.pendingNotes || this.stampingEditor) return;
+      const date = new Date();
+      this.editedNotes.set(file, date);
+      if (this.pendingNotes.has(file)) this.scheduleModified(file, date);
+      if (this.liveMinutes.get(file) !== localMoment(date)) this.scheduleLive(view, { file, date });
     }));
     const leave = () => {
       const active = workspace.getActiveFile();
@@ -5087,7 +5099,8 @@ module.exports = class Prisma extends Plugin {
     for (const event of ['file-open', 'active-leaf-change', 'layout-change']) this.registerEvent(workspace.on(event, leave));
     const stop = () => {
       for (const { timer } of this.pendingNotes?.values() || []) clearTimeout(timer);
-      this.pendingNotes = null;
+      for (const { timer } of this.liveEdits?.values() || []) clearTimeout(timer);
+      this.pendingNotes = null; this.liveEdits = null;
     };
     this.registerEvent(workspace.on('quit', tasks => {
       stop();
@@ -5104,8 +5117,44 @@ module.exports = class Prisma extends Plugin {
   }
   scheduleModified(file, date) {
     clearTimeout(this.pendingNotes.get(file)?.timer);
-    const timer = setTimeout(() => this.writeModified(file), PRISMA_MODIFIED_DELAY);
+    const editing = this.app.workspace.getLeavesOfType('markdown').some(({ view }) => view.file === file && view.getMode?.() === 'source');
+    const timer = setTimeout(() => this.writeModified(file), editing ? PRISMA_MODIFIED_DELAY : PRISMA_MODIFIED_READING_DELAY);
     this.pendingNotes.set(file, { date, timer });
+  }
+  scheduleLive(view, { file, date, waiting = false }, delay = 0) {
+    clearTimeout(this.liveEdits.get(view)?.timer);
+    this.liveEdits.set(view, { file, date, waiting, timer: setTimeout(() => this.stampLive(view), delay) });
+  }
+  stampLive(view) {
+    const edit = this.liveEdits?.get(view);
+    if (!edit) return;
+    this.liveEdits.delete(view);
+    const { file, date, waiting } = edit, cm = view.editor?.cm;
+    if (view.file !== file || !cm || view.getMode?.() !== 'source' || !waiting && !view.dirty || this.isTemplateNote(file.path)) return;
+    if (!this.app.workspace.getLeavesOfType('markdown').some(leaf => leaf.view === view)) return;
+    const { activeElement, body } = view.containerEl.ownerDocument;
+    if (cm.composing || activeElement?.closest('.metadata-container') && view.containerEl.contains(activeElement)) {
+      this.scheduleLive(view, { file, date, waiting: true }, PRISMA_MODIFIED_RETRY);
+      return;
+    }
+    if (activeElement && activeElement !== body && !view.containerEl.contains(activeElement)) return;
+    const text = cm.state.doc.toString(), frontmatter = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/.exec(text);
+    if (frontmatter && activeElement === cm.contentDOM && cm.state.selection.main.head > 0 && cm.state.selection.main.head <= frontmatter[0].length) return;
+    const value = localMoment(date);
+    this.stampEditor(view, value);
+    this.liveMinutes.set(file, value);
+  }
+  stampEditor(view, value) {
+    const { cm } = view.editor, before = cm.state.doc.toString(), after = stampModified(before, value);
+    if (after === before) return;
+    let from = 0, removed = before.length, added = after.length;
+    while (before[from] === after[from]) from++;
+    while (removed > from && added > from && before[removed - 1] === after[added - 1]) { removed--; added--; }
+    this.stampingEditor = true;
+    try {
+      cm.dispatch({ changes: { from, to: removed, insert: after.slice(from, added) }, annotations: require('@codemirror/state').Transaction.addToHistory.of(false) });
+      view.loadFrontmatter?.(after);
+    } finally { this.stampingEditor = false; }
   }
   writeModified(file, leaving) {
     const write = this.stampNote(file, leaving).finally(() => this.modifiedWrites.delete(write));
@@ -5128,16 +5177,7 @@ module.exports = class Prisma extends Plugin {
     this.stampedNotes.add(file);
     try {
       const editing = views.find(view => view.getMode?.() === 'source' && view.editor?.cm);
-      if (editing) {
-        const { cm } = editing.editor, before = cm.state.doc.toString(), after = stampModified(before, value);
-        if (after !== before) {
-          let from = 0, removed = before.length, added = after.length;
-          while (before[from] === after[from]) from++;
-          while (removed > from && added > from && before[removed - 1] === after[added - 1]) { removed--; added--; }
-          cm.dispatch({ changes: { from, to: removed, insert: after.slice(from, added) }, annotations: require('@codemirror/state').Transaction.addToHistory.of(false) });
-          editing.loadFrontmatter?.(after);
-        }
-      }
+      if (editing) this.stampEditor(editing, value);
       for (const view of views) await view.save?.();
       const source = await vault.read(file);
       if (stampModified(source, value) !== source) await vault.process(file, text => stampModified(text, value));

@@ -73,8 +73,8 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 tags: configurar
 copiar: 0
 posicionar: 0
-data: 2026-12-25
-modificado: 2026-12-25T11:36:00
+criado: 2026-12-25
+modificado: 2026-12-25T11:36
 prisma: true
 ---
 ```prisma
@@ -82,7 +82,7 @@ perfil: nenhum
 recuo: 0
 escala: 150%-125%
 calendario: nenhum
-propriedades: tags, copiar, posicionar, data, modificado
+propriedades: tags, copiar, posicionar, criado, modificado
 tags: rascunho
 copiar: 1
 posicionar: 0
@@ -94,7 +94,7 @@ acao: configurar
 ```
 ````
 
-Em `data` e `modificado` entram o dia e a hora da criação. Com esse padrão, toda nota nova recebe a tag `rascunho` e as outras quatro propriedades. Para não adicionar nada, use `propriedades: nenhum`.
+Em `criado` e `modificado` entram o dia e a hora da criação. Com esse padrão, toda nota nova recebe a tag `rascunho` e as outras quatro propriedades. Para não adicionar nada, use `propriedades: nenhum`.
 
 Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
 
@@ -123,8 +123,8 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `perfil`: copia a configuração de [outro elemento Prisma](#perfil-do-elemento-prisma). O padrão é `nenhum`.
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
-- `calendario`: a data mostrada acima do ícone, como no [Boas-vindas](README-boas-vindas.md#calendário). Use `hoje` para o dia atual ou o nome de uma propriedade de data da nota, como `data` ou `modificado`. Com `nenhum`, vazio ou sem o campo, nada aparece.
-- `propriedades`: a lista do que toda nota nova recebe: `tags`, `copiar`, `posicionar`, `data` e `modificado`, separados por vírgula, ou `nenhum`. Sem o campo, nada é adicionado. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
+- `calendario`: a data mostrada acima do ícone, como no [Boas-vindas](README-boas-vindas.md#calendário). Use `hoje` para o dia atual ou o nome de uma propriedade de data da nota, como `criado` ou `modificado`. Com `nenhum`, vazio ou sem o campo, nada aparece.
+- `propriedades`: a lista do que toda nota nova recebe: `tags`, `copiar`, `posicionar`, `criado` e `modificado`, separados por vírgula, ou `nenhum`. Sem o campo, nada é adicionado. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
 - `tags`: a tag, sem espaços, usada nas notas novas quando `tags` está em `propriedades`, como `projeto` ou `projeto/ideia`. Com `nenhum`, vazio ou sem o campo, nenhuma tag é adicionada.
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
@@ -145,7 +145,7 @@ O `perfil` funciona como nos outros elementos. Dê um nome ao elemento que serve
 perfil: perfil
 copiar: 2
 posicionar: 10
-propriedades: data, modificado
+propriedades: criado, modificado
 ```
 ````
 
@@ -170,7 +170,7 @@ O campo `propriedades` do elemento Prisma da nota marcada lista o que cada nota 
 | `tags` | A tag do campo `tags` do elemento, se a nota ainda não tiver nenhuma tag. Com `nenhum` ou vazio, nem a propriedade é adicionada |
 | `copiar` | Conforme o campo `copiar` do elemento, na tabela abaixo |
 | `posicionar` | O valor do campo `posicionar` do elemento, exceto `999`, que não vale em notas |
-| `data` | O [dia da criação](#data) |
+| `criado` | O [dia da criação](#criado) |
 | `modificado` | O dia e a hora da criação, [atualizados a cada edição](#modificado) |
 
 | `copiar` do elemento | Propriedade `copiar` na nota nova |
@@ -188,23 +188,25 @@ O campo `propriedades` do elemento Prisma da nota marcada lista o que cada nota 
 
 A tag não pode ter espaços nem ser só números.
 
-#### Data
+#### Criado
 
-Com `data` em `propriedades`, cada nota criada no Obsidian recebe a propriedade `data` com o dia da criação, como `2026-12-23`.
+Com `criado` em `propriedades`, cada nota criada no Obsidian recebe a propriedade `criado` com o dia da criação, como `2026-12-23`.
 
 - Uma nota diária criada para outro dia, como ontem ou amanhã, recebe a data do dia dela. Ela é reconhecida pela pasta e pelo formato definidos no plugin nativo Notas diárias, que precisa estar ativo.
+- O nome antigo dessa propriedade é `data`, que continua valendo. As notas que já têm `data` ficam com ela e não recebem `criado`. Em `propriedades`, `data` equivale a `criado`.
 
-Para mostrar a data na nota, use `calendario: data` no elemento Prisma ou no [Boas-vindas](README-boas-vindas.md#calendário).
+Para mostrar a data na nota, use `calendario: criado` no elemento Prisma ou no [Boas-vindas](README-boas-vindas.md#calendário).
 
 #### Modificado
 
-A propriedade `modificado` guarda o dia e a hora da última alteração da nota, como `2026-12-25T11:36:00`, no horário do aparelho. O Prisma a atualiza alguns segundos depois que você para de editar ou ao sair da nota. Se você fechar o Obsidian logo depois de editar, a hora dessa última edição pode não entrar.
+A propriedade `modificado` guarda o dia e a hora da última alteração da nota, como `2026-12-25T11:36`, no horário do aparelho e sem os segundos. O Prisma a atualiza na hora em que você edita, no máximo uma vez por minuto.
 
 - Vale para toda nota que tenha a propriedade, inclusive as em que você a adicionou à mão, vazia ou com uma data. Não depende da nota Prisma. Para parar de atualizar uma nota, remova a propriedade dela.
 - Notas sem a propriedade nunca são alteradas, e abrir uma nota sem mudar nada também não a altera.
 - Mudanças que chegam por sincronização ou feitas fora do Obsidian não contam. Os links que o Obsidian corrige em notas fechadas, ao renomear outra nota, também não.
 - Um valor que não é uma data, como um texto, é mantido. Notas na pasta de modelos não são atualizadas.
-- Enquanto o cursor estiver em uma propriedade da nota, a atualização espera você sair dela.
+- Enquanto o cursor estiver em uma propriedade da nota, a atualização espera você sair dela. Nas propriedades, nas células de tabela e no modo de código-fonte com o cursor nas propriedades, ela leva alguns segundos. Se você fechar o Obsidian antes disso, a hora dessa edição pode não entrar.
+- No celular, a atualização espera o teclado terminar a palavra que você está digitando.
 
 ### Campos `url-global`, `pagina-inicial` e `favorito`
 
@@ -304,7 +306,7 @@ Cole com `Ctrl+Shift+V` para inserir como texto simples. Se o plugin Copy Sectio
 
 ### Ícones das propriedades
 
-As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem na cor de destaque, inclusive uma `data` escrita como texto, como `2026-12-24`:
+As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem na cor de destaque, inclusive um `criado` escrito como texto, como `2026-12-24`:
 
 | Propriedade | Ícone |
 | --- | --- |
@@ -312,7 +314,7 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 | `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
 | `copiar`, número | Páginas com `×` em `0`, `−` em `1` e `✓` em `2` |
 | `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim (com barra em `9`, sem barra em `8` e só a ponta em `7`), `H1` a `H6` nos cabeçalhos e sinal de proibido em `99`, vazio ou inválido |
-| `data` | Calendário |
+| `criado` e o antigo `data` | Calendário |
 | `modificado` | Quadrado com lápis |
 
 ### Posicionamento
