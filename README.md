@@ -86,6 +86,7 @@ propriedades: tags, copiar, posicionar, criado, modificado
 tags: rascunho
 copiar: 1
 posicionar: 0
+colar: verdadeiro
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
@@ -128,6 +129,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `tags`: a tag, sem espaços, usada nas notas novas quando `tags` está em `propriedades`, como `projeto` ou `projeto/ideia`. Com `nenhum`, vazio ou sem o campo, nenhuma tag é adicionada.
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
+- `colar`: `verdadeiro` ou `falso`. Com `verdadeiro`, liga a [colagem corretiva](#colagem-corretiva). A nota Prisma criada já vem com `verdadeiro`. Sem o campo, a colagem corretiva fica desligada.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
@@ -316,6 +318,14 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 | `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim (com barra em `9`, sem barra em `8` e só a ponta em `7`), `H1` a `H6` nos cabeçalhos e sinal de proibido em `99`, vazio ou inválido |
 | `criado` e o antigo `data` | Calendário |
 | `modificado` | Quadrado com lápis |
+
+### Colagem corretiva
+
+Ao colar um texto de várias linhas pela área de transferência do teclado do celular, o Obsidian pode apagar quebras de linha em outros pontos da nota, ao lado de propriedades, elementos, tabelas e linhas horizontais. É um erro do próprio Obsidian, que acontece mesmo sem plugins.
+
+O Prisma corrige essa colagem com `colar: verdadeiro` no elemento Prisma da [nota Prisma](#nota-prisma), que já vem assim quando é criada. Em uma nota Prisma mais antiga, acrescente o campo. Com `falso`, sem o campo ou sem uma nota marcada, a colagem é a do Obsidian. A opção não tem botão nem propriedade.
+
+Ela não age dentro de tabelas. Se o teclado ainda estiver sublinhando a palavra que você digita, dê um espaço antes de colar.
 
 ### Posicionamento
 
