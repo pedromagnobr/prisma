@@ -71,10 +71,10 @@ Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao a
 ````markdown
 ---
 tags: configurar
-copiar: 0
-posicionar: 0
 criado: 2026-12-25
 modificado: 2026-12-25T11:36
+copiar: 0
+posicionar: 0
 prisma: true
 ---
 ```prisma
@@ -82,11 +82,11 @@ perfil: nenhum
 recuo: 0
 escala: 150%-125%
 calendario: nenhum
-propriedades: tags, copiar, posicionar, criado, modificado
+propriedades: tags, criado, modificado, copiar, posicionar
 tags: rascunho
 copiar: 1
 posicionar: 0
-colar: verdadeiro
+colagem-corretiva: verdadeiro
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
@@ -125,11 +125,11 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`. Define o tamanho do ícone. O padrão é `150%-125%`.
 - `calendario`: a data mostrada acima do ícone, como no [Boas-vindas](README-boas-vindas.md#calendário). Use `hoje` para o dia atual ou o nome de uma propriedade de data da nota, como `criado` ou `modificado`. Com `nenhum`, vazio ou sem o campo, nada aparece.
-- `propriedades`: a lista do que toda nota nova recebe: `tags`, `copiar`, `posicionar`, `criado` e `modificado`, separados por vírgula, ou `nenhum`. Sem o campo, nada é adicionado. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
+- `propriedades`: a lista do que toda nota nova recebe: `tags`, `criado`, `modificado`, `copiar` e `posicionar`, separados por vírgula, ou `nenhum`. Sem o campo, nada é adicionado. Veja [Propriedades nas notas novas](#propriedades-nas-notas-novas).
 - `tags`: a tag, sem espaços, usada nas notas novas quando `tags` está em `propriedades`, como `projeto` ou `projeto/ideia`. Com `nenhum`, vazio ou sem o campo, nenhuma tag é adicionada.
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
-- `colar`: `verdadeiro` ou `falso`. Com `verdadeiro`, liga a [colagem corretiva](#colagem-corretiva). A nota Prisma criada já vem com `verdadeiro`. Sem o campo, a colagem corretiva fica desligada.
+- `colagem-corretiva`: `verdadeiro` ou `falso`. Com `verdadeiro`, liga a [colagem corretiva](#colagem-corretiva). A nota Prisma criada já vem com `verdadeiro`. Sem o campo, a colagem corretiva fica desligada.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
@@ -170,10 +170,10 @@ O campo `propriedades` do elemento Prisma da nota marcada lista o que cada nota 
 | Propriedade | Valor na nota nova |
 | --- | --- |
 | `tags` | A tag do campo `tags` do elemento, se a nota ainda não tiver nenhuma tag. Com `nenhum` ou vazio, nem a propriedade é adicionada |
-| `copiar` | Conforme o campo `copiar` do elemento, na tabela abaixo |
-| `posicionar` | O valor do campo `posicionar` do elemento, exceto `999`, que não vale em notas |
 | `criado` | O [dia da criação](#criado) |
 | `modificado` | O dia e a hora da criação, [atualizados a cada edição](#modificado) |
+| `copiar` | Conforme o campo `copiar` do elemento, na tabela abaixo |
+| `posicionar` | O valor do campo `posicionar` do elemento, exceto `999`, que não vale em notas |
 
 | `copiar` do elemento | Propriedade `copiar` na nota nova |
 | --- | --- |
@@ -312,18 +312,18 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 
 | Propriedade | Ícone |
 | --- | --- |
-| `prisma` | Pirâmide |
+| `criado` e o antigo `data` | Calendário |
+| `modificado` | Quadrado com lápis |
 | `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
 | `copiar`, número | Páginas com `×` em `0`, `−` em `1` e `✓` em `2` |
 | `posicionar` | Muda com o valor: seta para cima no início, seta para baixo no fim (com barra em `9`, sem barra em `8` e só a ponta em `7`), `H1` a `H6` nos cabeçalhos e sinal de proibido em `99`, vazio ou inválido |
-| `criado` e o antigo `data` | Calendário |
-| `modificado` | Quadrado com lápis |
+| `prisma` | Pirâmide |
 
 ### Colagem corretiva
 
 Ao colar um texto de várias linhas pela área de transferência do teclado do celular, o Obsidian pode apagar quebras de linha em outros pontos da nota, ao lado de propriedades, elementos, tabelas e linhas horizontais. É um erro do próprio Obsidian, que acontece mesmo sem plugins.
 
-O Prisma corrige essa colagem com `colar: verdadeiro` no elemento Prisma da [nota Prisma](#nota-prisma), que já vem assim quando é criada. Em uma nota Prisma mais antiga, acrescente o campo. Com `falso`, sem o campo ou sem uma nota marcada, a colagem é a do Obsidian. A opção não tem botão nem propriedade.
+O Prisma corrige essa colagem com `colagem-corretiva: verdadeiro` no elemento Prisma da [nota Prisma](#nota-prisma), que já vem assim quando é criada. Em uma nota Prisma mais antiga, acrescente o campo. Com `falso`, sem o campo ou sem uma nota marcada, a colagem é a do Obsidian. A opção não tem botão nem propriedade. O nome antigo do campo, `colar`, continua aceito. Se os dois estiverem no elemento, vale `colagem-corretiva`.
 
 Ela não age dentro de tabelas. Se o teclado ainda estiver sublinhando a palavra que você digita, dê um espaço antes de colar.
 
