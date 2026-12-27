@@ -21,7 +21,7 @@ icone: sol
 texto: **Boas-vindas**
 trecho: nenhum
 recuo: 0
-escala: 150%-125%
+escala: 175%-150%
 calendario: nenhum
 setas: verdadeiro
 png-direito: nenhum
@@ -42,7 +42,7 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `icone` | Um dos nomes da lista abaixo ou `nenhum` | `sol` |
 | `png-direito` | Imagem PNG do cofre ou `nenhum` | Sem imagem à direita |
 | `recuo` | `0` a `3`, ou um par como `0-3`: aproxima as imagens do ícone | `0` |
-| `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `150%-125%`: tamanho do ícone e das imagens | `150%-125%` |
+| `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `175%-150%`: tamanho do ícone e das imagens | `175%-150%` |
 | `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
 | `calendario` | `hoje`, o nome de uma propriedade de data da nota, como `criado` ou `modificado`, ou `nenhum`: [data mostrada](#calendário) acima do ícone | Sem data |
 
@@ -142,7 +142,7 @@ O recuo move as áreas laterais iguais, preservando essa simetria.
 
 ```text
 recuo: 0-3
-escala: 150%-125%
+escala: 175%-150%
 ```
 
 O segundo recuo deve ser igual ou maior que o primeiro, e a segunda escala deve ser igual ou menor que a primeira.
