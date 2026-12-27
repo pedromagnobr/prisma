@@ -3046,7 +3046,7 @@ const module = { exports: {} }; const exports = module.exports;
 "use strict";
 
 const { Plugin, MarkdownView, MarkdownRenderChild, Notice, getIcon } = require("obsidian");
-const CLOCK_ICON = getIcon("clock-fading") ? "clock-fading" : "clock";
+const CLOCK_ICON = getIcon("clock-fading") ? "clock-fading" : "alarm-clock";
 const LANGUAGE = "relogio-transparente";
 const WEEKDAYS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
