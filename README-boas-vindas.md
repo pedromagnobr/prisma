@@ -29,7 +29,7 @@ png-esquerdo: nenhum
 ```
 ````
 
-O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e nos resultados que preservam esse bloco na Pesquisa nativa. Para editar as configurações, desligue antes a [proteção dos elementos](README.md#proteção-dos-elementos).
+O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e nos resultados que preservam esse bloco na Pesquisa nativa. Se estiver [trancado](README.md#trancar), destranque antes de editar as configurações.
 
 ## Campos
 

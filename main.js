@@ -3029,7 +3029,7 @@ function installEditorCopiers(controls) {
   controls.register(() => { for (const owner of owners.values()) owner.unload(); owners.clear(); views.clear(); controls.refreshEditorCopiers = null; });
 }
 const PROTECTED_ELEMENTS = /^(?:boas-vindas|relogio-transparente|pesquisa-nativa)$/i;
-function installProtection(controls) {
+function installLock(controls) {
   if (!editorInfoField || typeof controls.plugin.registerEditorExtension !== 'function') return;
   const { EditorState, StateField, ChangeSet, Transaction } = require('@codemirror/state');
   const events = ['input', 'delete', 'move', 'indent', 'searchReplace'], scanned = new WeakMap();
@@ -3061,7 +3061,7 @@ function installProtection(controls) {
   const draft = StateField.define({
     create: () => null,
     update: (value, transaction) => {
-      if (!controls.protectElements || value === null && !transaction.docChanged) return null;
+      if (!controls.locked || value === null && !transaction.docChanged) return null;
       const head = transaction.newSelection.main.head, { blocks } = scan(transaction.newDoc);
       if (value !== null) {
         const from = transaction.changes.mapPos(value, -1), block = blocks.find(block => block.from === from);
@@ -3116,14 +3116,14 @@ function installProtection(controls) {
     return walk(forward) ?? walk(!forward) ?? (forward ? block.to : block.from);
   };
   const guard = EditorState.transactionFilter.of(transaction => {
-    if (!controls.protectElements || !transaction.docChanged && !transaction.selection) return transaction;
+    if (!controls.locked || !transaction.docChanged && !transaction.selection) return transaction;
     const { startState, changes } = transaction, doc = startState.doc, free = startState.field(draft, false) ?? null;
     const blocks = scan(doc).blocks.filter(block => block.from !== free);
     if (transaction.docChanged && blocks.length && events.some(event => transaction.isUserEvent(event))) {
       let near = false;
       changes.iterChangedRanges((from, to) => { near ||= blocks.some(block => from <= block.to + 1 && to >= block.from - 1); });
       if (near && !intact(doc, blocks, changes, transaction.newDoc)) {
-        controls.warnProtection();
+        controls.warnLock();
         if (transaction.isUserEvent('move') || transaction.isUserEvent('indent')) return [];
         const spared = spare(transaction, blocks);
         if (spared.changes.empty || !intact(doc, blocks, spared.changes, spared.changes.apply(doc))) return [];
@@ -3246,7 +3246,7 @@ function folderNeighbours(file) {
   for (let step = position + 1; !neighbours[1] && step < folders.length; step++) neighbours[1] = folderNotes(folders[step])[0] || null;
   return neighbours;
 }
-module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, opensPrismaNote, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, installProtection, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, opensPrismaNote, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, installLock, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -4278,8 +4278,9 @@ const PRISMA_NOTE_PROPERTIES = [PRISMA_TAG_FIELD, PRISMA_DATE_FIELD, PRISMA_MODI
 const PRISMA_TAG_VALUE = /^(?!\d+$)[^\u2000-\u206F\u2E00-\u2E7F'!"#$%&()*+,.:;<=>?@^`{|}~[\]\\\s]+$/;
 const PRISMA_PASTE_FIELD = 'colagem-corretiva';
 const PRISMA_OLD_PASTE_FIELD = 'colar';
-const PRISMA_PROTECT_FIELD = 'proteger-elementos';
-const PRISMA_PROTECT_NOTICE = 10000;
+const PRISMA_LOCK_FIELD = 'trancar';
+const PRISMA_OLD_LOCK_FIELD = 'proteger-elementos';
+const PRISMA_LOCK_NOTICE = 10000;
 const PRISMA_MENU_FIELD = 'menu';
 const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
@@ -4289,12 +4290,12 @@ const PRISMA_MODIFIED_RETRY = 250;
 const PRISMA_MODIFIED_SAVE = 5000;
 const PRISMA_CURSOR_WAIT = 3000;
 const PRISMA_MOMENT_VALUE = /^(?:null|~|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)$/i;
-const PRISMA_BLOCK_FIELDS = ['perfil', ...PRISMA_LAYOUT_FIELDS, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_PASTE_FIELD, PRISMA_PROTECT_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS, 'acao'];
+const PRISMA_BLOCK_FIELDS = ['perfil', ...PRISMA_LAYOUT_FIELDS, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_PASTE_FIELD, PRISMA_LOCK_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS, 'acao'];
 const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_PROTECT_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: https://pedromx.com/pagina-inicial\nfavorito: https://pedromx.com/obsidian\nurl-global: https://pedromx.com\nacao: configurar\n```\n';
+const prismaPageSource = ({ [PRISMA_COPY_FIELD]: copy, [PRISMA_POSITION_FIELD]: position, [PRISMA_LOCK_FIELD]: lock }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copy + '\nposicionar: ' + position + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_LOCK_FIELD + ': ' + lock + '\nmenu: verdadeiro\npagina-inicial: https://pedromx.com/pagina-inicial\nfavorito: https://pedromx.com/obsidian\nurl-global: https://pedromx.com\nacao: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4311,6 +4312,9 @@ const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [des
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const COPY_TOGGLE = 'Alternar copiadores';
 const POSITION_TOGGLE = 'Alternar posicionamento';
+const LOCK_COMMAND = 'Trancar';
+const LOCK_LABELS = { falso: LOCK_COMMAND, verdadeiro: 'Trancado' };
+const LOCK_ICONS = { falso: 'lock-open', verdadeiro: 'lock' };
 const POSITION_LABELS = { 0: POSITION_COMMAND, 9: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 999: 'Posicionamento desligado' };
 const POSITION_STATES = { setup: { label: 'Configurar o posicionamento', icon: 'mouse-pointer-2' }, invalid: { label: 'Posicionamento inválido', icon: 'ban' } };
 const SAVED_POSITIONS = ['999', '9', '1', '10', '0'];
@@ -4319,7 +4323,8 @@ const COPY_TITLES = Object.values(COPY_LABELS);
 const COPY_ICONS = { 1: 'copy-minus', 2: 'copy-check', 0: 'copy-x' };
 const PRISMA_CONTROLS = {
   [PRISMA_COPY_FIELD]: { standard: '1', next: { 1: '2', 2: '0', 0: '1', 10: '20', 20: '0' }, pattern: /^(?:[012]|10|20)$/ },
-  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ }
+  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ },
+  [PRISMA_LOCK_FIELD]: { standard: 'falso', next: { falso: 'verdadeiro', verdadeiro: 'falso' }, pattern: /^(?:verdadeiro|falso)$/, old: PRISMA_OLD_LOCK_FIELD }
 };
 const POSITION_VALUE = /^(?:7|8|99|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/;
 function positionLabel(value) {
@@ -4340,7 +4345,7 @@ const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => 
   ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
   ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
 ].map(positionLabel)]);
-function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), PRISMA_OLD_PASTE_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
+function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), PRISMA_OLD_PASTE_FIELD, PRISMA_OLD_LOCK_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
 function notePropertyNames(value) {
   const listed = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   const names = listed.filter(name => name !== PRISMA_OLD_DATE_FIELD || !listed.includes(PRISMA_DATE_FIELD)).map(name => name === PRISMA_OLD_DATE_FIELD ? PRISMA_DATE_FIELD : name);
@@ -4374,7 +4379,7 @@ function prismaOptions(source, configPath = '') {
   }
   notePropertyNames(fields[PRISMA_PROPERTIES_FIELD]);
   if (!['verdadeiro', 'falso'].includes((fields[PRISMA_PASTE_FIELD] ?? fields[PRISMA_OLD_PASTE_FIELD] ?? 'verdadeiro').toLowerCase())) throw Error('Use colagem-corretiva: verdadeiro ou colagem-corretiva: falso.');
-  if (!['verdadeiro', 'falso'].includes((fields[PRISMA_PROTECT_FIELD] ?? 'verdadeiro').toLowerCase())) throw Error('Use proteger-elementos: verdadeiro ou proteger-elementos: falso.');
+  if (!['verdadeiro', 'falso'].includes((fields[PRISMA_LOCK_FIELD] ?? fields[PRISMA_OLD_LOCK_FIELD] ?? 'falso').toLowerCase())) throw Error('Use trancar: verdadeiro ou trancar: falso.');
   const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
   if (!['verdadeiro', 'falso'].includes(menu)) throw Error('Use menu: verdadeiro ou menu: falso.');
   const layout = Object.fromEntries([...PRISMA_LAYOUT_FIELDS, PRISMA_OLD_CALENDAR_FIELD].filter(field => field in fields).map(field => [field, fields[field]]));
@@ -4385,12 +4390,16 @@ function prismaLine(source, field) { return source.match(new RegExp('^[\\t ]*' +
 function prismaValue(line, field) { return ProfileSettings.fields(line, [field])[field]; }
 function writePrismaValue(lines, first, last, field, value) {
   const eol = lines[first - 1].endsWith('\r') ? '\r' : '';
-  let after = first;
-  for (let index = first; index < last; index++) {
-    const name = /^[ \t]*([^:#]+):/.exec(lines[index])?.[1].trim().toLowerCase();
-    if (name === field) { lines[index] = lines[index].slice(0, lines[index].indexOf(':') + 1) + ' ' + value + eol; return last; }
-    if (lines[index].trim()) after = index + 1;
+  const names = lines.slice(first, last).map(line => /^[ \t]*([^:#]+):/.exec(line)?.[1].trim().toLowerCase() ?? '');
+  const { old } = PRISMA_CONTROLS[field];
+  const index = [field, old].map(name => names.indexOf(name)).find(index => index >= 0);
+  if (index !== undefined) {
+    const line = lines[first + index], name = line.slice(0, line.indexOf(':'));
+    lines[first + index] = (names[index] === old ? name.match(/^[ \t]*/)[0] + field : name) + ': ' + value + eol;
+    return last;
   }
+  let after = last;
+  while (after > first && !lines[after - 1].trim()) after--;
   lines.splice(after, 0, field + ': ' + value + eol);
   return last + 1;
 }
@@ -4573,12 +4582,14 @@ class ElementControls extends ElementComponent {
   onload() {
     this.running = true;
     SearchPlugin.nativeTools.installEditorCopiers(this);
-    SearchPlugin.nativeTools.installProtection(this);
+    SearchPlugin.nativeTools.installLock(this);
     this.copyRibbon = this.plugin.addRibbonIcon(COPY_ICONS[1], COPY_LABELS[1], () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD));
     this.positionRibbon = this.plugin.addRibbonIcon('mouse-pointer-2', POSITION_COMMAND, () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD));
-    this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, this.positionLabel());
+    this.lockRibbon = this.plugin.addRibbonIcon(LOCK_ICONS.falso, LOCK_COMMAND, () => this.plugin.changePrismaControl(PRISMA_LOCK_FIELD));
+    this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, this.positionLabel()); this.updateRibbon(this.lockRibbon, this.lockLabel());
     this.plugin.addCommand({ id: 'alternar-copiador', name: COPY_TOGGLE, icon: 'copy', callback: () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD) });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_TOGGLE, icon: 'mouse-pointer-2', callback: () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD) });
+    this.plugin.addCommand({ id: 'trancar', name: LOCK_COMMAND, icon: 'lock', callback: () => this.plugin.changePrismaControl(PRISMA_LOCK_FIELD) });
     this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
     this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
@@ -4605,14 +4616,19 @@ class ElementControls extends ElementComponent {
     this.releaseWaiting = () => { for (const event of events) doc.removeEventListener(event, interact, true); };
     this.register(this.releaseWaiting);
   }
-  warnProtection() {
-    const now = Date.now(), recent = now - (this.protectionWarned || 0) < PRISMA_PROTECT_NOTICE;
+  warnLock() {
+    const now = Date.now(), recent = now - (this.lockWarned || 0) < PRISMA_LOCK_NOTICE;
     if (recent) return;
-    this.protectionWarned = now;
-    setTimeout(() => new ElementNotice('Prisma: Os elementos estão protegidos. Para editar ou apagar, use ' + PRISMA_PROTECT_FIELD + ': falso no elemento Prisma da nota Prisma.', PRISMA_PROTECT_NOTICE), 0);
+    this.lockWarned = now;
+    setTimeout(() => new ElementNotice('Prisma: Trancado. Para editar ou apagar, clique no botão ' + LOCK_LABELS.verdadeiro + ' ou use ' + PRISMA_LOCK_FIELD + ': falso na nota Prisma.', PRISMA_LOCK_NOTICE), 0);
   }
   applyConfig(config, clicked = false) {
-    this.correctPaste = config[PRISMA_PASTE_FIELD]; this.protectElements = config[PRISMA_PROTECT_FIELD];
+    this.correctPaste = config[PRISMA_PASTE_FIELD];
+    const locked = config[PRISMA_LOCK_FIELD] === 'verdadeiro';
+    if (this.locked !== locked) {
+      this.locked = locked;
+      this.updateRibbon(this.lockRibbon, this.lockLabel());
+    }
     const position = config[PRISMA_POSITION_FIELD], copy = config[PRISMA_COPY_FIELD][0];
     const positionChanged = this.position !== position, copyChanged = this.copy !== copy;
     if (positionChanged) {
@@ -4633,6 +4649,8 @@ class ElementControls extends ElementComponent {
   }
   copyLabel() { return COPY_LABELS[this.copy]; }
   copyIcon() { return COPY_ICONS[this.copy]; }
+  lockLabel() { return LOCK_LABELS[this.locked ? 'verdadeiro' : 'falso']; }
+  lockIcon() { return LOCK_ICONS[this.locked ? 'verdadeiro' : 'falso']; }
   positionIcon() { return POSITION_STATES[this.positionState]?.icon || positionIcon(this.position); }
   positionLabel() { return POSITION_STATES[this.positionState]?.label || positionLabel(this.position); }
   noteProperties(source) {
@@ -4675,14 +4693,14 @@ class ElementControls extends ElementComponent {
   }
   updateRibbon(element, label) {
     if (!element) return;
-    const icon = element === this.copyRibbon ? this.copyIcon() : this.positionIcon();
+    const icon = element === this.copyRibbon ? this.copyIcon() : element === this.lockRibbon ? this.lockIcon() : this.positionIcon();
     const item = this.app.workspace.leftRibbon?.items?.find(item => item.buttonEl === element);
     if (item) { item.title = label; item.icon = icon; }
     element.setAttribute('aria-label', label);
     elementTooltip?.(element, label, { placement: 'right' });
     elementIcon(element, icon);
     if (element === this.copyRibbon) { element.classList.remove('is-active'); element.classList.add('prisma-copy-ribbon'); }
-    else element.classList.add('prisma-position-ribbon');
+    else if (element === this.positionRibbon) element.classList.add('prisma-position-ribbon');
     this.app.mobileNavbar?.updateRibbonMenuItem?.();
     for (const doc of this.documents.keys()) this.updateMobileRibbon(doc.body);
   }
@@ -5203,9 +5221,12 @@ module.exports = class Prisma extends Plugin {
     const page = this.prismaPage;
     const blocks = page ? await this.prismaBlocks(await read(page), page.path, read) : [];
     const config = { page, paths: [page?.path, ...blocks.map(block => block.path)], owners: {}, missing: [] };
-    for (const [field, { standard, pattern }] of Object.entries(PRISMA_CONTROLS)) {
-      const owner = blocks.find(block => prismaLine(block.source, field));
-      const value = owner && prismaValue(prismaLine(owner.source, field), field);
+    for (const [field, { standard, pattern, old }] of Object.entries(PRISMA_CONTROLS)) {
+      const written = source => [field, old].find(name => name && prismaLine(source, name));
+      const owner = blocks.find(block => written(block.source));
+      const name = owner && written(owner.source);
+      const text = owner && prismaValue(prismaLine(owner.source, name), name);
+      const value = old ? text?.toLowerCase() : text;
       config.owners[field] = owner || blocks[0];
       if (!owner && blocks.length) config.missing.push(field);
       config[field] = pattern.test(value ?? '') ? value : !owner && blocks.length && this.savedControls?.[field] || standard;
@@ -5213,8 +5234,6 @@ module.exports = class Prisma extends Plugin {
     }
     const paste = blocks.flatMap(({ source }) => [PRISMA_PASTE_FIELD, PRISMA_OLD_PASTE_FIELD].map(field => { const line = prismaLine(source, field); return line && { line, field }; })).find(Boolean);
     config[PRISMA_PASTE_FIELD] = !paste || (prismaValue(paste.line, paste.field) || '').toLowerCase() !== 'falso';
-    const protect = blocks.map(({ source }) => prismaLine(source, PRISMA_PROTECT_FIELD)).find(Boolean);
-    config[PRISMA_PROTECT_FIELD] = !protect || (prismaValue(protect, PRISMA_PROTECT_FIELD) || '').toLowerCase() !== 'falso';
     return config;
   }
   async refreshPrismaConfig(clicked = false) {
@@ -5575,7 +5594,7 @@ module.exports = class Prisma extends Plugin {
       return { file: existing };
     }
     if (!path) throw new Error('As notas Prisma e Prisma-1 a Prisma-0 já existem e não têm o elemento Prisma. Marque uma nota com a caixa de seleção prisma.');
-    const file = await vault.create(path, prismaPageSource({ copiar: '1', posicionar: '0', ...choices }));
+    const file = await vault.create(path, prismaPageSource({ ...Object.fromEntries(Object.entries(PRISMA_CONTROLS).map(([field, { standard }]) => [field, standard])), ...choices }));
     if (!metadataCache.getFileCache(file)?.frontmatter) await new Promise(resolve => {
       const finish = () => { clearTimeout(timer); metadataCache.offref(event); resolve(); };
       const event = metadataCache.on('changed', changed => { if (changed.path === file.path) finish(); });
@@ -5775,7 +5794,7 @@ module.exports = class Prisma extends Plugin {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
     const [home, favorite, access] = this.optionalRibbons;
-    const buttons = [this.pageRibbon, home, favorite, access, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.backRibbon, this.advanceRibbon].filter(Boolean);
+    const buttons = [this.pageRibbon, home, favorite, access, this.welcome?.insertRibbon, this.clock?.insertRibbon, this.search?.insertRibbon, this.controls?.copyRibbon, this.controls?.positionRibbon, this.controls?.lockRibbon, this.backRibbon, this.advanceRibbon].filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
     const saved = this.ribbonOrder;
@@ -5882,7 +5901,7 @@ module.exports = class Prisma extends Plugin {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
     const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
-    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_COMMAND, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();

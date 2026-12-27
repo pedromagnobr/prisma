@@ -42,7 +42,7 @@ Você também pode começar pela [página do Prisma na comunidade Obsidian](http
    - **Prisma: Inserir boas-vindas**
    - **Prisma: Inserir o relógio transparente**
 3. Tire o cursor do bloco inserido ou passe para o modo de leitura para ver o elemento.
-4. Para personalizar, desligue a [proteção dos elementos](#proteção-dos-elementos) e edite os campos do bloco, como o texto, o ícone, os links ou o fuso horário. Um bloco que você mesmo digita fica livre até o cursor sair dele.
+4. Para personalizar, edite os campos do bloco, como o texto, o ícone, os links ou o fuso horário. Para evitar mudanças sem querer depois, use o botão [Trancar](#trancar).
 
 Os mesmos elementos podem ser inseridos pelos botões da barra lateral. Por exemplo, este bloco cria uma pesquisa na própria nota:
 
@@ -58,7 +58,8 @@ Outros comandos úteis:
 
 - **Prisma: Ação** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção, ou o destino do campo [`acao`](#campo-acao). Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
 - **Prisma: Alternar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, mantidos ou ocultando.
-- **Prisma: Alternar posicionamento** muda onde o cursor fica ao abrir uma nota. Os dois comandos gravam a escolha na [nota Prisma](#nota-prisma).
+- **Prisma: Alternar posicionamento** muda onde o cursor fica ao abrir uma nota.
+- **Prisma: Trancar** [tranca](#trancar) ou destranca. Os três comandos gravam a escolha na [nota Prisma](#nota-prisma).
 - **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`url-global`](#campos-url-global-pagina-inicial-e-favorito) do elemento Prisma da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada.
 - **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos [`pagina-inicial` e `favorito`](#campos-url-global-pagina-inicial-e-favorito) da nota marcada.
@@ -87,7 +88,7 @@ tags: rascunho
 copiar: 1
 posicionar: 0
 colagem-corretiva: verdadeiro
-proteger-elementos: verdadeiro
+trancar: falso
 menu: verdadeiro
 pagina-inicial: https://pedromx.com/pagina-inicial
 favorito: https://pedromx.com/obsidian
@@ -102,7 +103,7 @@ Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
 
 Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões.
 
-Os botões de copiadores e de posicionamento gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique o acrescenta como última linha do elemento em uso. No posicionamento, esse clique grava `0`, o início da nota, e leva à linha do campo, para você trocar o valor se quiser. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
+Os botões de copiadores, de posicionamento e Trancar gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique o acrescenta como última linha do elemento em uso. No posicionamento, esse clique grava `0`, o início da nota, e leva à linha do campo, para você trocar o valor se quiser. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
 
 Se já houver uma nota `Prisma` na raiz sem a caixa marcada:
 
@@ -118,7 +119,7 @@ Só uma nota vale: a que estiver mais perto da raiz do cofre. Na mesma profundid
 O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado, que podem ser ocultados com `menu: falso`:
 
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
-- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Este elemento nunca é protegido: você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
+- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Este elemento nunca é trancado: você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
 
 Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera um aviso:
 
@@ -131,7 +132,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `colagem-corretiva`: `verdadeiro` ou `falso`. Com `falso`, desliga a [colagem corretiva](#colagem-corretiva). O padrão é `verdadeiro`.
-- `proteger-elementos`: `verdadeiro` ou `falso`. Com `falso`, desliga a [proteção dos elementos](#proteção-dos-elementos). O padrão é `verdadeiro`.
+- `trancar`: `verdadeiro` ou `falso`. Com `verdadeiro`, impede mudanças sem querer no editor. O padrão é `falso`. Veja [Trancar](#trancar).
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
@@ -163,7 +164,7 @@ posicionar: 0
 ```
 ````
 
-Um perfil válido copia toda a configuração do modelo, e os botões de copiadores e de posicionamento passam a gravar no modelo. Se a referência não existir ou for inválida, valem os campos do próprio elemento. Também é possível usar a linha em que o modelo começa, como `[[Sumário]].linha.13`, desde que ele tenha um `perfil`. `[[Sumário]]` sozinho é inválido e gera um aviso. Os nomes diferenciam maiúsculas de minúsculas e usam `_` em lugar de espaços.
+Um perfil válido copia toda a configuração do modelo, e os botões de copiadores, de posicionamento e Trancar passam a gravar no modelo. Se a referência não existir ou for inválida, valem os campos do próprio elemento. Também é possível usar a linha em que o modelo começa, como `[[Sumário]].linha.13`, desde que ele tenha um `perfil`. `[[Sumário]]` sozinho é inválido e gera um aviso. Os nomes diferenciam maiúsculas de minúsculas e usam `_` em lugar de espaços.
 
 ### Propriedades nas notas novas
 
@@ -256,7 +257,7 @@ Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?va
 
 ### Botões da barra lateral
 
-Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões de lugar.
+Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, Trancar, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões de lugar.
 
 Três desses botões são opcionais e vêm ocultos: Página inicial, Favorito e Acessar a URL global. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir:
 
@@ -329,18 +330,27 @@ O Prisma corrige essa colagem por padrão, mesmo sem o campo ou sem uma nota mar
 
 Ela não age dentro de tabelas. Se o teclado ainda estiver sublinhando a palavra que você digita, dê um espaço antes de colar.
 
-### Proteção dos elementos
+### Trancar
 
-O Boas-vindas, o Relógio transparente e a Pesquisa nativa ficam protegidos contra mudanças sem querer no editor. A proteção vem ligada, mesmo sem o campo ou sem uma nota marcada:
+O botão **Trancar** da barra lateral impede mudanças sem querer no Boas-vindas, no Relógio transparente e na Pesquisa nativa. Ele grava a escolha no campo `trancar` da [nota Prisma](#nota-prisma):
+
+| Botão | `trancar` | O que faz |
+| --- | --- | --- |
+| Trancar, com o cadeado aberto | `falso` | Tudo pode ser editado. É o padrão, também sem o campo ou sem uma nota marcada |
+| Trancado, com o cadeado fechado | `verdadeiro` | Impede editar e apagar no editor |
+
+O botão acompanha também o que você mudar direto na nota. O comando **Prisma: Trancar** faz o mesmo e aceita um atalho. Trancado:
 
 - O cursor passa por cima do elemento, sem abrir o código.
 - Apagar, recortar, colar por cima, mover linhas e substituir não alteram o elemento. Se a seleção tiver texto e elementos, só o texto muda.
 - No modo de código-fonte, você pode ver e copiar o código, mas não editar.
 - Um elemento que você está digitando ou acabou de colar fica livre até o cursor sair dele.
 
-Quando uma mudança é impedida, um aviso explica como liberar. Para editar ou apagar um elemento, use `proteger-elementos: falso` no elemento Prisma da [nota Prisma](#nota-prisma) e volte para `verdadeiro` ao terminar. O elemento Prisma é o único que fica sempre livre. A opção não tem botão nem comando.
+Quando uma mudança é impedida, um aviso explica como destrancar: clique no botão **Trancado** ou use `trancar: falso`. O elemento Prisma é o único que fica sempre livre.
 
-A proteção vale só para o que você faz no editor. Ela não impede excluir a nota, desfazer uma inserção recente, nem mudanças feitas pela sincronização, por outros plugins ou fora do Obsidian. Também não alcança elementos dentro de callouts nem as pesquisas incorporadas com `!((...))`. Com a colagem corretiva desligada, um texto de várias linhas colado pelo teclado do celular ao lado de um elemento pode ser recusado.
+O nome antigo do campo, `proteger-elementos`, continua aceito. Se os dois estiverem no elemento, vale `trancar`. O botão troca o nome antigo pelo novo ao gravar.
+
+Trancar vale só para o que você faz no editor. Não impede excluir a nota, desfazer uma inserção recente, nem mudanças feitas pela sincronização, por outros plugins ou fora do Obsidian. Também não alcança elementos dentro de callouts nem as pesquisas incorporadas com `!((...))`. Com a colagem corretiva desligada, um texto de várias linhas colado pelo teclado do celular ao lado de um elemento pode ser recusado.
 
 ### Posicionamento
 
