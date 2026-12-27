@@ -231,7 +231,7 @@ A contagem começa em 1 na linha da abertura do bloco, incluindo YAML e linhas v
 
 A busca percorre os títulos e o conteúdo das seções da própria nota. Ignora diferenças de maiúsculas, minúsculas e acentos. Todas as palavras digitadas devem ocorrer no mesmo resultado.
 
-Clicar nos binóculos inverte a ordem dos resultados, e o ícone vira duas setas, uma para baixo e outra para cima, enquanto a ordem estiver invertida. Clicar de novo volta à ordem original e aos binóculos. Para mostrar os resultados acima da caixa, use `invertido: verdadeiro`.
+Clicar nos binóculos inverte a ordem dos resultados; clicar de novo volta à ordem original. Para mostrar os resultados acima da caixa, use `invertido: verdadeiro`.
 
 Os títulos e o conteúdo são renderizados pelo Markdown nativo. Por exemplo, `# *Importante*` aparece como um título em itálico.
 
