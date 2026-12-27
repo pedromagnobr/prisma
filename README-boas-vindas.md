@@ -81,7 +81,7 @@ texto: Acessar o [Índice](https://p.pedromx.com/indice/)
 texto: Consultar [[Anexos/manual.pdf|o manual]]
 ```
 
-Cada linha é uma alternativa. Uma linha do bloco que começa com `#` é ignorada, como um comentário. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. HTML é exibido como texto. Não há descrições ao passar o mouse sobre o elemento ou os links.
+Cada linha é uma alternativa. Uma linha do bloco que começa com `#` é ignorada, como um comentário. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. Cor, marcação com `==` e HTML não têm efeito e são exibidos como texto. Não há descrições ao passar o mouse sobre o elemento ou os links.
 
 ## Trecho
 

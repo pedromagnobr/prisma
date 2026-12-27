@@ -44,6 +44,8 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 | `u1` a `u6` | Endereços dos botões `u1` a `u6`, somente links externos | Necessário se o botão estiver em `elementos` |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
 
+`texto` e `trecho` aceitam **negrito** e *itálico*, como `**Pesquisar** na *nota*`. Nenhuma outra formatação tem efeito: cor, marcação, links e HTML aparecem como texto. Para mostrar um asterisco ou sublinhado literal, use `\*` ou `\_`.
+
 O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.
 
 Sem configurações, a caixa se comporta como este bloco:
