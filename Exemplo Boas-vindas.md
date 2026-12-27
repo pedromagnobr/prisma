@@ -14,7 +14,7 @@ trecho: nenhum
 recuo: 0
 escala: 175%-150%
 calendario: hoje
-setas: verdadeiro
+setas: hierarquia
 png-direito: nenhum
 png-esquerdo: nenhum
 ```
@@ -53,7 +53,7 @@ trecho: **Boas-vindas**
 icone: sol
 recuo: 0-3
 escala: 175%-150%
-setas: verdadeiro
+setas: hierarquia
 ```
 
 ## Data da nota
@@ -67,13 +67,24 @@ icone: sol
 calendario: criado
 ```
 
+## Setas pela data de criação
+
+As setas seguem a propriedade `criado` das notas da mesma pasta, da mais antiga para a mais recente. Troque por `modificado` ou pelo nome de outra propriedade de data. Se esta nota não tiver a propriedade, o elemento mostra um aviso.
+
+```boas-vindas
+perfil: nenhum
+texto: **Boas-vindas**
+icone: sol
+setas: criado
+```
+
 ## Mini pesquisa
 
 ```boas-vindas
 perfil: nenhum
 texto: !((.aqui|Pesquisar nesta nota))
 icone: procurar
-setas: falso
+setas: nenhum
 ```
 
 ## Outro ícone

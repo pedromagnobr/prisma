@@ -42,7 +42,7 @@ Você também pode começar pela [página do Prisma na comunidade Obsidian](http
    - **Prisma: Inserir boas-vindas**
    - **Prisma: Inserir o relógio transparente**
 3. Tire o cursor do bloco inserido ou passe para o modo de leitura para ver o elemento.
-4. Para personalizar, edite os campos do bloco, como o texto, o ícone, os links ou o fuso horário.
+4. Para personalizar, desligue a [proteção dos elementos](#proteção-dos-elementos) e edite os campos do bloco, como o texto, o ícone, os links ou o fuso horário. Um bloco que você mesmo digita fica livre até o cursor sair dele.
 
 Os mesmos elementos podem ser inseridos pelos botões da barra lateral. Por exemplo, este bloco cria uma pesquisa na própria nota:
 
@@ -87,6 +87,7 @@ tags: rascunho
 copiar: 1
 posicionar: 0
 colagem-corretiva: verdadeiro
+proteger-elementos: verdadeiro
 menu: verdadeiro
 pagina-inicial: [Índice](https://p.pedromx.com/indice/)
 favorito: [Pedro Azevedo](https://pedromx.com)
@@ -117,7 +118,7 @@ Só uma nota vale: a que estiver mais perto da raiz do cofre. Na mesma profundid
 O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado, que podem ser ocultados com `menu: falso`:
 
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
-- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Como nos outros elementos, você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
+- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Este elemento nunca é protegido: você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
 
 Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera um aviso:
 
@@ -129,7 +130,8 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `tags`: a tag, sem espaços, usada nas notas novas quando `tags` está em `propriedades`, como `projeto` ou `projeto/ideia`. Com `nenhum`, vazio ou sem o campo, nenhuma tag é adicionada.
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
-- `colagem-corretiva`: `verdadeiro` ou `falso`. Com `verdadeiro`, liga a [colagem corretiva](#colagem-corretiva). A nota Prisma criada já vem com `verdadeiro`. Sem o campo, a colagem corretiva fica desligada.
+- `colagem-corretiva`: `verdadeiro` ou `falso`. Com `falso`, desliga a [colagem corretiva](#colagem-corretiva). O padrão é `verdadeiro`.
+- `proteger-elementos`: `verdadeiro` ou `falso`. Com `falso`, desliga a [proteção dos elementos](#proteção-dos-elementos). O padrão é `verdadeiro`.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
@@ -323,9 +325,22 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 
 Ao colar um texto de várias linhas pela área de transferência do teclado do celular, o Obsidian pode apagar quebras de linha em outros pontos da nota, ao lado de propriedades, elementos, tabelas e linhas horizontais. É um erro do próprio Obsidian, que acontece mesmo sem plugins.
 
-O Prisma corrige essa colagem com `colagem-corretiva: verdadeiro` no elemento Prisma da [nota Prisma](#nota-prisma), que já vem assim quando é criada. Em uma nota Prisma mais antiga, acrescente o campo. Com `falso`, sem o campo ou sem uma nota marcada, a colagem é a do Obsidian. A opção não tem botão nem propriedade. O nome antigo do campo, `colar`, continua aceito. Se os dois estiverem no elemento, vale `colagem-corretiva`.
+O Prisma corrige essa colagem por padrão, mesmo sem o campo ou sem uma nota marcada. Para usar a colagem do Obsidian, use `colagem-corretiva: falso` no elemento Prisma da [nota Prisma](#nota-prisma). A opção não tem botão nem propriedade. O nome antigo do campo, `colar`, continua aceito. Se os dois estiverem no elemento, vale `colagem-corretiva`.
 
 Ela não age dentro de tabelas. Se o teclado ainda estiver sublinhando a palavra que você digita, dê um espaço antes de colar.
+
+### Proteção dos elementos
+
+O Boas-vindas, o Relógio transparente e a Pesquisa nativa ficam protegidos contra mudanças sem querer no editor. A proteção vem ligada, mesmo sem o campo ou sem uma nota marcada:
+
+- O cursor passa por cima do elemento, sem abrir o código.
+- Apagar, recortar, colar por cima, mover linhas e substituir não alteram o elemento. Se a seleção tiver texto e elementos, só o texto muda.
+- No modo de código-fonte, você pode ver e copiar o código, mas não editar.
+- Um elemento que você está digitando ou acabou de colar fica livre até o cursor sair dele.
+
+Quando uma mudança é impedida, um aviso explica como liberar. Para editar ou apagar um elemento, use `proteger-elementos: falso` no elemento Prisma da [nota Prisma](#nota-prisma) e volte para `verdadeiro` ao terminar. O elemento Prisma é o único que fica sempre livre. A opção não tem botão nem comando.
+
+A proteção vale só para o que você faz no editor. Ela não impede excluir a nota, desfazer uma inserção recente, nem mudanças feitas pela sincronização, por outros plugins ou fora do Obsidian. Também não alcança elementos dentro de callouts nem as pesquisas incorporadas com `!((...))`. Com a colagem corretiva desligada, um texto de várias linhas colado pelo teclado do celular ao lado de um elemento pode ser recusado.
 
 ### Posicionamento
 

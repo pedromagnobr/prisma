@@ -2,7 +2,7 @@
 
 **Repositório:** [pedromagnobr/prisma](https://github.com/pedromagnobr/prisma)
 
-Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Setas opcionais levam à nota anterior e à seguinte da pasta. Sem divisórias nem descrições ao passar o mouse.
+Uma frase entre imagens do cofre, com um ícone central e aparência adaptada ao Obsidian. Fundo transparente, fontes do tema e contornos do ícone na cor de destaque. Setas opcionais levam à nota anterior e à seguinte da pasta, em ordem alfabética ou de data. Sem divisórias nem descrições ao passar o mouse.
 
 [pedromagnobr](https://pedromx.com) · Obsidian 1.7.2 ou posterior · Desktop e celular.
 
@@ -23,13 +23,13 @@ trecho: nenhum
 recuo: 0
 escala: 175%-150%
 calendario: hoje
-setas: verdadeiro
+setas: hierarquia
 png-direito: nenhum
 png-esquerdo: nenhum
 ```
 ````
 
-O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e nos resultados que preservam esse bloco na Pesquisa nativa. No modo de código-fonte, você edita as configurações normalmente.
+O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e nos resultados que preservam esse bloco na Pesquisa nativa. Para editar as configurações, desligue antes a [proteção dos elementos](README.md#proteção-dos-elementos).
 
 ## Campos
 
@@ -43,7 +43,7 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `png-direito` | Imagem PNG do cofre ou `nenhum` | Sem imagem à direita |
 | `recuo` | `0` a `3`, ou um par como `0-3`: aproxima as imagens do ícone | `0` |
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `175%-150%`: tamanho do ícone e das imagens | `175%-150%` |
-| `setas` | `verdadeiro` ou `falso`: setas para a nota anterior e a seguinte | `verdadeiro` |
+| `setas` | `hierarquia`, o nome de uma propriedade de data, como `criado` ou `modificado`, ou `nenhum`: [ordem das setas](#setas) para a nota anterior e a seguinte | `hierarquia` |
 | `calendario` | `hoje`, o nome de uma propriedade de data da nota, como `criado` ou `modificado`, ou `nenhum`: [data mostrada](#calendário) acima do ícone | Sem data |
 
 Os campos não podem se repetir. `recuo`, `escala` e `setas` não aceitam valor vazio: para usar o padrão, remova a linha. Use somente `texto`, `png-esquerdo` e `png-direito` para o texto e as imagens. Os nomes antigos `frase`, `esquerda` e `direita` não são aceitos e geram um aviso de campo inválido. Para incluir dois-pontos, basta escrever normalmente depois de `texto:`.
@@ -106,7 +106,15 @@ texto: !((Sumário##link-interno))
 
 ## Setas
 
-Com `setas: verdadeiro` e uma frase configurada, aparecem as setas **Retroceder** e **Prosseguir**, que abrem a nota anterior e a seguinte da mesma pasta, em ordem alfabética. No fim ou no começo da pasta, elas seguem para a próxima pasta ou para a anterior do mesmo nível, pulando as que não têm notas. As pastas da raiz do cofre não se ligam entre si. Ao clicar nelas, a nota seguinte abre na mesma altura de rolagem em que você estava. Uma nota mais curta vai até onde der. As setas usam a cor de destaque e, no clique, aparecem dentro de um círculo. Uma seta sem destino aponta para uma barra e fica desativada. As setas somem quando não cabem ao lado do conteúdo. Com `setas: falso`, o espaço delas fica livre para a frase ou a pesquisa.
+Com uma frase configurada, aparecem as setas **Retroceder** e **Prosseguir**, que abrem a nota anterior e a seguinte. O campo `setas` define a ordem:
+
+- `hierarquia`: ordem alfabética da pasta. No fim ou no começo da pasta, elas seguem para a próxima pasta ou para a anterior do mesmo nível, pulando as que não têm notas. As pastas da raiz do cofre não se ligam entre si.
+- `criado`, `modificado` ou o nome de qualquer outra propriedade de data ou de data e hora: ordem dessa data, só com as notas da mesma pasta. A seta da esquerda leva à mais antiga e a da direita, à mais recente. No fim da pasta, elas param. Notas sem a propriedade, ou com um valor que não é uma data, ficam fora do caminho. `criado` e o nome antigo `data` se equivalem.
+- `nenhum`: as setas não aparecem, e o espaço delas fica livre para a frase ou a pesquisa.
+
+A ordem por data é definida ao abrir a nota e mantida enquanto você segue pelas setas, mesmo que você edite as notas no caminho. Se a nota aberta não tiver a propriedade ou uma data nela, o elemento mostra **Propriedade não encontrada. Selecione hierarquia, nenhum ou uma propriedade de data ou de data e hora.** Os valores antigos `verdadeiro` e `falso` não são mais aceitos e mostram a mesma mensagem: troque por `hierarquia` e `nenhum`. Com um perfil, o campo vem do modelo, mas a propriedade lida é a da nota onde o elemento está. Os comandos e botões Retroceder e Prosseguir seguem sempre a hierarquia.
+
+Ao clicar nas setas, a nota seguinte abre na mesma altura de rolagem em que você estava. Uma nota mais curta vai até onde der. As setas usam a cor de destaque e, no clique, aparecem dentro de um círculo. Uma seta sem destino aponta para uma barra e fica desativada. As setas somem quando não cabem ao lado do conteúdo.
 
 ## Calendário
 
