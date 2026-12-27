@@ -89,9 +89,9 @@ posicionar: 0
 colagem-corretiva: verdadeiro
 proteger-elementos: verdadeiro
 menu: verdadeiro
-pagina-inicial: [Índice](https://p.pedromx.com/indice/)
-favorito: [Pedro Azevedo](https://pedromx.com)
-url-global: https://community.obsidian.md/plugins/prisma
+pagina-inicial: https://pedromx.com/pagina-inicial
+favorito: https://pedromx.com/obsidian
+url-global: [Prisma](https://pedromx.com/prisma)
 acao: configurar
 ```
 ````

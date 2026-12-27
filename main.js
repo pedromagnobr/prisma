@@ -132,7 +132,7 @@ const module = { exports: {} }; const exports = module.exports;
 const { Plugin, MarkdownRenderChild, MarkdownRenderer, MarkdownView, Component, Notice, Platform, Scope, setIcon, setTooltip } = require('obsidian');
 
 const LANGUAGE = 'pesquisa-nativa';
-const DEFAULT_FAVORITE = 'https://community.obsidian.md/plugins/prisma';
+const DEFAULT_FAVORITE = 'https://pedromx.com/prisma';
 const DEFAULT_README = '.obsidian/plugins/prisma/README.md';
 const DEFAULT_TEXT = 'Pesquisar na nota';
 const linkContentCache = new WeakMap();
@@ -217,7 +217,7 @@ const SEARCH_OPTIONS = [
 const OLD_ELEMENTS = new Map([['acessar', 'url-global']]);
 const currentElement = name => OLD_ELEMENTS.get(name) || name;
 const DEFAULT_ELEMENTS = SEARCH_OPTIONS.filter(option => !option.optional);
-const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: ' + DEFAULT_ELEMENTS.map(option => option.name).join(', ') + '\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
+const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: ' + DEFAULT_ELEMENTS.map(option => option.name).join(', ') + '\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: https://pedromx.com/pagina-inicial\nfavorito: https://pedromx.com/obsidian\n```\n';
 const textCanvases = new WeakMap(), fittedTextNodes = new WeakMap();
 function textMeasure(element, weight, slant) {
   const doc = element.ownerDocument;
@@ -4294,7 +4294,7 @@ const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_PROTECT_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\nurl-global: https://community.obsidian.md/plugins/prisma\nacao: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_PROTECT_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: https://pedromx.com/pagina-inicial\nfavorito: https://pedromx.com/obsidian\nurl-global: [Prisma](https://pedromx.com/prisma)\nacao: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -5232,7 +5232,7 @@ module.exports = class Prisma extends Plugin {
   async writePrismaFields(block, values) {
     const file = this.app.vault.getAbstractFileByPath(block.path);
     if (!file) throw new Error('Nota não encontrada: ' + block.path + '.');
-    this.editedNotes.add(file);
+    this.editedNotes.set(file, new Date());
     await this.app.vault.process(file, text => {
       const current = ProfileSettings.blocks(text, PRISMA_LANGUAGE).find(current => current.line === block.line);
       if (current?.source !== block.source) throw new Error('A nota ' + file.basename + ' mudou durante a gravação. Tente de novo.');

@@ -22,8 +22,8 @@ texto: Pesquisar na nota
 trecho: nenhum
 invertido: falso
 foco: falso
-pagina-inicial: [Índice](https://p.pedromx.com/indice/)
-favorito: [Pedro Azevedo](https://pedromx.com)
+pagina-inicial: https://pedromx.com/pagina-inicial
+favorito: https://pedromx.com/obsidian
 ```
 ````
 
@@ -46,7 +46,7 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 
 `texto` e `trecho` aceitam **negrito** e *itálico*, como `**Pesquisar** na *nota*`. Nenhuma outra formatação tem efeito: cor, marcação, links e HTML aparecem como texto. Para mostrar um asterisco ou sublinhado literal, use `\*` ou `\_`.
 
-O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://community.obsidian.md/plugins/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.
+O comando de inserção preenche Página Inicial e Favorito conforme o exemplo acima. Sem configuração, Favorito abre https://pedromx.com/prisma. Página Inicial exige um destino. Nota Diária é um acionamento nativo e não usa campo no bloco.
 
 Sem configurações, a caixa se comporta como este bloco:
 
@@ -136,7 +136,7 @@ As duas formas renderizam em leitura, visualização ao vivo e resultados da pes
 
 O acesso por um link com perfil válido funciona mesmo com `foco: falso` e preserva o destino em relação ao posicionamento automático. Ctrl+Clique ou o botão do meio abrem em outra guia. Nenhuma pesquisa ou cabeçalho é criado na nota durante essa navegação.
 
-O Favorito padrão abre https://community.obsidian.md/plugins/prisma no navegador, sem depender de um README local.
+O Favorito padrão abre https://pedromx.com/prisma no navegador, sem depender de um README local.
 
 ## Elementos
 
@@ -322,4 +322,4 @@ Os binóculos da faixa lateral mostram a dica **Inserir a pesquisa nativa**. Os 
 
 O campo `favorito` define o destino do botão de estrela. Aceita `[[Minha nota]]`, links Markdown, endereços externos, protocolos de aplicativos e comandos nativos como `comando: switcher:open`. Um texto simples é tratado como nome de nota.
 
-O comando de inserção preenche `[Pedro Azevedo](https://pedromx.com)`. Com o campo vazio ou omitido, o botão abre https://community.obsidian.md/plugins/prisma. Referências ao antigo README padrão também abrem essa página, sem modificar o texto da nota. Favoritos personalizados continuam usando o destino configurado. Não existe campo `nota` nem elemento `nota`: use `nota-diaria`, `favorito` ou os botões `n1` a `n6`.
+O comando de inserção preenche `https://pedromx.com/obsidian`. Com o campo vazio ou omitido, o botão abre https://pedromx.com/prisma. Referências ao antigo README padrão também abrem essa página, sem modificar o texto da nota. Favoritos personalizados continuam usando o destino configurado. Não existe campo `nota` nem elemento `nota`: use `nota-diaria`, `favorito` ou os botões `n1` a `n6`.
