@@ -1205,7 +1205,7 @@ class SearchBox extends MarkdownRenderChild {
     const icon = search.createEl('button', { cls: 'pn-search-icon', attr: { type: 'button' } });
     const glyph = icon.createSpan(); setIcon(glyph, 'binoculars'); accessibleName(icon, 'Inverter ordem dos resultados');
     for (const type of ['pointerdown', 'mousedown']) this.registerDomEvent(icon, type, event => event.preventDefault());
-    this.registerDomEvent(icon, 'click', event => { event.preventDefault(); event.stopPropagation(); this.reverseResults = !this.reverseResults; this.visibleLimit = 40; setIcon(glyph, this.reverseResults ? 'arrow-down-up' : 'binoculars'); this.update(); });
+    this.registerDomEvent(icon, 'click', event => { event.preventDefault(); event.stopPropagation(); this.reverseResults = !this.reverseResults; this.visibleLimit = 40; confirmIcon(glyph, 'arrow-down-up', 'binoculars', this); this.update(); });
     this.input = search.createEl('input', { type: 'search', placeholder: this.placeholder, attr: { autocomplete: 'off', spellcheck: 'false' } });
     accessibleName(this.input, this.placeholder);
     this.clear = this.button(search, 'Limpar busca', 'x', () => { this.input.value = ''; if (this.miniOption) { this.selected.delete(this.miniOption.key); } this.syncMiniOption(); this.update(); this.input.focus({ preventScroll: true }); });
