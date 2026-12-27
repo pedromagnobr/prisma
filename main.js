@@ -3045,7 +3045,8 @@ const ClockPlugin = (() => {
 const module = { exports: {} }; const exports = module.exports;
 "use strict";
 
-const { Plugin, MarkdownView, MarkdownRenderChild, Notice } = require("obsidian");
+const { Plugin, MarkdownView, MarkdownRenderChild, Notice, getIcon } = require("obsidian");
+const CLOCK_ICON = getIcon("clock-fading") ? "clock-fading" : "clock";
 const LANGUAGE = "relogio-transparente";
 const WEEKDAYS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -3172,10 +3173,10 @@ class RelogioTransparente extends Plugin {
     };
     this.registerMarkdownCodeBlockProcessor(LANGUAGE, renderClock);
     this.addCommand({
-      id: "inserir-relogio", name: "Inserir o relógio transparente", icon: "clock",
+      id: "inserir-relogio", name: "Inserir o relógio transparente", icon: CLOCK_ICON,
       editorCallback: editor => this.insertClock(editor)
     });
-    this.insertRibbon = this.addRibbonIcon("clock", "Inserir o relógio transparente", () => {
+    this.insertRibbon = this.addRibbonIcon(CLOCK_ICON, "Inserir o relógio transparente", () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || view.getMode() !== "source") {
         new Notice("Abra uma nota em modo de edição para inserir o relógio transparente.");
