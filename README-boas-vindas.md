@@ -22,7 +22,7 @@ texto: **Boas-vindas**
 trecho: nenhum
 recuo: 0
 escala: 175%-150%
-calendario: nenhum
+calendario: hoje
 setas: verdadeiro
 png-direito: nenhum
 png-esquerdo: nenhum
