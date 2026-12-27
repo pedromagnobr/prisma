@@ -219,12 +219,12 @@ const currentElement = name => OLD_ELEMENTS.get(name) || name;
 const DEFAULT_ELEMENTS = SEARCH_OPTIONS.filter(option => !option.optional);
 const INSERT = '```pesquisa-nativa\nperfil: nenhum\nelementos: ' + DEFAULT_ELEMENTS.map(option => option.name).join(', ') + '\ntexto: Pesquisar na nota\ntrecho: nenhum\ninvertido: falso\nfoco: falso\npagina-inicial: [Índice](https://p.pedromx.com/indice/)\nfavorito: [Pedro Azevedo](https://pedromx.com)\n```\n';
 const textCanvases = new WeakMap(), fittedTextNodes = new WeakMap();
-function textMeasure(element) {
+function textMeasure(element, weight, slant) {
   const doc = element.ownerDocument;
   let context = textCanvases.get(doc);
   if (!context) { context = doc.createElement('canvas').getContext('2d'); textCanvases.set(doc, context); }
   const style = doc.defaultView.getComputedStyle(element);
-  context.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+  context.font = [slant || style.fontStyle, weight || style.fontWeight, style.fontSize, style.fontFamily].join(' ');
   return text => context.measureText(text).width;
 }
 function searchTextWidth(input, style = input.ownerDocument.defaultView.getComputedStyle(input)) {
@@ -238,6 +238,61 @@ function plainEllipsis(text, width, measure) {
   const chars = Array.from(text); let low = 0, high = chars.length;
   while (low < high) { const middle = Math.ceil((low + high) / 2); if (measure(chars.slice(0, middle).join('') + '...') <= width) low = middle; else high = middle - 1; }
   return chars.slice(0, low).join('') + '...';
+}
+function emphasisRuns(text) {
+  const tokens = [], space = char => !char || /\s/.test(char), mark = char => /[\p{P}\p{S}]/u.test(char || '');
+  let plain = '';
+  const flush = () => { if (plain) tokens.push({ text: plain }); plain = ''; };
+  for (let index = 0; index < text.length;) {
+    const char = text[index];
+    if (char === '\\' && /[*_]/.test(text[index + 1] || '')) { plain += text[index + 1]; index += 2; continue; }
+    if (char !== '*' && char !== '_') { plain += char; index++; continue; }
+    let end = index; while (text[end] === char) end++;
+    const before = text[index - 1], after = text[end];
+    const left = !space(after) && (!mark(after) || space(before) || mark(before)), right = !space(before) && (!mark(before) || space(after) || mark(after));
+    flush();
+    tokens.push({ char, count: end - index, length: end - index, open: left && (char === '*' || !right || mark(before)), close: right && (char === '*' || !left || mark(after)) });
+    index = end;
+  }
+  flush();
+  for (let close = 0; close < tokens.length; close++) {
+    const closer = tokens[close];
+    while (closer.close && closer.count) {
+      let open = close - 1;
+      for (; open >= 0; open--) {
+        const opener = tokens[open];
+        if (opener.char !== closer.char || !opener.open || !opener.count) continue;
+        if ((opener.close || closer.open) && (opener.length + closer.length) % 3 === 0 && (opener.length % 3 || closer.length % 3)) continue;
+        break;
+      }
+      if (open < 0) break;
+      const size = Math.min(tokens[open].count, closer.count, 2);
+      for (const token of tokens.slice(open + 1, close)) { token[size === 2 ? 'bold' : 'italic'] = true; token.open = token.close = false; }
+      tokens[open].count -= size; closer.count -= size;
+    }
+  }
+  const runs = [];
+  for (const token of tokens) {
+    const value = token.char ? token.char.repeat(token.count) : token.text, bold = !!token.bold, italic = !!token.italic, last = runs.at(-1);
+    if (!value) continue;
+    if (last && last.bold === bold && last.italic === italic) last.text += value; else runs.push({ text: value, bold, italic });
+  }
+  return runs;
+}
+function runsText(runs) {
+  return runs.map(run => run.text).join('');
+}
+function runsEllipsis(runs, width, measure) {
+  if (measure(runs) <= width) return runs;
+  const cut = count => {
+    const kept = [];
+    for (const run of runs) { const chars = Array.from(run.text).slice(0, count); count -= chars.length; if (chars.length) kept.push({ ...run, text: chars.join('') }); }
+    if (kept.length) kept.at(-1).text += '...'; else kept.push({ text: '...' });
+    return kept;
+  };
+  let low = 0, high = Array.from(runsText(runs)).length;
+  while (low < high) { const middle = Math.ceil((low + high) / 2); if (measure(cut(middle)) <= width) low = middle; else high = middle - 1; }
+  return cut(low);
 }
 function fitWelcomeLabels(root) {
   if (root.querySelector('.pn-box')) return;
@@ -317,7 +372,8 @@ function boxOptions(source, configPath = '') {
   const fields = configFields(source);
   for (const element of boxElements(source)) if (/^[nu][1-6]$/.test(element.action || '')) navigationTarget(source, element.action);
   const placeholder = fields.texto || DEFAULT_TEXT;
-  const shortPlaceholder = ProfileSettings.shortText(placeholder, ProfileSettings.alternativeText(fields.trecho));
+  const alternative = ProfileSettings.alternativeText(fields.trecho);
+  const shortPlaceholder = ProfileSettings.shortText(runsText(emphasisRuns(placeholder)), runsText(emphasisRuns(alternative))) ? alternative : '';
   const focus = focusValue(fields.foco);
   return { source, configPath, fields, placeholder, shortPlaceholder, elements: boxElements(source), inverted: focusValue(fields.invertido), profile: profileValue(fields.perfil), focus };
 }
@@ -1206,8 +1262,8 @@ class SearchBox extends MarkdownRenderChild {
     const glyph = icon.createSpan(); setIcon(glyph, 'binoculars'); accessibleName(icon, 'Inverter ordem dos resultados');
     for (const type of ['pointerdown', 'mousedown']) this.registerDomEvent(icon, type, event => event.preventDefault());
     this.registerDomEvent(icon, 'click', event => { event.preventDefault(); event.stopPropagation(); this.reverseResults = !this.reverseResults; this.visibleLimit = 40; confirmIcon(glyph, 'arrow-down-up', 'binoculars', this); this.update(); });
-    this.input = search.createEl('input', { type: 'search', placeholder: this.placeholder, attr: { autocomplete: 'off', spellcheck: 'false' } });
-    accessibleName(this.input, this.placeholder);
+    this.input = search.createEl('input', { type: 'search', placeholder: runsText(this.placeholderRuns(this.placeholder)), attr: { autocomplete: 'off', spellcheck: 'false' } });
+    accessibleName(this.input, runsText(this.placeholderRuns(this.placeholder)));
     this.clear = this.button(search, 'Limpar busca', 'x', () => { this.input.value = ''; if (this.miniOption) { this.selected.delete(this.miniOption.key); } this.syncMiniOption(); this.update(); this.input.focus({ preventScroll: true }); });
     this.clear.classList.add('pn-clear'); this.clear.hidden = true;
     this.miniOption = this.remoteReference?.filterName && referenceTarget(this.remoteReference.target).profileName === null ? miniSearchOption(this.remoteReference.filterName) : null;
@@ -1310,20 +1366,53 @@ class SearchBox extends MarkdownRenderChild {
       ordered.forEach((node, index) => { if (root.children[index] !== node) root.insertBefore(node, root.children[index] || null); });
     });
   }
+  placeholderRuns(text) {
+    return text === this.forcedPlaceholder || text === this.remoteReference?.shortPlaceholder ? [{ text }] : emphasisRuns(text);
+  }
+  showPlaceholder(runs) {
+    if (!this.placeholderDisplay) return;
+    const display = this.placeholderDisplay, input = this.input, formatted = runs.some(run => run.bold || run.italic), key = JSON.stringify(runs);
+    display.hidden = !formatted; input.classList.toggle('pn-input-formatted', formatted);
+    if (!formatted) return;
+    if (this.placeholderKey !== key) {
+      this.placeholderKey = key;
+      display.lastChild.replaceChildren(...runs.map(run => {
+        let node = display.ownerDocument.createTextNode(run.text);
+        for (const tag of [run.italic && 'em', run.bold && 'strong']) if (tag) { const element = display.ownerDocument.createElement(tag); element.appendChild(node); node = element; }
+        return node;
+      }));
+    }
+    const centered = input.ownerDocument.defaultView.getComputedStyle(input).textAlign === 'center';
+    Object.assign(display.style, { left: input.offsetLeft + 'px', top: input.offsetTop + 'px', width: input.clientWidth + 'px', height: input.clientHeight + 'px', justifyContent: centered ? 'center' : 'flex-start' });
+  }
+  placeholderMeasure() {
+    const input = this.input, formatted = [this.placeholder, this.effectiveOptions.shortPlaceholder].some(text => text && this.placeholderRuns(text).some(run => run.bold || run.italic));
+    if (formatted && !this.placeholderDisplay) {
+      this.placeholderDisplay = input.parentElement.createSpan({ cls: 'pn-input-placeholder', attr: { 'aria-hidden': 'true' } });
+      this.placeholderDisplay.createEl('strong').hidden = true; this.placeholderDisplay.createSpan();
+    }
+    const weight = this.placeholderDisplay && input.ownerDocument.defaultView.getComputedStyle(this.placeholderDisplay.firstChild).fontWeight, measures = new Map();
+    return runs => runs.reduce((sum, run) => {
+      const key = (run.bold ? 'b' : '') + (run.italic ? 'i' : '');
+      if (!measures.has(key)) measures.set(key, textMeasure(input, run.bold && weight, run.italic && 'italic'));
+      return sum + measures.get(key)(run.text);
+    }, 0);
+  }
   fitSearchText() {
     if (this.disposed || !this.input?.isConnected) return;
     const input = this.input, win = input.ownerDocument.defaultView, style = win.getComputedStyle(input);
     if (!input.clientWidth && !input.closest?.('.boas-vindas')) return;
     const width = searchTextWidth(input, style);
-    const measure = textMeasure(input);
+    const measure = textMeasure(input), measureRuns = this.placeholderMeasure();
     const short = this.remoteReference?.shortPlaceholder || this.effectiveOptions.shortPlaceholder;
     const delta = Number.parseFloat(style.getPropertyValue('--bv-primary-width-delta')) || 0;
-    const usesShortText = !!short && (Platform?.isMobile || measure(this.placeholder) > width + delta);
+    const usesShortText = !!short && (Platform?.isMobile || measureRuns(this.placeholderRuns(this.placeholder)) > width + delta);
     if (input.closest?.('.boas-vindas')) input.toggleAttribute('data-prisma-using-short-text', usesShortText);
     const text = usesShortText ? short : this.placeholder;
-    input.style.setProperty('--pn-placeholder-width', Math.ceil(measure(Platform?.isMobile && short ? short : this.placeholder)) + 'px');
-    const placeholder = plainEllipsis(text, width, measure);
+    input.style.setProperty('--pn-placeholder-width', Math.ceil(measureRuns(this.placeholderRuns(Platform?.isMobile && short ? short : this.placeholder))) + 'px');
+    const runs = runsEllipsis(this.placeholderRuns(text), width, measureRuns), placeholder = runsText(runs);
     if (input.placeholder !== placeholder) input.placeholder = placeholder;
+    this.showPlaceholder(runs);
     const value = plainEllipsis(input.value, width, measure), truncated = value !== input.value && input.ownerDocument.activeElement !== input;
     if (!this.inputDisplay && truncated) this.inputDisplay = input.parentElement.createSpan({ cls: 'pn-input-display', attr: { 'aria-hidden': 'true' } });
     if (this.inputDisplay) {
@@ -1442,9 +1531,9 @@ class SearchBox extends MarkdownRenderChild {
     this.effectiveOptions = options; this.config = options.source; this.configPath = options.configPath || this.sourcePath;
     this.elements = options.elements; this.placeholder = options.placeholder;
     this.syncResultPlacement();
-    this.input.placeholder = options.placeholder;
+    this.input.placeholder = runsText(this.placeholderRuns(options.placeholder));
     const label = this.input.ownerDocument.getElementById(this.input.getAttribute('aria-labelledby'));
-    if (label) label.textContent = options.placeholder;
+    if (label) label.textContent = runsText(this.placeholderRuns(options.placeholder));
     if (changed) this.renderSearchOptions();
     this.fitSearchText(); this.schedule(true);
   }
@@ -3615,6 +3704,7 @@ class Welcome extends MarkdownRenderChild {
     catch (_) { renderError = true; staged.empty(); staged.textContent = phrase; }
     if (this.disposed || this.request !== request || !this.plugin.running) { this.removeChild(owner); return; }
     for (const embed of staged.querySelectorAll('.internal-embed, img, iframe, object, embed, audio, video')) embed.remove();
+    for (const mark of staged.querySelectorAll('mark')) mark.replaceWith('==', ...mark.childNodes, '==');
     silencePhraseHints(staged);
     const Observer = staged.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
@@ -4185,7 +4275,7 @@ function elementCopyText(app, file, source, line, full, mode) {
 }
 function copiedVisibleText(node) {
   if (node.nodeType === 3) return node.nodeValue;
-  if (node.nodeType !== 1 || node.hidden || node.matches('script, style, button, [role="button"], .pn-sr-only, .prisma-copier, .pn-result-arrows, .plugin-copy-section-buttons')) return '';
+  if (node.nodeType !== 1 || node.hidden || node.matches('script, style, button, [role="button"], .pn-sr-only, .pn-input-placeholder, .prisma-copier, .pn-result-arrows, .plugin-copy-section-buttons')) return '';
   if (node.ownerDocument.defaultView.getComputedStyle(node).display === 'none') return '';
   if (node.tagName === 'BR') return '\n';
   if (node.tagName === 'IMG') return node.getAttribute('alt') || '';
@@ -4225,7 +4315,7 @@ async function elementCopyPayload(app, file, source, line, full, doc, mode) {
       return { markdown: title, plain: title, html: html.outerHTML };
     }
     const clone = root.cloneNode(true);
-    clone.querySelectorAll('script, style, button, [role="button"], [hidden], .pn-sr-only, .prisma-copier, .pn-result-arrows, .plugin-copy-section-buttons').forEach(node => node.remove());
+    clone.querySelectorAll('script, style, button, [role="button"], [hidden], .pn-sr-only, .pn-input-placeholder, .prisma-copier, .pn-result-arrows, .plugin-copy-section-buttons').forEach(node => node.remove());
     const html = doc.createElement('div'); html.setAttribute('data-prisma-copy', encodeURIComponent(markdown)); html.innerHTML = clone.innerHTML;
     return { markdown, plain, html: html.outerHTML };
   } finally { owner.unload(); root.remove(); }
