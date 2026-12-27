@@ -12,7 +12,7 @@ Este componente faz parte do plugin **Prisma**. Instale e ative somente Prisma p
 
 ## Inserir
 
-A lupa da barra lateral e o comando **Inserir a pesquisa nativa** inserem:
+Os binóculos da barra lateral e o comando **Inserir a pesquisa nativa** inserem:
 
 ````markdown
 ```pesquisa-nativa
@@ -231,7 +231,7 @@ A contagem começa em 1 na linha da abertura do bloco, incluindo YAML e linhas v
 
 A busca percorre os títulos e o conteúdo das seções da própria nota. Ignora diferenças de maiúsculas, minúsculas e acentos. Todas as palavras digitadas devem ocorrer no mesmo resultado.
 
-Clicar na lupa inverte a ordem dos resultados; clicar de novo volta à ordem original. Para mostrar os resultados acima da caixa, use `invertido: verdadeiro`.
+Clicar nos binóculos inverte a ordem dos resultados, e o ícone vira duas setas, uma para baixo e outra para cima, enquanto a ordem estiver invertida. Clicar de novo volta à ordem original e aos binóculos. Para mostrar os resultados acima da caixa, use `invertido: verdadeiro`.
 
 Os títulos e o conteúdo são renderizados pelo Markdown nativo. Por exemplo, `# *Importante*` aparece como um título em itálico.
 
@@ -290,7 +290,7 @@ Os resultados aparecem em grupos de 40, com **Mostrar mais** quando necessário.
 
 A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos em todos os elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
 
-Fundo transparente, fonte e cores herdadas do tema e do CSS do Obsidian. A lupa e os ícones mantêm a cor normal. Apenas o contorno recebe a cor de destaque ao focar a caixa ou selecionar um filtro.
+Fundo transparente, fonte e cores herdadas do tema e do CSS do Obsidian. Os binóculos e os outros ícones mantêm a cor normal. Apenas o contorno recebe a cor de destaque ao focar a caixa ou selecionar um filtro.
 
 Os botões ficam à esquerda e na mesma linha, alinhados à borda da caixa. A faixa de filtros não tem barra de rolagem: no celular, arraste; no PC, use as setas que aparecem ao passar o mouse quando necessário. A contagem de resultados mantém seu recuo próprio.
 
@@ -314,7 +314,7 @@ Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do O
 
 `explorador-de-arquivos`, `procurar`, `marcadores` e `configuracao` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
 
-A lupa da faixa lateral mostra a dica **Inserir a pesquisa nativa**. Os controles da caixa continuam sem dicas ao passar o mouse.
+Os binóculos da faixa lateral mostram a dica **Inserir a pesquisa nativa**. Os controles da caixa continuam sem dicas ao passar o mouse.
 
 ## Favorito
 

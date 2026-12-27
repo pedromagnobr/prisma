@@ -1203,9 +1203,9 @@ class SearchBox extends MarkdownRenderChild {
     const toolbar = root.createDiv({ cls: 'pn-search-tools' });
     const search = toolbar.createDiv({ cls: 'pn-search' });
     const icon = search.createEl('button', { cls: 'pn-search-icon', attr: { type: 'button' } });
-    const glyph = icon.createSpan(); setIcon(glyph, 'search'); accessibleName(icon, 'Inverter ordem dos resultados');
+    const glyph = icon.createSpan(); setIcon(glyph, 'binoculars'); accessibleName(icon, 'Inverter ordem dos resultados');
     for (const type of ['pointerdown', 'mousedown']) this.registerDomEvent(icon, type, event => event.preventDefault());
-    this.registerDomEvent(icon, 'click', event => { event.preventDefault(); event.stopPropagation(); this.reverseResults = !this.reverseResults; this.visibleLimit = 40; confirmIcon(glyph, 'arrow-left-right', 'search', this); this.update(); });
+    this.registerDomEvent(icon, 'click', event => { event.preventDefault(); event.stopPropagation(); this.reverseResults = !this.reverseResults; this.visibleLimit = 40; setIcon(glyph, this.reverseResults ? 'arrow-down-up' : 'binoculars'); this.update(); });
     this.input = search.createEl('input', { type: 'search', placeholder: this.placeholder, attr: { autocomplete: 'off', spellcheck: 'false' } });
     accessibleName(this.input, this.placeholder);
     this.clear = this.button(search, 'Limpar busca', 'x', () => { this.input.value = ''; if (this.miniOption) { this.selected.delete(this.miniOption.key); } this.syncMiniOption(); this.update(); this.input.focus({ preventScroll: true }); });
@@ -1805,8 +1805,8 @@ module.exports = class PesquisaNativa extends Plugin {
         element.createDiv({ cls: 'pn-config-error', text: 'Prisma: ' + error.message, attr: { role: 'alert' } });
       }
     });
-    this.addCommand({ id: 'inserir-pesquisa-nativa', name: 'Inserir a pesquisa nativa', icon: 'search', editorCallback: editor => editor.replaceSelection(insertionText(this.app, editor)) });
-    this.insertRibbon = this.addRibbonIcon('search', 'Inserir a pesquisa nativa', () => {
+    this.addCommand({ id: 'inserir-pesquisa-nativa', name: 'Inserir a pesquisa nativa', icon: 'binoculars', editorCallback: editor => editor.replaceSelection(insertionText(this.app, editor)) });
+    this.insertRibbon = this.addRibbonIcon('binoculars', 'Inserir a pesquisa nativa', () => {
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view || view.getMode() !== 'source') { new Notice('Abra uma nota em edição para inserir a pesquisa nativa.'); return; }
       view.editor.replaceSelection(insertionText(this.app, view.editor));
@@ -2808,7 +2808,7 @@ function installReferenceSuggestions(plugin) {
       element.addClass('mod-complex', 'pn-reference-suggestion');
       const folder = value.path.includes('/') ? value.path.slice(0, value.path.lastIndexOf('/') + 1) : '';
       if (value.filter || value.profile || folder) {
-        const icon = element.createDiv({ cls: 'suggestion-icon' }); setIcon(icon, value.filter ? miniSearchOption(value.name)?.icon || 'filter' : value.profile ? 'search' : 'file-text');
+        const icon = element.createDiv({ cls: 'suggestion-icon' }); setIcon(icon, value.filter ? miniSearchOption(value.name)?.icon || 'filter' : value.profile ? 'binoculars' : 'file-text');
       }
       const content = element.createDiv({ cls: 'suggestion-content' });
       content.createDiv({ cls: 'suggestion-title', text: value.name });
