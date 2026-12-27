@@ -57,8 +57,8 @@ pagina-inicial: [[Minha página inicial]]
 Outros comandos úteis:
 
 - **Prisma: Ação** abre a nota marcada com a propriedade `prisma` do tipo caixa de seleção, ou o destino do campo [`acao`](#campo-acao). Sem uma nota marcada, cria e abre a [nota Prisma](#nota-prisma).
-- **Prisma: Exibir ou ocultar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, mantidos ou ocultando.
-- **Prisma: Posicionamento ao início da nota** alterna onde o cursor fica ao abrir uma nota. Os dois comandos gravam a escolha na [nota Prisma](#nota-prisma).
+- **Prisma: Alternar copiadores** passa pelas três opções dos [copiadores](#copiadores): exibindo, mantidos ou ocultando.
+- **Prisma: Alternar posicionamento** muda onde o cursor fica ao abrir uma nota. Os dois comandos gravam a escolha na [nota Prisma](#nota-prisma).
 - **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`url-global`](#campos-url-global-pagina-inicial-e-favorito) do elemento Prisma da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada.
 - **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos [`pagina-inicial` e `favorito`](#campos-url-global-pagina-inicial-e-favorito) da nota marcada.
@@ -91,7 +91,7 @@ proteger-elementos: verdadeiro
 menu: verdadeiro
 pagina-inicial: https://pedromx.com/pagina-inicial
 favorito: https://pedromx.com/obsidian
-url-global: [Prisma](https://pedromx.com/prisma)
+url-global: https://pedromx.com
 acao: configurar
 ```
 ````
