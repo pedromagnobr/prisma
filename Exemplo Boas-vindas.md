@@ -12,8 +12,8 @@ icone: sol
 texto: **Boas-vindas**
 trecho: nenhum
 recuo: 0
-escala: 150%-125%
-calendario: nenhum
+escala: 175%-150%
+calendario: hoje
 setas: verdadeiro
 png-direito: nenhum
 png-esquerdo: nenhum
@@ -52,7 +52,7 @@ texto: **Boas-vindas** ao meu cofre
 trecho: **Boas-vindas**
 icone: sol
 recuo: 0-3
-escala: 150%-125%
+escala: 175%-150%
 setas: verdadeiro
 ```
 
