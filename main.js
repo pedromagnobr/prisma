@@ -3496,7 +3496,14 @@ function iconElement(doc, name) {
   return icon;
 }
 function phraseMarkdown(phrase) {
-  return phrase.replace(/\\[\s\S]|(`+)[\s\S]*?\1|!(?=\[)/g, token => token === '!' ? '' : token).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const entity = char => char === '<' ? '&lt;' : '&gt;';
+  const literal = text => text.replace(/\\[\s\S]|[`=$#%^|[\]<>]/g, token => /[<>]$/.test(token) ? entity(token.at(-1)) : token.length > 1 ? token : '\\' + token);
+  if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(phrase)) return phrase.replace(/[-*_]/g, '\\$&');
+  return phrase.replace(/!?(\[\[[^[\]\r\n]+\]\])|!?\[((?:\\.|[^[\]\\])*)\](\((?:[^()\s\\]|\\.|\([^()\s]*\)|\s+"[^"]*")+\))|\bhttps?:\/\/[^\s<>]+|\\[\s\S]|[`=$#%^|[\]<>]/g, (token, wiki, label, target) => {
+    if (wiki) return wiki.replace(/[<>]/g, entity);
+    if (target) return '[' + literal(label) + ']' + target.replace(/[<>]/g, entity);
+    return /^http/.test(token) ? token : literal(token);
+  }).replace(/^\s*~{3,}/, token => token.replace(/~/g, '\\~')).replace(/^(\s*)([-+*])(?=\s|$)/, '$1\\$2').replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2');
 }
 function silencePhraseHints(root) {
   for (const element of [root, ...root.querySelectorAll('[title], [aria-label]')]) {
@@ -3704,7 +3711,6 @@ class Welcome extends MarkdownRenderChild {
     catch (_) { renderError = true; staged.empty(); staged.textContent = phrase; }
     if (this.disposed || this.request !== request || !this.plugin.running) { this.removeChild(owner); return; }
     for (const embed of staged.querySelectorAll('.internal-embed, img, iframe, object, embed, audio, video')) embed.remove();
-    for (const mark of staged.querySelectorAll('mark')) mark.replaceWith('==', ...mark.childNodes, '==');
     silencePhraseHints(staged);
     const Observer = staged.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {

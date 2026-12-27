@@ -72,7 +72,7 @@ icone: prisma
 
 `texto: nenhum`, o campo vazio ou ausente não exibem texto nem reservam uma linha para a frase. Uma frase que não cabe na largura disponível é cortada com reticências; configure `trecho` para mostrar um texto menor no lugar. Com ícone e frase, a frase aparece abaixo. Sem frase, ícone ou imagens, o elemento fica oculto e não ocupa altura.
 
-A frase usa o Markdown nativo do Obsidian, incluindo **negrito**, *itálico*, links internos e externos e links para anexos:
+A frase aceita **negrito**, *itálico*, ~~tachado~~, links internos e externos e links para anexos:
 
 ```text
 texto: **Boas-vindas** ao *meu cofre*
@@ -81,7 +81,7 @@ texto: Acessar o [Índice](https://p.pedromx.com/indice/)
 texto: Consultar [[Anexos/manual.pdf|o manual]]
 ```
 
-Cada linha é uma alternativa. Uma linha do bloco que começa com `#` é ignorada, como um comentário. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. Cor, marcação com `==` e HTML não têm efeito e são exibidos como texto. Não há descrições ao passar o mouse sobre o elemento ou os links.
+Cada linha é uma alternativa. Uma linha do bloco que começa com `#` é ignorada, como um comentário. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. Qualquer outra formatação é exibida como texto: cor, HTML, marcação, código, fórmulas, títulos, listas, citações, tabelas, etiquetas, comentários e notas de rodapé. Não há descrições ao passar o mouse sobre o elemento ou os links.
 
 ## Trecho
 
