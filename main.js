@@ -1680,7 +1680,7 @@ class SearchBox extends MarkdownRenderChild {
       if (!file || file.extension !== 'md') continue;
       const target = { path: file.path, subpath: hash < 0 ? '' : source.slice(hash) };
       const result = { headingMarkdown: source, line: 0 };
-      const button = this.button(embed, 'Editar incorporação: ' + source, 'pencil', () => this.editSession?.article === embed ? this.finishEdit(true) : this.beginEdit(result, embed, button, target), this.renderComponent);
+      const button = this.button(embed, 'Editar incorporação: ' + source, this.editSession ? 'pencil-off' : 'pencil', () => this.editSession?.article === embed ? this.finishEdit(true) : this.beginEdit(result, embed, button, target), this.renderComponent);
       button.classList.add('pn-result-edit', 'pn-embed-edit');
       if (!nativeOrigin) {
         const open = this.button(embed, 'Abrir conteúdo incorporado na origem', 'maximize-2', async () => {
@@ -1738,7 +1738,7 @@ class SearchBox extends MarkdownRenderChild {
       if (target) for (const preview of article.querySelectorAll(':scope > .markdown-embed-content, :scope > .markdown-embed-title')) {
         session.hidden.push([preview, preview.hidden]); preview.hidden = true;
       }
-      setIcon(editButton, 'check');
+      setIcon(editButton, 'check'); this.syncEditIcons();
       const label = editButton.ownerDocument.getElementById(editButton.getAttribute('aria-labelledby'));
       if (label) label.textContent = 'Aplicar edição';
       this.plugin.resultDrafts.set(draft.path, draft); this.plugin.scheduleDraftSave();
@@ -1748,6 +1748,12 @@ class SearchBox extends MarkdownRenderChild {
       new Notice(error.message); console.error('Pesquisa nativa:', error);
     } finally { this.startingEdit = false; }
   }
+  syncEditIcons() {
+    for (const button of this.results.querySelectorAll('.pn-result-edit')) {
+      if (button === this.editSession?.editButton || button.closest('.pn-native-editor') || button.closest('.pn-results') !== this.results) continue;
+      setIcon(button, this.editSession ? 'pencil-off' : 'pencil');
+    }
+  }
   releaseEdit(session) {
     session.input?.destroy(); this.removeChild(session.owner);
     session.cancel?.remove(); session.host.remove(); session.article.classList.remove('pn-result-editing');
@@ -1756,7 +1762,7 @@ class SearchBox extends MarkdownRenderChild {
     setIcon(session.editButton, 'pencil');
     const label = session.editButton.ownerDocument.getElementById(session.editButton.getAttribute('aria-labelledby'));
     if (label) label.textContent = 'Editar resultado';
-    if (this.editSession === session) this.editSession = null;
+    if (this.editSession === session) { this.editSession = null; this.syncEditIcons(); }
     if (this.plugin.editingBox === this) this.plugin.editingBox = null;
   }
   async finishEdit(save) {
