@@ -4294,7 +4294,7 @@ const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_PROTECT_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: https://pedromx.com/pagina-inicial\nfavorito: https://pedromx.com/obsidian\nurl-global: [Prisma](https://pedromx.com/prisma)\nacao: configurar\n```\n';
+const prismaPageSource = ({ copiar, posicionar }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\nperfil: nenhum\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copiar + '\nposicionar: ' + posicionar + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_PROTECT_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: https://pedromx.com/pagina-inicial\nfavorito: https://pedromx.com/obsidian\nurl-global: https://pedromx.com\nacao: configurar\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4309,6 +4309,8 @@ const PRISMA_DESTINATION_COMMANDS = [
 ];
 const PRISMA_LINKS = new Map(PRISMA_DESTINATION_COMMANDS.map(destination => [destination.field.replace(/^n(?=\d)/, 'nota').replace(/^u(?=\d)/, 'url'), destination]));
 const POSITION_COMMAND = 'Posicionamento ao início da nota';
+const COPY_TOGGLE = 'Alternar copiadores';
+const POSITION_TOGGLE = 'Alternar posicionamento';
 const POSITION_LABELS = { 0: POSITION_COMMAND, 9: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 999: 'Posicionamento desligado' };
 const POSITION_STATES = { setup: { label: 'Configurar o posicionamento', icon: 'mouse-pointer-2' }, invalid: { label: 'Posicionamento inválido', icon: 'ban' } };
 const SAVED_POSITIONS = ['999', '9', '1', '10', '0'];
@@ -4575,8 +4577,8 @@ class ElementControls extends ElementComponent {
     this.copyRibbon = this.plugin.addRibbonIcon(COPY_ICONS[1], COPY_LABELS[1], () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD));
     this.positionRibbon = this.plugin.addRibbonIcon('mouse-pointer-2', POSITION_COMMAND, () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD));
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, this.positionLabel());
-    this.plugin.addCommand({ id: 'alternar-copiador', name: 'Exibir ou ocultar copiadores', icon: 'copy', callback: () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD) });
-    this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_COMMAND, icon: 'mouse-pointer-2', callback: () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD) });
+    this.plugin.addCommand({ id: 'alternar-copiador', name: COPY_TOGGLE, icon: 'copy', callback: () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD) });
+    this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_TOGGLE, icon: 'mouse-pointer-2', callback: () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD) });
     this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
     this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
@@ -4728,7 +4730,7 @@ class ElementControls extends ElementComponent {
         continue;
       }
       const opensPrisma = matches('abrir-pagina-plugin', PRISMA_OPEN_COMMAND, 'Abrir a página do plugin', pageLabel, this.plugin.prismaVersionLabel, 'Prisma');
-      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', ...POSITION_TITLES) ? this.positionLabel() : matches('alternar-copiador', 'Exibir ou ocultar copiadores', ...COPY_TITLES) ? this.copyLabel() : opensPrisma ? this.plugin.manifest.name + ': ' + PRISMA_OPEN_COMMAND : null;
+      const label = matches('alternar-posicionamento', 'Alternar o posicionamento padrão', POSITION_TOGGLE, ...POSITION_TITLES) ? this.positionLabel() : matches('alternar-copiador', COPY_TOGGLE, ...COPY_TITLES) ? this.copyLabel() : opensPrisma ? this.plugin.manifest.name + ': ' + PRISMA_OPEN_COMMAND : null;
       if (!label) continue;
       if (opensPrisma) this.plugin.paintPageButton(button);
       if (title !== label) button.setAttribute('aria-label', label);
@@ -5880,7 +5882,7 @@ module.exports = class Prisma extends Plugin {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
     const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
-    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', 'Exibir ou ocultar copiadores', POSITION_COMMAND, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
