@@ -265,7 +265,7 @@ O lápis abre o editor nativo do Obsidian dentro do resultado. Você pode altera
 - **X** descarta o rascunho da edição. A nota permanece como estava.
 - Alterar a pesquisa ou escolher outro filtro conclui a edição antes de atualizar os resultados.
 
-Enquanto você digita no editor, os resultados permanecem estáveis. As alterações são aplicadas ao concluir, não a cada tecla. Links, sugestões e recursos de edição disponíveis no editor incorporado seguem o Obsidian e suas configurações.
+Enquanto uma seção está em edição, os outros resultados da mesma caixa mostram um lápis riscado, porque só uma edição fica aberta por vez. Enquanto você digita no editor, os resultados permanecem estáveis. As alterações são aplicadas ao concluir, não a cada tecla. Links, sugestões e recursos de edição disponíveis no editor incorporado seguem o Obsidian e suas configurações.
 
 Uma citação expandida tem seu próprio lápis, que edita a nota citada. Em `![[Nota#Título]]`, edita somente a seção citada e suas subseções; em `![[Nota#^bloco]]`, somente o bloco; em `![[Nota]]`, a nota citada inteira. O botão de abrir a origem fica ao lado do lápis. Quando o resultado contém somente uma citação Markdown existente, os controles da seção externa são omitidos para evitar dois lápis para o mesmo contexto. Resultados com texto próprio e uma citação mantêm os controles de cada conteúdo.
 
@@ -292,7 +292,7 @@ Os resultados aparecem em grupos de 40, com **Mostrar mais** quando necessário.
 
 A moldura externa do bloco e o botão nativo de editar bloco ficam ocultos em todos os elementos, inclusive ao passar o mouse ou focar o bloco. As divisórias do relógio e os contornos próprios dos campos e filtros da pesquisa são preservados.
 
-Fundo transparente, fonte e cores herdadas do tema e do CSS do Obsidian. O texto da caixa usa 125% do tamanho do texto da nota; a mini pesquisa mantém o tamanho normal. Os binóculos e os outros ícones mantêm a cor normal. Apenas o contorno recebe a cor de destaque ao focar a caixa ou selecionar um filtro.
+Fundo transparente, fonte e cores herdadas do tema e do CSS do Obsidian. O texto da caixa usa 115% do tamanho do texto da nota; a mini pesquisa mantém o tamanho normal. Os binóculos e os outros ícones mantêm a cor normal. Apenas o contorno recebe a cor de destaque ao focar a caixa ou selecionar um filtro.
 
 Os botões ficam à esquerda e na mesma linha, alinhados à borda da caixa. A faixa de filtros não tem barra de rolagem: no celular, arraste; no PC, use as setas que aparecem ao passar o mouse quando necessário. A contagem de resultados mantém seu recuo próprio.
 
