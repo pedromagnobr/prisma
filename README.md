@@ -232,7 +232,7 @@ Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em 
 
 Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre. Os links antigos `?acessar` e `?executar` continuam funcionando.
 
-Um link para um endereço `obsidian://` escrito em uma nota, como `[Nova nota](obsidian://new)`, mostra o ícone de link interno no lugar do ícone de link externo. Isso vale para qualquer endereço `obsidian://`, na edição ao vivo, no modo leitura e no Boas-vindas. Os links internos e os links para sites não mudam.
+Um link para um endereço `obsidian://` escrito em uma nota, como `[Nova nota](obsidian://new)`, mostra o ícone de link interno no lugar do ícone de link externo. Isso vale para qualquer endereço `obsidian://`, na edição ao vivo, no modo leitura e no Boas-vindas. Links com outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:`, mostram um raio. Os links internos e os links para sites, com `http` ou `https`, não mudam.
 
 ### Barras no computador
 

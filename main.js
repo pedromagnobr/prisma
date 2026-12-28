@@ -3191,8 +3191,9 @@ function installReferenceEditor(plugin) {
 function installUriLinks(plugin) {
   const { Prec } = require('@codemirror/state');
   const { Decoration, MatchDecorator, ViewPlugin } = require('@codemirror/view');
-  const mark = Decoration.mark({ class: 'prisma-uri-link', inclusive: true });
-  const matcher = new MatchDecorator({ regexp: /\]\(\s*<?obsidian:\/\/[^)]*\)/gi, decoration: mark });
+  const own = Decoration.mark({ class: 'prisma-uri-link', inclusive: true });
+  const other = Decoration.mark({ class: 'prisma-uri-link prisma-action-link', inclusive: true });
+  const matcher = new MatchDecorator({ regexp: /\]\(\s*<?(?!https?:)([a-z][a-z0-9+.-]*):[^)]*\)/gi, decoration: match => match[1].toLowerCase() === 'obsidian' ? own : other });
   plugin.registerEditorExtension(Prec.lowest(ViewPlugin.fromClass(class {
     constructor(view) { this.decorations = matcher.createDeco(view); }
     update(update) { this.decorations = matcher.updateDeco(update, this.decorations); }
