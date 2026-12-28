@@ -598,10 +598,12 @@ function navigationTarget(source, field) {
   if (/^n[1-6]$/.test(field) && scheme) throw new Error('O campo ' + field + ': aceita somente link interno.');
   return { kind: scheme ? 'external' : 'internal', target };
 }
+const PAGE_ACTIONS = new Map([['criar', 'create'], ['nota-diaria', 'daily']]);
+function pageAction(value) { return PAGE_ACTIONS.get(value?.toLowerCase()); }
 function opensPrismaNote(value) { return !value || value.toLocaleLowerCase('pt-BR') === 'configurar'; }
 function validateAccess(fields) {
   for (const field of ['url-global', 'acao']) {
-    if (!ProfileSettings.alternativeText(fields[field]) || field === 'acao' && opensPrismaNote(fields[field])) continue;
+    if (!ProfileSettings.alternativeText(fields[field]) || field === 'acao' && (opensPrismaNote(fields[field]) || pageAction(fields[field]))) continue;
     navigationTarget(field + ': ' + fields[field], field);
   }
 }
@@ -3272,7 +3274,7 @@ function folderNeighbours(file) {
   for (let step = position + 1; !neighbours[1] && step < folders.length; step++) neighbours[1] = folderNotes(folders[step])[0] || null;
   return neighbours;
 }
-module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, opensPrismaNote, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, installLock, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, opensPrismaNote, pageAction, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, installLock, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -4278,6 +4280,8 @@ const ELEMENT_COPY_SETTINGS = Object.freeze({ displayAlways: false, displayOnHov
 const PRISMA_OPEN_COMMAND = 'Ação';
 const PRISMA_ACCESS_COMMAND = 'Acessar a URL global';
 const PRISMA_ACCESS_RIBBON = 'Acessar';
+const PRISMA_CREATE_COMMAND = 'Criar nova nota';
+const PRISMA_CREATE_ICON = 'plus';
 const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const BARS_VIEWS = [['explorer', 'folder-closed', 'Explorador de arquivos'], ['bookmarks', 'bookmark', 'Marcadores'], ['search', 'search', 'Procurar']];
@@ -4301,7 +4305,8 @@ const PRISMA_NOTE_PROPERTIES = [PRISMA_TAG_FIELD, PRISMA_DATE_FIELD, PRISMA_MODI
 const PRISMA_TAG_VALUE = /^(?!\d+$)[^\u2000-\u206F\u2E00-\u2E7F'!"#$%&()*+,.:;<=>?@^`{|}~[\]\\\s]+$/;
 const PRISMA_PASTE_FIELD = 'colagem-corretiva';
 const PRISMA_OLD_PASTE_FIELD = 'colar';
-const PRISMA_BARS_FIELD = 'modificar-barras';
+const PRISMA_BARS_FIELD = 'barra-modificada';
+const PRISMA_OLD_BARS_FIELD = 'modificar-barras';
 const PRISMA_LOCK_FIELD = 'trancar';
 const PRISMA_OLD_LOCK_FIELD = 'proteger-elementos';
 const PRISMA_OLD_PROFILE_FIELD = 'perfil';
@@ -4374,7 +4379,7 @@ const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => 
   ...['0', '9', ...[1, 2, 3, 4, 5, 6].flatMap(level => [String(level), level + '0'])].flatMap(code => POSITION_DECIMALS.map(decimal => code + decimal)),
   ...[1, 2, 3, 4, 5, 6].flatMap(level => [level + '00', level + '000'])
 ].map(positionLabel)]);
-function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), PRISMA_OLD_PASTE_FIELD, PRISMA_OLD_LOCK_FIELD, PRISMA_OLD_PROFILE_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
+function prismaFields(source) { return ProfileSettings.fields(source, [...PRISMA_BLOCK_FIELDS, PRISMA_OLD_CALENDAR_FIELD, PRISMA_OLD_TAG_FIELD, ...Object.values(PRISMA_OLD_FIELDS), PRISMA_OLD_PASTE_FIELD, PRISMA_OLD_BARS_FIELD, PRISMA_OLD_LOCK_FIELD, PRISMA_OLD_PROFILE_FIELD, 'abrir'], PRISMA_BLOCK_FIELDS); }
 function notePropertyNames(value) {
   const listed = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   const names = listed.filter(name => name !== PRISMA_OLD_DATE_FIELD || !listed.includes(PRISMA_DATE_FIELD)).map(name => name === PRISMA_OLD_DATE_FIELD ? PRISMA_DATE_FIELD : name);
@@ -4409,7 +4414,7 @@ function prismaOptions(source, configPath = '') {
   }
   notePropertyNames(fields[PRISMA_PROPERTIES_FIELD]);
   if (!['verdadeiro', 'falso'].includes((fields[PRISMA_PASTE_FIELD] ?? fields[PRISMA_OLD_PASTE_FIELD] ?? 'verdadeiro').toLowerCase())) throw Error('Use colagem-corretiva: verdadeiro ou colagem-corretiva: falso.');
-  if (!['verdadeiro', 'falso'].includes((fields[PRISMA_BARS_FIELD] ?? 'verdadeiro').toLowerCase())) throw Error('Use modificar-barras: verdadeiro ou modificar-barras: falso.');
+  if (!['verdadeiro', 'falso'].includes((fields[PRISMA_BARS_FIELD] ?? fields[PRISMA_OLD_BARS_FIELD] ?? 'verdadeiro').toLowerCase())) throw Error('Use barra-modificada: verdadeiro ou barra-modificada: falso.');
   if (!['verdadeiro', 'falso'].includes((fields[PRISMA_LOCK_FIELD] ?? fields[PRISMA_OLD_LOCK_FIELD] ?? 'falso').toLowerCase())) throw Error('Use trancar: verdadeiro ou trancar: falso.');
   const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
   if (!['verdadeiro', 'falso'].includes(menu)) throw Error('Use menu: verdadeiro ou menu: falso.');
@@ -5198,6 +5203,11 @@ class ElementBars {
     this.plugin = plugin; this.app = plugin.app;
     this.active = plugin.readBarsStorage('state') !== 'falso';
     this.moved = new Set();
+    this.openMenu = event => {
+      const item = event.target === this.ribbonHost && plugin.dailyRibbon();
+      if (item?.hidden) { this.dailyItem = item; this.dailyButton = item.buttonEl; item.buttonEl = null; }
+    };
+    this.closeMenu = () => { if (this.dailyItem) this.dailyItem.buttonEl = this.dailyButton; this.dailyItem = this.dailyButton = null; };
     this.hold = event => { if (BARS_TABS.includes(event.target.closest?.('.workspace-tab-header')?.getAttribute('data-type'))) { event.preventDefault(); event.stopPropagation(); } };
   }
   start() {
@@ -5233,6 +5243,9 @@ class ElementBars {
         return [BARS_STEPS[index], button];
       })
     ]);
+    this.ribbonHost = this.app.workspace.leftRibbon?.containerEl;
+    this.ribbonHost?.addEventListener('contextmenu', this.openMenu, true);
+    this.ribbonHost?.addEventListener('contextmenu', this.closeMenu);
     this.syncPage();
     this.arrange();
     plugin.updateNavigation();
@@ -5268,6 +5281,9 @@ class ElementBars {
     this.buttons = null;
     for (const header of this.moved) header.style.order = '';
     this.moved.clear();
+    this.ribbonHost?.removeEventListener('contextmenu', this.openMenu, true);
+    this.ribbonHost?.removeEventListener('contextmenu', this.closeMenu);
+    this.ribbonHost = null;
     this.leaveHost();
   }
   async open(action) {
@@ -5398,8 +5414,8 @@ module.exports = class Prisma extends Plugin {
     }
     const paste = blocks.flatMap(({ source }) => [PRISMA_PASTE_FIELD, PRISMA_OLD_PASTE_FIELD].map(field => { const line = prismaLine(source, field); return line && { line, field }; })).find(Boolean);
     config[PRISMA_PASTE_FIELD] = !paste || (prismaValue(paste.line, paste.field) || '').toLowerCase() !== 'falso';
-    const bars = blocks.map(({ source }) => prismaLine(source, PRISMA_BARS_FIELD)).find(Boolean);
-    config[PRISMA_BARS_FIELD] = !bars || (prismaValue(bars, PRISMA_BARS_FIELD) || '').toLowerCase() !== 'falso';
+    const bars = blocks.flatMap(({ source }) => [PRISMA_BARS_FIELD, PRISMA_OLD_BARS_FIELD].map(field => { const line = prismaLine(source, field); return line && { line, field }; })).find(Boolean);
+    config[PRISMA_BARS_FIELD] = !bars || (prismaValue(bars.line, bars.field) || '').toLowerCase() !== 'falso';
     return config;
   }
   async refreshPrismaConfig(clicked = false) {
@@ -5804,6 +5820,8 @@ module.exports = class Prisma extends Plugin {
     if (file) {
       const field = await this.prismaField(file, 'acao');
       if (field && !ProfileSettings.alternativeText(field.value)) return;
+      const action = field && SearchPlugin.nativeTools.pageAction(field.value);
+      if (action) return SearchPlugin.nativeTools.openAction(this.app, action, field.line, field.path);
       if (field && !SearchPlugin.nativeTools.opensPrismaNote(field.value)) return SearchPlugin.nativeTools.openAction(this.app, 'acao', field.line, field.path);
     } else {
       this.prismaPageCreation ||= this.preparePrismaPage().finally(() => { this.prismaPageCreation = null; });
@@ -5832,6 +5850,9 @@ module.exports = class Prisma extends Plugin {
   }
   runPrismaDestination(destination) {
     return this.openPrismaDestination(destination).catch(error => new ElementNotice(prismaMessage(error.message)));
+  }
+  runCreateNote() {
+    return SearchPlugin.nativeTools.openAction(this.app, 'create', '', '').catch(error => new ElementNotice(prismaMessage(error.message)));
   }
   runPrismaAccess() {
     return this.accessPrisma().catch(error => new ElementNotice('Prisma: Não foi possível acessar o link. ' + error.message));
@@ -5994,14 +6015,14 @@ module.exports = class Prisma extends Plugin {
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
-    const [home, favorite, access] = this.optionalRibbons;
+    const [home, favorite, access] = this.optionalRibbons, create = this.createRibbon;
     const inserts = [this.welcome?.insertRibbon, this.clock?.insertRibbon], search = this.search?.insertRibbon;
     const controls = [this.controls?.copyRibbon, this.controls?.positionRibbon, this.controls?.lockRibbon];
     const desktop = this.bars && !this.bars.active;
-    const former = [this.pageRibbon, home, favorite, access, ...inserts, search, ...controls, this.backRibbon, this.advanceRibbon];
+    const former = [this.pageRibbon, home, favorite, access, ...inserts, search, create, ...controls, this.backRibbon, this.advanceRibbon];
     const buttons = (this.bars?.active
-      ? [home, favorite, access, search, ...inserts, ...controls, ...(this.bars.viewRibbons || []), this.pageRibbon, this.backRibbon, this.advanceRibbon]
-      : desktop ? [home, favorite, access, this.pageRibbon, ...inserts, search, ...controls, this.backRibbon, this.advanceRibbon] : former).filter(Boolean);
+      ? [home, favorite, access, search, create, ...inserts, ...controls, ...(this.bars.viewRibbons || []), this.pageRibbon, this.backRibbon, this.advanceRibbon]
+      : desktop ? [home, favorite, access, this.pageRibbon, ...inserts, search, create, ...controls, this.backRibbon, this.advanceRibbon] : former).filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
     let saved;
@@ -6144,7 +6165,7 @@ module.exports = class Prisma extends Plugin {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
     const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
-    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, PRISMA_CREATE_COMMAND, ...others];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -6338,6 +6359,7 @@ module.exports = class Prisma extends Plugin {
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', callback: () => this.runPrismaPage() });
     this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: PRISMA_ACCESS_ICON, hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.runPrismaAccess() });
+    this.addCommand({ id: 'criar-nota', name: PRISMA_CREATE_COMMAND, icon: PRISMA_CREATE_ICON, callback: () => this.runCreateNote() });
     const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
     this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.runPrismaPage());
     this.refreshPrismaPage();
@@ -6367,6 +6389,7 @@ module.exports = class Prisma extends Plugin {
       this.addOptionalRibbon(PRISMA_ACCESS_ICON, PRISMA_ACCESS_RIBBON, () => this.runPrismaAccess())
     ];
     this.accessRibbon = this.optionalRibbons[2];
+    this.createRibbon = this.addRibbonIcon(PRISMA_CREATE_ICON, PRISMA_CREATE_COMMAND, () => this.runCreateNote());
     this.setRibbonLabel(this.accessRibbon, PRISMA_ACCESS_COMMAND);
     this.updateAccessRibbon();
     this.watchNewNotes();
