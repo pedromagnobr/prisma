@@ -4281,6 +4281,7 @@ const PRISMA_OLD_PASTE_FIELD = 'colar';
 const PRISMA_LOCK_FIELD = 'trancar';
 const PRISMA_OLD_LOCK_FIELD = 'proteger-elementos';
 const PRISMA_LOCK_NOTICE = 10000;
+const PRISMA_STATE_NOTICE = 3000;
 const PRISMA_MENU_FIELD = 'menu';
 const PRISMA_DATE_DELAY = 600;
 const PRISMA_DATE_TEMPLATE_WAIT = 300000;
@@ -4313,12 +4314,13 @@ const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const COPY_TOGGLE = 'Alternar copiadores';
 const POSITION_TOGGLE = 'Alternar posicionamento';
 const LOCK_COMMAND = 'Trancar';
-const LOCK_LABELS = { falso: LOCK_COMMAND, verdadeiro: 'Trancado' };
+const LOCK_TOGGLE = 'Trancar/Destrancar';
+const LOCK_LABELS = { falso: 'Destrancado', verdadeiro: 'Trancado' };
 const LOCK_ICONS = { falso: 'lock-open', verdadeiro: 'lock' };
 const POSITION_LABELS = { 0: POSITION_COMMAND, 9: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 999: 'Posicionamento desligado' };
 const POSITION_STATES = { setup: { label: 'Configurar o posicionamento', icon: 'mouse-pointer-2' }, invalid: { label: 'Posicionamento inválido', icon: 'ban' } };
 const SAVED_POSITIONS = ['999', '9', '1', '10', '0'];
-const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Copiadores mantidos', 0: 'Ocultando copiadores' };
+const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Mantendo copiadores', 0: 'Ocultando copiadores' };
 const COPY_TITLES = Object.values(COPY_LABELS);
 const COPY_ICONS = { 1: 'copy-minus', 2: 'copy-check', 0: 'copy-x' };
 const PRISMA_CONTROLS = {
@@ -4587,9 +4589,9 @@ class ElementControls extends ElementComponent {
     this.positionRibbon = this.plugin.addRibbonIcon('mouse-pointer-2', POSITION_COMMAND, () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD));
     this.lockRibbon = this.plugin.addRibbonIcon(LOCK_ICONS.falso, LOCK_COMMAND, () => this.plugin.changePrismaControl(PRISMA_LOCK_FIELD));
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, this.positionLabel()); this.updateRibbon(this.lockRibbon, this.lockLabel());
-    this.plugin.addCommand({ id: 'alternar-copiador', name: COPY_TOGGLE, icon: 'copy', callback: () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD) });
-    this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_TOGGLE, icon: 'mouse-pointer-2', callback: () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD) });
-    this.plugin.addCommand({ id: 'trancar', name: LOCK_COMMAND, icon: 'lock', callback: () => this.plugin.changePrismaControl(PRISMA_LOCK_FIELD) });
+    this.plugin.addCommand({ id: 'alternar-copiador', name: COPY_TOGGLE, icon: 'copy', callback: () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD, true) });
+    this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_TOGGLE, icon: 'mouse-pointer-2', callback: () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD, true) });
+    this.plugin.addCommand({ id: 'trancar', name: LOCK_TOGGLE, icon: 'lock', callback: () => this.plugin.changePrismaControl(PRISMA_LOCK_FIELD, true) });
     this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
     this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
@@ -4615,6 +4617,11 @@ class ElementControls extends ElementComponent {
     for (const event of events) doc.addEventListener(event, interact, true);
     this.releaseWaiting = () => { for (const event of events) doc.removeEventListener(event, interact, true); };
     this.register(this.releaseWaiting);
+  }
+  announce(field) {
+    const label = { [PRISMA_COPY_FIELD]: this.copyLabel(), [PRISMA_POSITION_FIELD]: this.positionLabel(), [PRISMA_LOCK_FIELD]: this.lockLabel() }[field];
+    this.stateNotice?.hide();
+    this.stateNotice = new ElementNotice('Prisma: ' + label + '.', PRISMA_STATE_NOTICE);
   }
   warnLock() {
     const now = Date.now(), recent = now - (this.lockWarned || 0) < PRISMA_LOCK_NOTICE;
@@ -5264,8 +5271,10 @@ module.exports = class Prisma extends Plugin {
     });
     this.unsavedNotes.delete(file);
   }
-  changePrismaControl(field) {
-    this.controlChange = this.controlChange.then(() => this.stepPrismaControl(field)).catch(error => { new ElementNotice('Prisma: ' + error.message); });
+  changePrismaControl(field, announce = false) {
+    this.controlChange = this.controlChange.then(async () => {
+      if (await this.stepPrismaControl(field) && announce) this.controls.announce(field);
+    }).catch(error => { new ElementNotice('Prisma: ' + error.message); });
     return this.controlChange;
   }
   async stepPrismaControl(field) {
@@ -5279,7 +5288,7 @@ module.exports = class Prisma extends Plugin {
       new ElementNotice('Prisma: A nota ' + file.basename + ' foi criada na raiz do cofre' + (choice ? ' com a sua escolha.' : '.'));
       await this.refreshPrismaConfig(true);
       if (!choice) await this.editPrismaField((await this.readPrismaConfig(read)).owners[field], field);
-      return;
+      return true;
     }
     const config = await this.readPrismaConfig(read), owner = config.owners[field];
     if (!owner) throw new Error('A nota ' + config.page.basename + ' está marcada, mas não tem o elemento Prisma. Adicione o elemento a ela para mudar esta opção.');
@@ -5287,10 +5296,12 @@ module.exports = class Prisma extends Plugin {
       if (config.positionState === 'invalid') return this.editPrismaField(owner, field);
       await this.writePrismaFields(owner, { [field]: standard });
       await this.refreshPrismaConfig(true);
-      return this.editPrismaField((await this.readPrismaConfig(read)).owners[field], field);
+      await this.editPrismaField((await this.readPrismaConfig(read)).owners[field], field);
+      return true;
     }
     await this.writePrismaFields(owner, { [field]: next[config[field]] ?? standard });
     await this.refreshPrismaConfig(true);
+    return true;
   }
   async editPrismaField(block, field) {
     const { vault, workspace } = this.app;
@@ -5901,7 +5912,7 @@ module.exports = class Prisma extends Plugin {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
     const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
-    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_COMMAND, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
