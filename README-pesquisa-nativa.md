@@ -163,7 +163,7 @@ Estes outros botões podem ser acrescentados à lista:
 - `h1` e `h6` filtram os cabeçalhos desses níveis.
 - `criar` cria uma nova nota e a abre, como o link `obsidian://new`. A nota usa o nome e a pasta padrão do Obsidian.
 - `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
-- `url-global` abre o mesmo link do comando **Prisma: Acessar a URL global**. O destino é definido somente no [elemento Prisma](README.md#campos-url-global-pagina-inicial-e-favorito). O nome antigo `acessar` continua aceito.
+- `url-global` abre o mesmo link do comando **Prisma: Acessar a URL global**. O destino é definido somente no [elemento Prisma](README.md#campos-url-global-pagina-inicial-e-favorito).
 - `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
 
 ```text
@@ -323,4 +323,4 @@ Os binóculos da faixa lateral mostram a dica **Inserir a pesquisa nativa**. Os 
 
 O campo `favorito` define o destino do botão de estrela. Aceita `[[Minha nota]]`, links Markdown, endereços externos, protocolos de aplicativos e comandos nativos como `comando: switcher:open`. Um texto simples é tratado como nome de nota.
 
-O comando de inserção preenche `https://pedromx.com/obsidian`. Com o campo vazio ou omitido, o botão abre https://pedromx.com/prisma. Referências ao antigo README padrão também abrem essa página, sem modificar o texto da nota. Favoritos personalizados continuam usando o destino configurado. Não existe campo `nota` nem elemento `nota`: use `nota-diaria`, `favorito` ou os botões `n1` a `n6`.
+O comando de inserção preenche `https://pedromx.com/obsidian`. Com o campo vazio ou omitido, o botão abre https://pedromx.com/prisma. Não existe campo `nota` nem elemento `nota`: use `nota-diaria`, `favorito` ou os botões `n1` a `n6`.
