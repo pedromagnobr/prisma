@@ -5223,7 +5223,7 @@ class ElementBars {
   }
   restoreNative(items) {
     const previous = this.plugin.readBarsStorage('previous') || {};
-    for (const item of items) item.hidden = !!previous[item.id];
+    for (const item of items) item.hidden = !!this.plugin.ribbonHidden(previous, item);
     this.app.workspace.leftRibbon?.onChange?.(true);
   }
   hide() {
@@ -6042,6 +6042,22 @@ module.exports = class Prisma extends Plugin {
   dailyRibbon() {
     return this.app.workspace.leftRibbon?.items?.find(item => item.buttonEl && item.id.startsWith('daily-notes:'));
   }
+  matchRibbonOrder(order, items) {
+    if (!order) return order;
+    const listed = new Set(items.map(item => item.id));
+    const renamed = items.filter(item => item.buttonEl && !order.includes(item.id));
+    return order.map(id => {
+      if (listed.has(id)) return id;
+      const owner = id.slice(0, id.indexOf(':') + 1);
+      const index = owner ? renamed.findIndex(item => item.id.startsWith(owner)) : -1;
+      return index < 0 ? id : renamed.splice(index, 1)[0].id;
+    });
+  }
+  ribbonHidden(saved, item) {
+    if (typeof saved?.[item.id] === 'boolean') return saved[item.id];
+    if (item !== this.dailyRibbon()) return undefined;
+    return Object.entries(saved || {}).find(([id]) => id.startsWith('daily-notes:'))?.[1];
+  }
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
@@ -6056,6 +6072,7 @@ module.exports = class Prisma extends Plugin {
     let saved;
     try { saved = this.app.loadLocalStorage?.(this.ribbonStorageKey()); } catch (_) {}
     if (!Array.isArray(saved)) saved = this.bars?.active ? null : this.ribbonOrder;
+    saved = this.matchRibbonOrder(saved, ribbon.items);
     let ordered = this.readRibbonItems(ribbon).filter(item => !items.includes(item));
     if (!saved) ordered = [...items, ...ordered];
     else {
@@ -6095,7 +6112,8 @@ module.exports = class Prisma extends Plugin {
     try { saved = this.app.loadLocalStorage?.(this.ribbonStorageKey('hidden')); } catch (_) {}
     const bars = this.bars?.active, remembered = this.rememberedRibbons();
     for (const item of remembered) {
-      if (typeof saved?.[item.id] === 'boolean') item.hidden = saved[item.id];
+      const hidden = this.ribbonHidden(saved, item);
+      if (typeof hidden === 'boolean') item.hidden = hidden;
       else if (bars) item.hidden = item.buttonEl !== this.bars.explorerRibbon && !this.optionalRibbons.includes(item.buttonEl);
       else if (this.bars) item.hidden = true;
     }
