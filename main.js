@@ -3040,7 +3040,8 @@ const OWN_ELEMENT = /^prisma$/i;
 const LOCK_LINE = /^([ \t]*(?:trancar|proteger-elementos)[ \t]*:).*$/gim;
 function installLock(controls) {
   if (!editorInfoField || typeof controls.plugin.registerEditorExtension !== 'function') return;
-  const { EditorState, StateField, ChangeSet, Transaction } = require('@codemirror/state');
+  const { EditorState, Prec, StateEffect, StateField, ChangeSet, Transaction } = require('@codemirror/state');
+  const { Decoration, EditorView, ViewPlugin, WidgetType } = require('@codemirror/view');
   const events = ['input', 'delete', 'move', 'indent', 'searchReplace'], scanned = new WeakMap();
   const scan = doc => {
     let result = scanned.get(doc);
@@ -3057,9 +3058,9 @@ function installLock(controls) {
       }
       const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
       if (!marker) continue;
-      if (!fence) fence = { marker: marker[1], from, element: PROTECTED_ELEMENTS.test(marker[2].trim()), own: OWN_ELEMENT.test(marker[2].trim()) };
+      if (!fence) fence = { marker: marker[1], from, start: position, language: marker[2].trim(), element: PROTECTED_ELEMENTS.test(marker[2].trim()), own: OWN_ELEMENT.test(marker[2].trim()) };
       else if (!marker[2].trim() && marker[1][0] === fence.marker[0] && marker[1].length >= fence.marker.length) {
-        if (fence.element) blocks.push({ from: fence.from, to, own: fence.own });
+        if (fence.element) blocks.push({ from: fence.from, to, own: fence.own, language: fence.language, code: [fence.start, Math.max(fence.start, from - 1)] });
         fence = null;
       }
     }
@@ -3145,16 +3146,62 @@ function installLock(controls) {
       }
     }
     if (!startState.field(editorLivePreviewField, false)) return transaction;
-    const selection = transaction.newSelection, { head, empty } = selection.main;
-    if (selection.ranges.length !== 1 || !empty) return transaction;
+    const selection = transaction.newSelection, { head, from, to, empty } = selection.main;
+    if (selection.ranges.length !== 1) return transaction;
     const { blocks: current, start } = scan(transaction.newDoc);
     if (!current.length) return transaction;
     const known = transaction.docChanged ? existing(transaction) : null, open = free === null ? null : changes.mapPos(free, -1);
-    const closed = current.filter(block => !block.own && block.from !== open && (!known || known.has(block.from)));
+    const closed = current.filter(block => block.from !== open && (!known || known.has(block.from)));
+    if (!empty && !closed.some(block => from >= block.from && to <= block.to)) return transaction;
     const anchor = outside(transaction.newDoc, closed, start, head, changes.mapPos(startState.selection.main.head));
-    return anchor === head ? transaction : [transaction, { selection: { anchor }, sequential: true }];
+    return empty && anchor === head ? transaction : [transaction, { selection: { anchor }, sequential: true }];
   });
-  controls.plugin.registerEditorExtension([draft, guard]);
+  const changed = StateEffect.define(), views = new Set(), owners = new Map();
+  class ElementCover extends WidgetType {
+    constructor(language, code, path) { super(); this.language = language; this.code = code; this.path = path; }
+    eq(other) { return this.language === other.language && this.code === other.code && this.path === other.path; }
+    toDOM(view) {
+      const owner = new Component(); owner.load?.();
+      const wrap = view.dom.ownerDocument.createElement('div');
+      wrap.className = 'cm-preview-code-block cm-embed-block markdown-rendered cm-lang-' + this.language; wrap.tabIndex = -1;
+      const element = wrap.createDiv('block-language-' + this.language);
+      const getSectionInfo = target => {
+        if (!wrap.contains(target) || !view.contentDOM.contains(wrap)) return null;
+        const { doc } = view.state, position = view.posAtDOM(wrap), block = scan(doc).blocks.find(block => position >= block.from && position <= block.to);
+        return block ? { lineStart: doc.lineAt(block.from).number - 1, lineEnd: doc.lineAt(block.to).number - 1, text: doc.toString() } : null;
+      };
+      try { elementProcessors[this.language](this.code, element, { docId: this.path, sourcePath: this.path, frontmatter: {}, promises: [], addChild: child => owner.addChild(child), getSectionInfo }); }
+      catch (error) { element.textContent = error.message; }
+      const Observer = view.dom.ownerDocument.defaultView?.ResizeObserver;
+      if (Observer) { const observer = new Observer(() => view.requestMeasure()); observer.observe(wrap); owner.register(() => observer.disconnect()); }
+      owners.set(wrap, owner); return wrap;
+    }
+    get estimatedHeight() { return 50; }
+    ignoreEvent() { return true; }
+    destroy(wrap) { owners.get(wrap)?.unload(); owners.delete(wrap); }
+  }
+  const elementProcessors = require('obsidian').MarkdownPreviewRenderer?.codeBlockPostProcessors || {};
+  const covered = (state, previous = Decoration.none) => {
+    const kept = new Set();
+    previous.between(0, state.doc.length, from => { kept.add(from); });
+    if (!controls.locked || !state.field(editorLivePreviewField, false)) return Decoration.none;
+    const path = state.field(editorInfoField, false)?.file?.path, free = state.field(draft, false) ?? null;
+    if (!path) return Decoration.none;
+    return Decoration.set(scan(state.doc).blocks
+      .filter(block => block.from !== free && Object.hasOwn(elementProcessors, block.language) && (kept.has(block.from) || state.selection.ranges.some(range => range.from <= block.to && range.to >= block.from)))
+      .map(block => Decoration.replace({ widget: new ElementCover(block.language, state.doc.sliceString(...block.code), path), block: true }).range(block.from, block.to)));
+  };
+  const cover = StateField.define({
+    create: state => covered(state),
+    update: (value, transaction) => transaction.docChanged || transaction.selection || transaction.reconfigured || transaction.effects.length ? covered(transaction.state, value.map(transaction.changes)) : value,
+    provide: field => EditorView.decorations.from(field)
+  });
+  const tracker = ViewPlugin.fromClass(class { constructor(view) { this.view = view; views.add(view); } destroy() { views.delete(this.view); } });
+  controls.refreshLock = () => queueMicrotask(() => {
+    for (const view of views) if (!view.destroyed) view.dispatch({ effects: changed.of(null), ...(controls.locked && controls.running ? { selection: view.state.selection } : {}) });
+  });
+  controls.plugin.registerEditorExtension([draft, guard, Prec.highest(cover), tracker]);
+  controls.register(() => { controls.refreshLock = null; controls.locked = false; for (const owner of owners.values()) owner.unload(); owners.clear(); views.clear(); });
 }
 function installReferenceEditor(plugin) {
   if (!editorLivePreviewField || !editorInfoField) return;
@@ -4145,6 +4192,7 @@ class PrismaElement extends Welcome {
   }
   async editSource() {
     const { workspace, vault } = this.plugin.app, { search } = this.plugin;
+    if (search.controls?.locked) { search.controls.refuse('editar o elemento'); return; }
     const embedded = !!this.containerEl.closest('.internal-embed, .hover-popover, .pn-results');
     let leaf = workspace.getLeavesOfType('markdown').find(leaf => leaf.view.file?.path === this.sourcePath && leaf.view.containerEl.contains(this.containerEl));
     if (!leaf) {
@@ -4660,7 +4708,7 @@ class ElementControls extends ElementComponent {
     const now = Date.now(), recent = now - (this.lockWarned || 0) < PRISMA_LOCK_NOTICE;
     if (recent) return;
     this.lockWarned = now;
-    setTimeout(() => new ElementNotice('Prisma: Trancado. Para editar ou apagar, clique no botão ' + LOCK_LABELS.verdadeiro + ' ou use ' + PRISMA_LOCK_FIELD + ': falso.', PRISMA_LOCK_NOTICE), 0);
+    setTimeout(() => new ElementNotice('Prisma: Trancado. Para editar ou apagar, clique no botão ' + LOCK_LABELS.verdadeiro + ' ou use o comando ' + LOCK_TOGGLE + '.', PRISMA_LOCK_NOTICE), 0);
   }
   applyConfig(config, clicked = false) {
     this.correctPaste = config[PRISMA_PASTE_FIELD];
@@ -4668,6 +4716,7 @@ class ElementControls extends ElementComponent {
     if (this.locked !== locked) {
       this.locked = locked;
       this.updateRibbon(this.lockRibbon, this.lockLabel());
+      this.refreshLock?.();
     }
     const position = config[PRISMA_POSITION_FIELD], copy = config[PRISMA_COPY_FIELD][0];
     const positionChanged = this.position !== position, copyChanged = this.copy !== copy;

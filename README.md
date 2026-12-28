@@ -119,7 +119,7 @@ Só uma nota vale: a que estiver mais perto da raiz do cofre. Na mesma profundid
 O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado, que podem ser ocultados com `menu: falso`:
 
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
-- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Você também pode levar o cursor até o bloco ou usar o modo de código-fonte. Quando está [trancado](#trancar), só o campo `trancar` pode ser alterado.
+- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Você também pode levar o cursor até o bloco ou usar o modo de código-fonte. Quando está [trancado](#trancar), o código não abre.
 
 Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera um aviso:
 
@@ -343,13 +343,13 @@ O botão com o cadeado, na barra lateral, tranca ou destranca. Trancar impede mu
 
 O botão acompanha também o que você mudar direto na nota. O comando **Prisma: Trancar/Destrancar** faz o mesmo e aceita um atalho. Trancado:
 
-- O cursor passa por cima do elemento, sem abrir o código. No elemento Prisma, ele entra, mas só o valor do campo `trancar` pode ser alterado.
+- O código não abre na visualização em tempo real: o elemento continua desenhado mesmo ao abrir a nota nele, clicar, selecionar ou usar as setas, e o cursor passa por cima. O botão que edita o elemento Prisma também não abre.
 - Apagar, recortar, colar por cima, mover linhas e substituir não alteram o elemento. Se a seleção tiver texto e elementos, só o texto muda.
-- No modo de código-fonte, você pode ver e copiar o código, mas não editar.
+- No modo de código-fonte, você pode ver e copiar o código, mas só o valor do campo `trancar`, no elemento Prisma, pode ser alterado.
 - Os botões e comandos de copiadores e de posicionamento e o botão que desmarca a nota não mudam nada, e um aviso explica que está trancado.
 - Um elemento que você está digitando ou acabou de colar fica livre até o cursor sair dele.
 
-Quando uma mudança é impedida, um aviso explica como destrancar: clique no botão **Trancado** ou use `trancar: falso`.
+Quando uma mudança é impedida, um aviso explica como destrancar: clique no botão **Trancado** ou use o comando **Prisma: Trancar/Destrancar**, que também está na busca de comandos do celular.
 
 O nome antigo do campo, `proteger-elementos`, continua aceito. Se os dois estiverem no elemento, vale `trancar`. O botão troca o nome antigo pelo novo ao gravar.
 
