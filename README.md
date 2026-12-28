@@ -353,12 +353,12 @@ Trancar vale só para o que você faz no editor. Não impede excluir a nota, des
 
 ### Posicionamento
 
-O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): cada clique passa para o próximo dos 30 valores inteiros da tabela abaixo, do menor para o maior, de `0` a `6000`, e depois volta a `0`. O botão mostra o nome e o ícone de cada um deles. Para ir direto a um valor, ou para usar um decimal, escreva o número na nota. Com um decimal, o clique volta ao início da nota (`0`).
+O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`9`), primeiro cabeçalho 1 a 6 (`1` a `6`), último cabeçalho 1 a 6 (`10` a `60`) ou desligado (`99`), nessa ordem. Na nota, você pode usar qualquer valor da tabela. Com `999`, o botão mostra **Posicionamento desativado**; com os outros valores, **Posicionamento personalizado**. Nesses casos, o clique volta ao início da nota (`0`) e segue a ordem normal.
 
 Em dois casos, o clique leva à linha do campo `posicionar` da nota Prisma, para você ajustar o valor:
 
 - **Configurar o posicionamento** aparece sem a nota Prisma, sem o campo ou com ele vazio. O clique também cria o que falta, com `posicionar: 0`.
-- **Posicionamento inválido** aparece quando o valor não está na tabela. O clique não altera o valor.
+- **Posicionamento personalizado** com um valor que não está na tabela. O clique não altera o valor.
 
 Nos dois, as notas abrem no início, que é o padrão, exceto as que têm a propriedade `posicionar`.
 
@@ -374,26 +374,23 @@ Para uma exceção em uma nota, use nela a propriedade numérica `posicionar`, c
 | `10`, `20`, `30`, `40`, `50` e `60` | Último cabeçalho 1 a 6 |
 | `100`, `200`, `300`, `400`, `500` e `600` | Fim da seção do primeiro cabeçalho 1 a 6 |
 | `1000`, `2000`, `3000`, `4000`, `5000` e `6000` | Fim da seção do último cabeçalho 1 a 6 |
-| `99` | Desligado, próprio para a propriedade de uma nota. No elemento Prisma, uma nota com a propriedade ainda usa a posição dela |
-| `999` | Desligado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
+| `99` | Desligado. No elemento Prisma, uma nota com a propriedade ainda usa a posição dela |
+| `999` | Desativado em todo o cofre, sem considerar a propriedade das notas. Só vale no elemento Prisma |
 
-O botão e a propriedade mostram o mesmo ícone. O botão mostra também o nome, em que `N` é o nível do cabeçalho:
+O botão mostra o nome e o ícone da opção, em que `N` é o nível do cabeçalho:
 
-| Valor | Nome no botão | Ícone |
+| Valor | Nome no botão | Ícone no botão |
 | --- | --- | --- |
 | `0` | Posicionamento ao início da nota | Seta para cima com barra |
 | `9` | Posicionamento ao fim da nota | Seta para baixo com barra |
-| `8` | Posicionamento na última linha | Seta para baixo sem barra |
-| `7` | Posicionamento ao fim absoluto | Ponta de seta para baixo |
 | `1` a `6` | Posicionamento no primeiro cabeçalho N | `H1` a `H6` |
 | `10` a `60` | Posicionamento no último cabeçalho N | `H1` a `H6` |
-| `100` a `600` | Posicionamento ao fim do primeiro cabeçalho N | `H1` a `H6` |
-| `1000` a `6000` | Posicionamento ao fim do último cabeçalho N | `H1` a `H6` |
-| `99` e `999` | Posicionamento desligado | Sinal de proibido |
-| Outro valor | Posicionamento inválido | Sinal de proibido |
-| Sem o campo ou sem valor | Configurar o posicionamento | Números `0` e `1`, só no botão |
+| `99` | Posicionamento desligado | Sinal de proibido |
+| `999` | Posicionamento desativado | Sinal de proibido |
+| Qualquer outro valor | Posicionamento personalizado | Controles deslizantes |
+| Sem o campo ou sem valor | Configurar o posicionamento | Ponteiro do mouse |
 
-Com decimal, o ícone é o mesmo do número inteiro e o nome mostra a linha: **Posicionamento na linha 4 da nota** (`0.4`), **Posicionamento na linha 2 a partir do fim** (`9.2`) e **Posicionamento na linha 3 do primeiro cabeçalho 2** (`2.3`).
+Nas notas, a propriedade `posicionar` mostra o ícone de cada valor, como descrito em [Ícones das propriedades](#ícones-das-propriedades).
 
 Em `0`, `9` e nos cabeçalhos (`1` a `6` e `10` a `60`), um decimal de `.1` a `.9` escolhe a linha: `0.4` é a quarta linha da nota, `9.1` é a mesma linha do `9`, `9.2` é a de cima e `1.3` é a terceira linha da seção do primeiro cabeçalho 1, contando o cabeçalho. O cursor não é colocado dentro dos elementos do Prisma. Links para um título ou bloco e o campo `foco` da Pesquisa nativa têm prioridade. Retroceder, Prosseguir e as setas dos elementos não usam o posicionamento.
 
