@@ -198,7 +198,7 @@ const SEARCH_OPTIONS = [
   { name: 'link-interno', key: 'internal', label: 'Links internos', icon: 'link', title: 'Links internos' },
   { name: 'link-externo', key: 'external', label: 'Links externos', icon: 'external-link', title: 'Links externos' },
   { name: 'anexos', key: 'attachment', label: 'Anexos', icon: 'paperclip', title: 'Anexos' },
-  { name: 'configuracao', action: 'settings', label: 'Configurações', icon: 'settings' },
+  { name: 'configuracoes', action: 'settings', label: 'Configurações', icon: 'settings' },
   { name: 'barra-lateral', action: 'sidebar', label: 'Barra Lateral', icon: 'panel-left' },
   { name: 'retroceder', action: 'previous', label: FOLDER_STEPS[0].label, icon: FOLDER_STEPS[0].icon },
   { name: 'prosseguir', action: 'next', label: FOLDER_STEPS[1].label, icon: FOLDER_STEPS[1].icon },
@@ -718,8 +718,10 @@ async function openAction(app, action, source, sourcePath, external = target => 
     return;
   }
   if (action === 'prisma') {
-    if (!app.commands.executeCommandById('prisma-beta:abrir-pagina-plugin') &&
-        !app.commands.executeCommandById('prisma:abrir-pagina-plugin')) throw new Error('Comando Prisma: Ação indisponível.');
+    if (app.commands.executeCommandById('prisma-beta:abrir-pagina-plugin')) return;
+    const plugin = app.plugins?.getPlugin?.('prisma');
+    if (!plugin?.runPrismaPage) throw new Error('Comando Prisma: Ação indisponível.');
+    plugin.runPrismaPage(true);
     return;
   }
   if (action === 'back' || action === 'forward') {
@@ -4384,9 +4386,10 @@ const COPY_LABELS = { 1: 'Exibindo copiadores', 2: 'Mantendo copiadores', 0: 'Oc
 const COPY_STATES = { setup: { label: 'Configurar copiadores', icon: 'copy' } };
 const COPY_TITLES = [...Object.values(COPY_LABELS), COPY_STATES.setup.label];
 const COPY_ICONS = { 1: 'copy-minus', 2: 'copy-check', 0: 'copy-x' };
+const POSITION_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 99, 100, 200, 300, 400, 500, 600, 999, 1000, 2000, 3000, 4000, 5000, 6000].map(String);
 const PRISMA_CONTROLS = {
   [PRISMA_COPY_FIELD]: { standard: '1', next: { 1: '2', 2: '0', 0: '1', 10: '20', 20: '0' }, pattern: /^(?:[012]|10|20)$/ },
-  [PRISMA_POSITION_FIELD]: { standard: '0', next: { 0: '9', 9: '1', 1: '10', 10: '999', 999: '0' }, pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ },
+  [PRISMA_POSITION_FIELD]: { standard: '0', next: Object.fromEntries(POSITION_ORDER.map((value, index) => [value, POSITION_ORDER[(index + 1) % POSITION_ORDER.length]])), pattern: /^(?:7|8|99|999|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/ },
   [PRISMA_LOCK_FIELD]: { standard: 'falso', next: { falso: 'verdadeiro', verdadeiro: 'falso' }, pattern: /^(?:verdadeiro|falso)$/ }
 };
 const POSITION_VALUE = /^(?:7|8|99|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/;
@@ -5257,7 +5260,7 @@ class ElementBars {
     if (!plugin.readBarsStorage('previous')) plugin.writeBarsStorage('previous', Object.fromEntries(this.nativeItems().map(item => [item.id, !!item.hidden])));
     this.viewRibbons = BARS_VIEWS.map(([action, icon, label]) => plugin.addRibbonIcon(icon, label, () => this.open(action)));
     this.buttons = new Map([
-      ['prisma', this.button('pyramid', () => plugin.runPrismaPage())],
+      ['prisma', this.button('pyramid', () => plugin.runPrismaPage(true))],
       ['nota-diaria', this.button('calendar-days', () => this.open('daily'), 'Nota Diária')],
       ...FOLDER_STEPS.map((step, index) => {
         const button = this.button(step.icon, () => { clickFolderStep(button, index); return plugin.openFolderStep(index, button.ownerDocument); }, step.label);
@@ -5826,14 +5829,14 @@ module.exports = class Prisma extends Plugin {
     this.controls.cancelPosition();
     leaf.view.setEphemeralState({ scroll: line });
   }
-  runPrismaPage() {
-    return this.openPrismaPage().catch(error => new ElementNotice(prismaMessage(error.message)));
+  runPrismaPage(button = this.pressingPage) {
+    return this.openPrismaPage(button && !this.controls?.locked).catch(error => new ElementNotice(prismaMessage(error.message)));
   }
-  async openPrismaPage() {
+  async openPrismaPage(setup = false) {
     const { workspace } = this.app;
     let file = this.refreshPrismaPage();
     if (file) {
-      const field = await this.prismaField(file, 'acao');
+      const field = setup ? null : await this.prismaField(file, 'acao');
       if (field && !ProfileSettings.alternativeText(field.value)) return;
       const action = field && SearchPlugin.nativeTools.pageAction(field.value);
       if (action) return SearchPlugin.nativeTools.openAction(this.app, action, field.line, field.path);
@@ -6343,7 +6346,12 @@ module.exports = class Prisma extends Plugin {
       const restore = replace(commands, 'findCommand', find => function (id) { return hidden.has(id) ? undefined : find.call(this, id); });
       try { return original.apply(chrome, args); } finally { restore(); }
     });
-    this.register(() => { active = false; restoreButtons(); });
+    const restorePress = typeof chrome.press === 'function' ? replace(chrome, 'press', original => (...args) => {
+      if (!active || args[0] !== 'navbar:command:' + this.manifest.id + ':abrir-pagina-plugin') return original.apply(chrome, args);
+      this.pressingPage = true;
+      try { return original.apply(chrome, args); } finally { this.pressingPage = false; }
+    }) : null;
+    this.register(() => { active = false; restoreButtons(); restorePress?.(); });
     this.refreshNativeNavbar();
   }
   nativeNavbarAvailability() {
@@ -6395,7 +6403,7 @@ module.exports = class Prisma extends Plugin {
     this.addCommand({ id: 'acessar', name: PRISMA_ACCESS_COMMAND, icon: PRISMA_ACCESS_ICON, hotkeys: [{ modifiers: ['Alt'], key: 'F2' }], callback: () => this.runPrismaAccess() });
     this.addCommand({ id: 'criar-nota', name: PRISMA_CREATE_COMMAND, icon: PRISMA_CREATE_ICON, callback: () => this.runCreateNote() });
     const pageRibbonId = this.manifest.id === 'prisma-beta' ? 'Prisma Beta 2.7.0' : 'Prisma 2.7.0';
-    this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.runPrismaPage());
+    this.pageRibbon = this.addRibbonIcon('pyramid', pageRibbonId, () => this.runPrismaPage(true));
     this.refreshPrismaPage();
     for (const event of ['changed', 'resolved']) this.registerEvent(this.app.metadataCache.on(event, () => this.schedulePrismaPage()));
     for (const event of ['create', 'delete', 'rename']) this.registerEvent(this.app.vault.on(event, () => this.schedulePrismaPage()));

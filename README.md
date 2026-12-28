@@ -136,7 +136,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `barra-modificada`: `verdadeiro` ou `falso`. Com `verdadeiro`, vale a organização do Prisma para as [barras no computador](#barras-no-computador) e para a [barra de navegação do celular](#barra-de-navegação-e-gesto-no-celular). Com `falso`, elas voltam a como eram e a do celular pode ser editada. O padrão é `verdadeiro`.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
-- `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
+- `acao`: o que o comando **Prisma: Ação** e, com a nota [trancada](#trancar), o botão Prisma fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
 
 `recuo`, `escala` e `calendario` funcionam como no [Boas-vindas](README-boas-vindas.md).
 
@@ -204,7 +204,7 @@ Com `nenhum` ou vazio, o campo é ignorado. O campo `url-global` só aceita link
 
 ### Campo `acao`
 
-Define o que acontece no clique do botão Prisma da barra lateral, no comando **Prisma: Ação** e no link `obsidian://prisma`, quando há uma nota marcada:
+Define o que acontece no comando **Prisma: Ação**, no link `obsidian://prisma` e no clique do botão Prisma, quando há uma nota marcada. O botão só segue o campo com a nota [trancada](#trancar): destrancada, ele sempre abre a nota Prisma. O comando, com o seu atalho, e o link seguem o campo nos dois casos. A regra do botão vale na barra lateral, na barra de cima, na barra de navegação do celular e na Pesquisa nativa.
 
 | `acao` | O que faz |
 | --- | --- |
@@ -353,7 +353,7 @@ Trancar vale só para o que você faz no editor. Não impede excluir a nota, des
 
 ### Posicionamento
 
-O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): início (`0`), fim (`9`), primeiro cabeçalho 1 (`1`), último cabeçalho 1 (`10`) ou desligado (`999`). Na nota, você pode usar qualquer valor da tabela. O botão mostra o nome e o ícone de cada um deles. Se o valor não for uma dessas cinco opções, o clique volta ao início da nota (`0`) e segue a ordem normal.
+O botão de posicionamento alterna onde o cursor fica ao abrir uma nota e grava a escolha no campo `posicionar` da [nota Prisma](#nota-prisma): cada clique passa para o próximo dos 30 valores inteiros da tabela abaixo, do menor para o maior, de `0` a `6000`, e depois volta a `0`. O botão mostra o nome e o ícone de cada um deles. Para ir direto a um valor, ou para usar um decimal, escreva o número na nota. Com um decimal, o clique volta ao início da nota (`0`).
 
 Em dois casos, o clique leva à linha do campo `posicionar` da nota Prisma, para você ajustar o valor:
 
