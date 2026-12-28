@@ -17,7 +17,7 @@ Os binóculos da barra lateral e o comando **Inserir a pesquisa nativa** inserem
 ````markdown
 ```pesquisa-nativa
 perfil: nenhum
-elementos: prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracoes, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho: nenhum
 invertido: falso
@@ -52,7 +52,7 @@ Sem configurações, a caixa se comporta como este bloco:
 
 ````markdown
 ```pesquisa-nativa
-elementos: prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracoes, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
 texto: Pesquisar na nota
 trecho:
 invertido: falso
@@ -153,7 +153,7 @@ Clicar no espaço vazio fora do campo não ativa a escrita.
 O bloco inserido pelo Prisma já vem com estes botões, que também aparecem quando o campo `elementos` está vazio ou ausente:
 
 ```text
-prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
+prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracoes, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
 ```
 
 `retroceder` e `prosseguir` abrem a nota anterior e a seguinte da pasta, ou da pasta vizinha do mesmo nível quando a atual termina, na mesma altura de rolagem em que você estava. As pastas da raiz do cofre não se ligam entre si.
@@ -192,7 +192,7 @@ O comportamento segue o Relógio Transparente. Um nome identifica um bloco como 
 ````markdown
 ```pesquisa-nativa
 texto: Pesquisar nesta nota
-elementos: prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracao, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
+elementos: prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-interno, link-externo, anexos, configuracoes, barra-lateral, retroceder, prosseguir, explorador-de-arquivos, procurar, marcadores, troca-rapida
 pagina-inicial: [[Página Inicial]]
 favorito: [[Minha Nota]]
 perfil: perfil
@@ -313,9 +313,9 @@ Consulte [LICENSE](LICENSE) e [NOTICE](NOTICE) para as licenças do Prisma e de 
 
 **Barra Lateral** (`barra-lateral`) alterna a barra lateral esquerda. **Explorador de Arquivos** (`explorador-de-arquivos`) usa o ícone de pasta simples.
 
-Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) executa o comando **Prisma: Ação**.
+Nota Diária abre ou cria a diária no cofre atual, usando o recurso nativo do Obsidian. Troca rápida abre o seletor nativo de notas. Ambos são botões sem campo próprio no bloco. **Prisma** (`prisma`) faz o mesmo que o [botão Prisma](README.md#campo-acao): abre a nota Prisma ou, com ela trancada, segue o campo `acao`.
 
-`explorador-de-arquivos`, `procurar`, `marcadores` e `configuracao` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
+`explorador-de-arquivos`, `procurar`, `marcadores` e `configuracoes` abrem os recursos nativos do Obsidian. São somente ações e não usam campos extras no bloco. `tags` é o nome do elemento Etiquetas.
 
 Os binóculos da faixa lateral mostram a dica **Inserir a pesquisa nativa**. Os controles da caixa continuam sem dicas ao passar o mouse.
 
