@@ -79,7 +79,7 @@ posicionar: 0
 prisma: true
 ---
 ```prisma
-perfil: nenhum
+trancar: falso
 recuo: 0
 escala: 175%-150%
 calendario: nenhum
@@ -89,11 +89,10 @@ copiar: 1
 posicionar: 0
 colagem-corretiva: verdadeiro
 modificar-barras: verdadeiro
-trancar: falso
 menu: verdadeiro
 pagina-inicial: https://pedromx.com/pagina-inicial
 favorito: https://pedromx.com/obsidian
-url-global: https://pedromx.com
+url-global: [Índice](https://pedromx.com/indice)
 acao: configurar
 ```
 ````
@@ -104,7 +103,7 @@ Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
 
 Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões.
 
-Os botões de copiadores, de posicionamento e de trancar gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique o acrescenta como última linha do elemento em uso. No posicionamento, esse clique grava `0`, o início da nota, e leva à linha do campo, para você trocar o valor se quiser. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
+Os botões de copiadores, de posicionamento e de trancar gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique o acrescenta no elemento em uso: `trancar` como primeira linha, os outros como última. Nos copiadores e no posicionamento, esse clique grava o padrão (`copiar: 1` ou `posicionar: 0`) e leva à linha do campo, para você trocar o valor se quiser. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo. Com a nota [trancada](#trancar), só o botão de trancar grava.
 
 Se já houver uma nota `Prisma` na raiz sem a caixa marcada:
 
@@ -120,11 +119,11 @@ Só uma nota vale: a que estiver mais perto da raiz do cofre. Na mesma profundid
 O elemento Prisma guarda os destinos dos atalhos e mostra o ícone e a versão do Prisma, com um botão de cada lado, que podem ser ocultados com `menu: falso`:
 
 - **À esquerda**, liga ou desliga a nota: marca ou desmarca a caixa de seleção `prisma` da nota onde o elemento está, criando a propriedade se ela não existir. O botão acompanha a propriedade, mesmo quando ela é alterada de outra forma.
-- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Este elemento nunca é trancado: você também pode levar o cursor até o bloco ou usar o modo de código-fonte.
+- **À direita**, abre o código do elemento para edição, com o cursor nos campos. No modo de leitura, a nota passa para o modo de edição. Você também pode levar o cursor até o bloco ou usar o modo de código-fonte. Quando está [trancado](#trancar), só o campo `trancar` pode ser alterado.
 
 Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera um aviso:
 
-- `perfil`: copia a configuração de [outro elemento Prisma](#perfil-do-elemento-prisma). O padrão é `nenhum`.
+- `trancar`: `verdadeiro` ou `falso`. Com `verdadeiro`, impede mudanças sem querer no editor, também neste elemento. O padrão é `falso`. Veja [Trancar](#trancar).
 - `recuo`: `0` a `3`, ou um par como `0-3`. Aproxima os botões do ícone. No computador, `0` e `1` dão a mesma posição. O padrão é `0`.
 - `escala`: `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `175%-150%`. Define o tamanho do ícone. O padrão é `175%-150%`.
 - `calendario`: a data mostrada acima do ícone, como no [Boas-vindas](README-boas-vindas.md#calendário). Use `hoje` para o dia atual ou o nome de uma propriedade de data da nota, como `criado` ou `modificado`. Com `nenhum`, vazio ou sem o campo, nada aparece.
@@ -134,7 +133,6 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `colagem-corretiva`: `verdadeiro` ou `falso`. Com `falso`, desliga a [colagem corretiva](#colagem-corretiva). O padrão é `verdadeiro`.
 - `modificar-barras`: `verdadeiro` ou `falso`. Com `falso`, no computador, a barra superior e a barra lateral voltam a como eram. O padrão é `verdadeiro`. Veja [Barras no computador](#barras-no-computador).
-- `trancar`: `verdadeiro` ou `falso`. Com `verdadeiro`, impede mudanças sem querer no editor. O padrão é `falso`. Veja [Trancar](#trancar).
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
@@ -143,30 +141,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 
 Se a nota tiver mais de um elemento Prisma, vale, para cada campo, o primeiro elemento que o tiver.
 
-#### Perfil do elemento Prisma
-
-O `perfil` funciona como nos outros elementos. Dê um nome ao elemento que serve de modelo, em qualquer nota, mesmo que ela não esteja marcada. Por exemplo, na nota `Sumário`:
-
-````markdown
-```prisma
-perfil: perfil
-copiar: 2
-posicionar: 10
-propriedades: criado, modificado
-```
-````
-
-Na nota marcada, aponte para ele:
-
-````markdown
-```prisma
-perfil: [[Sumário]].perfil.perfil
-copiar: 1
-posicionar: 0
-```
-````
-
-Um perfil válido copia toda a configuração do modelo, e os botões de copiadores, de posicionamento e de trancar passam a gravar no modelo. Se a referência não existir ou for inválida, valem os campos do próprio elemento. Também é possível usar a linha em que o modelo começa, como `[[Sumário]].linha.13`, desde que ele tenha um `perfil`. `[[Sumário]]` sozinho é inválido e gera um aviso. Os nomes diferenciam maiúsculas de minúsculas e usam `_` em lugar de espaços.
+Até a versão 3.8.1, este elemento também aceitava `perfil`. Uma linha antiga `perfil: nenhum`, ou com um nome, é ignorada. Se ela apontar para outro elemento, um aviso pede para copiar os campos do modelo e apagar a linha.
 
 ### Propriedades nas notas novas
 
@@ -305,6 +280,7 @@ O botão de copiadores da barra lateral passa por três opções e grava a escol
 | Exibindo copiadores | `1` ou `10` | Aparecem ao passar o mouse no cabeçalho |
 | Mantendo copiadores | `2` ou `20` | Ficam sempre visíveis nos cabeçalhos |
 | Ocultando copiadores | `0` | Não aparecem |
+| Configurar copiadores | Sem a nota, sem o campo ou vazio | O clique cria o que faltar, com `copiar: 1`, e leva à linha do campo |
 
 Com `10` no campo, o botão passa a `20` e depois a `0`. De `0`, ele volta sempre a `1`.
 
@@ -351,7 +327,7 @@ Ela não age dentro de tabelas. Se o teclado ainda estiver sublinhando a palavra
 
 ### Trancar
 
-O botão com o cadeado, na barra lateral, tranca ou destranca. Trancar impede mudanças sem querer no Boas-vindas, no Relógio transparente e na Pesquisa nativa. O botão grava a escolha no campo `trancar` da [nota Prisma](#nota-prisma):
+O botão com o cadeado, na barra lateral, tranca ou destranca. Trancar impede mudanças sem querer no Boas-vindas, no Relógio transparente, na Pesquisa nativa e no elemento Prisma. O botão grava a escolha no campo `trancar` da [nota Prisma](#nota-prisma):
 
 | Botão | `trancar` | O que faz |
 | --- | --- | --- |
@@ -360,12 +336,13 @@ O botão com o cadeado, na barra lateral, tranca ou destranca. Trancar impede mu
 
 O botão acompanha também o que você mudar direto na nota. O comando **Prisma: Trancar/Destrancar** faz o mesmo e aceita um atalho. Trancado:
 
-- O cursor passa por cima do elemento, sem abrir o código.
+- O cursor passa por cima do elemento, sem abrir o código. No elemento Prisma, ele entra, mas só o valor do campo `trancar` pode ser alterado.
 - Apagar, recortar, colar por cima, mover linhas e substituir não alteram o elemento. Se a seleção tiver texto e elementos, só o texto muda.
 - No modo de código-fonte, você pode ver e copiar o código, mas não editar.
+- Os botões e comandos de copiadores e de posicionamento e o botão que desmarca a nota não mudam nada, e um aviso explica que está trancado.
 - Um elemento que você está digitando ou acabou de colar fica livre até o cursor sair dele.
 
-Quando uma mudança é impedida, um aviso explica como destrancar: clique no botão **Trancado** ou use `trancar: falso`. O elemento Prisma é o único que fica sempre livre.
+Quando uma mudança é impedida, um aviso explica como destrancar: clique no botão **Trancado** ou use `trancar: falso`.
 
 O nome antigo do campo, `proteger-elementos`, continua aceito. Se os dois estiverem no elemento, vale `trancar`. O botão troca o nome antigo pelo novo ao gravar.
 
