@@ -92,7 +92,7 @@ modificar-barras: verdadeiro
 menu: verdadeiro
 pagina-inicial: https://pedromx.com/pagina-inicial
 favorito: https://pedromx.com/obsidian
-url-global: [Índice](https://pedromx.com/indice)
+url-global: [Página do plugin](https://community.obsidian.md/plugins/prisma)
 acao: configurar
 ```
 ````
