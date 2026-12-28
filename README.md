@@ -88,6 +88,7 @@ tags: rascunho
 copiar: 1
 posicionar: 0
 colagem-corretiva: verdadeiro
+modificar-barras: verdadeiro
 trancar: falso
 menu: verdadeiro
 pagina-inicial: https://pedromx.com/pagina-inicial
@@ -132,6 +133,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `colagem-corretiva`: `verdadeiro` ou `falso`. Com `falso`, desliga a [colagem corretiva](#colagem-corretiva). O padrão é `verdadeiro`.
+- `modificar-barras`: `verdadeiro` ou `falso`. Com `falso`, no computador, a barra superior e a barra lateral voltam a como eram. O padrão é `verdadeiro`. Veja [Barras no computador](#barras-no-computador).
 - `trancar`: `verdadeiro` ou `falso`. Com `verdadeiro`, impede mudanças sem querer no editor. O padrão é `falso`. Veja [Trancar](#trancar).
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
@@ -255,7 +257,24 @@ Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em 
 
 Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre. Os links antigos `?acessar` e `?executar` continuam funcionando.
 
+### Barras no computador
+
+No computador, o Prisma organiza as duas barras à esquerda:
+
+- **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota de hoje, Retroceder, Prosseguir, Marcadores e Procurar.
+- **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir a pesquisa nativa, Inserir boas-vindas, Inserir o relógio transparente, copiadores, posicionamento, trancar e Explorador de arquivos. Os outros botões do Obsidian e dos plugins vêm depois.
+
+Essa ordem entra uma vez, também para quem já usava o Prisma. Depois, vale a sua: arraste os botões e as abas para onde quiser, dentro de cada barra. A ordem fica guardada no Obsidian, em cada aparelho, fora da nota Prisma e sem `data.json`.
+
+O explorador de arquivos abre pelo botão da barra lateral, mesmo com ela recolhida, e a aba dele some da barra superior. Se você ocultar esse botão ou a faixa inteira, a aba reaparece. Prisma, Retroceder, Prosseguir e a nota de hoje ficam ocultos na barra lateral, porque estão na superior. Para exibi-los nas duas, clique com o botão direito em um espaço vazio da barra lateral.
+
+Com a barra lateral esquerda recolhida, o Obsidian esconde também a barra superior. Os atalhos e os comandos continuam funcionando.
+
+Para voltar às barras de antes, use `modificar-barras: falso` no elemento Prisma da [nota Prisma](#nota-prisma). A sua ordem anterior dos botões volta, e a das barras novas fica guardada para quando você ligar de novo. No celular e no tablet, nada muda.
+
 ### Botões da barra lateral
+
+Esta seção vale para o celular, o tablet e o computador com `modificar-barras: falso`.
 
 Na primeira vez, os botões do Prisma entram no topo da barra lateral, nesta ordem: Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Retroceder e Prosseguir. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões de lugar.
 
