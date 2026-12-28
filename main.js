@@ -3071,7 +3071,7 @@ function installLock(controls) {
         return head >= from && (!block || head <= block.to) ? from : null;
       }
       const written = blocks.find(block => head >= block.from && head <= block.to);
-      return written && !existing(transaction).has(written.from) ? written.from : null;
+      return written && !transaction.isUserEvent('set') && !existing(transaction).has(written.from) ? written.from : null;
     }
   });
   const guarded = (doc, from, to, own) => own ? doc.sliceString(from, to).replace(LOCK_LINE, '$1') : doc.sliceString(from, to);
