@@ -481,6 +481,7 @@ body .prisma-page-conflict, body .prisma-page-conflict .menu-item-icon { color: 
 .markdown-preview-view .boas-vindas .pn-generic-search .pn-search { box-sizing: border-box; }
 
 .boas-vindas.bv-mini-settling > .bv-phrase { min-height: 40px; visibility: hidden; }
+.boas-vindas.bv-text-only:not(.prisma-element) > .bv-phrase { margin-block-start: calc((clamp(8px, 2vw, 20px) + 20px - .675em + (var(--bv-icon-row-height, 42px) - var(--bv-icon-size, 32px)) / 2) / -2); }
 
 .boas-vindas[data-bv-recuo="3"] > .bv-side.bv-left {
   left: calc(50cqi - max(21px, var(--bv-icon-size, 32px) / 2) - 8px);

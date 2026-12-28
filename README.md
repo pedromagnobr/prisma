@@ -68,7 +68,7 @@ Outros comandos úteis:
 
 ### Nota Prisma
 
-Sem uma nota marcada, o botão da barra lateral mostra a versão do plugin. Ao acionar o botão ou o comando **Prisma: Ação**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada, as outras [propriedades do Prisma](#ícones-das-propriedades) e o elemento Prisma:
+Sem uma nota marcada, o botão da barra lateral se chama **Configurar o Prisma**; com ela, **Prisma**. Ao acionar o botão ou o comando **Prisma: Ação**, a nota `Prisma` é criada na raiz do cofre, já com a caixa de seleção `prisma` marcada, as outras [propriedades do Prisma](#ícones-das-propriedades) e o elemento Prisma:
 
 ````markdown
 ---
@@ -133,7 +133,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `colagem-corretiva`: `verdadeiro` ou `falso`. Com `falso`, desliga a [colagem corretiva](#colagem-corretiva). O padrão é `verdadeiro`.
-- `barra-modificada`: `verdadeiro` ou `falso`. Com `verdadeiro`, vale a organização do Prisma para as [barras no computador](#barras-no-computador) e para a [barra de navegação do celular](#barra-de-navegação-e-gesto-no-celular). Com `falso`, elas voltam a como eram e a do celular pode ser editada. O padrão é `verdadeiro`. O nome antigo do campo, `modificar-barras`, continua aceito. Se os dois estiverem no elemento, vale `barra-modificada`.
+- `barra-modificada`: `verdadeiro` ou `falso`. Com `verdadeiro`, vale a organização do Prisma para as [barras no computador](#barras-no-computador) e para a [barra de navegação do celular](#barra-de-navegação-e-gesto-no-celular). Com `falso`, elas voltam a como eram e a do celular pode ser editada. O padrão é `verdadeiro`.
 - `menu`: `verdadeiro` ou `falso`. Com `falso`, somem os botões de ligar ou desligar a nota e de editar o elemento. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o botão Prisma e o comando **Prisma: Ação** fazem. O padrão é `configurar`. Veja [Campo `acao`](#campo-acao).
@@ -141,8 +141,6 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 `recuo`, `escala` e `calendario` funcionam como no [Boas-vindas](README-boas-vindas.md).
 
 Se a nota tiver mais de um elemento Prisma, vale, para cada campo, o primeiro elemento que o tiver.
-
-Até a versão 3.8.1, este elemento também aceitava `perfil`. Uma linha antiga `perfil: nenhum`, ou com um nome, é ignorada. Se ela apontar para outro elemento, um aviso pede para copiar os campos do modelo e apagar a linha.
 
 ### Propriedades nas notas novas
 
@@ -176,7 +174,6 @@ A tag não pode ter espaços nem ser só números.
 Com `criado` em `propriedades`, cada nota criada no Obsidian recebe a propriedade `criado` com o dia da criação, como `2026-12-23`.
 
 - Uma nota diária criada para outro dia, como ontem ou amanhã, recebe a data do dia dela. Ela é reconhecida pela pasta e pelo formato definidos no plugin nativo Notas diárias, que precisa estar ativo.
-- O nome antigo dessa propriedade é `data`, que continua valendo. As notas que já têm `data` ficam com ela e não recebem `criado`. Em `propriedades`, `data` equivale a `criado`.
 
 Para mostrar a data na nota, use `calendario: criado` no elemento Prisma ou no [Boas-vindas](README-boas-vindas.md#calendário).
 
@@ -203,7 +200,7 @@ Os três campos são opcionais e definem o que **Prisma: Acessar a URL global**,
 
 Para os atalhos, vale o elemento Prisma da nota marcada. Se `pagina-inicial` ou `favorito` faltar nele, vale o campo da primeira Pesquisa nativa da mesma nota que o tiver. Os botões de uma pesquisa usam sempre os campos dela.
 
-Com `nenhum` ou vazio, o campo é ignorado. O campo `url-global` só aceita link externo com protocolo, como `https://`. O nome antigo dele, `acessar`, continua aceito. Se os dois estiverem no elemento, vale `url-global`.
+Com `nenhum` ou vazio, o campo é ignorado. O campo `url-global` só aceita link externo com protocolo, como `https://`.
 
 ### Campo `acao`
 
@@ -218,8 +215,6 @@ Define o que acontece no clique do botão Prisma da barra lateral, no comando **
 | Link interno, como `[[Minha nota]]` | Abre a nota |
 | Link externo, como `https://pedromx.com` | Abre o endereço |
 
-O nome antigo do campo, `executar`, continua aceito. Se os dois estiverem no elemento, vale `acao`.
-
 ### Links para os atalhos
 
 Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em outro app ou na tela inicial do celular:
@@ -233,7 +228,7 @@ Os atalhos também podem ser acionados de fora do Obsidian, como em um site, em 
 | `obsidian://prisma?nota1` a `obsidian://prisma?nota6` | Abre a nota dos campos `n1` a `n6` |
 | `obsidian://prisma?url1` a `obsidian://prisma?url6` | Abre a URL dos campos `u1` a `u6` |
 
-Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre. Os links antigos `?acessar` e `?executar` continuam funcionando.
+Para escolher o cofre, acrescente `vault` com o nome dele: `obsidian://prisma?vault=Meu%20cofre` ou `obsidian://prisma?vault=Meu%20cofre&nota1`. Troque os espaços do nome por `%20`. O Prisma precisa estar ativo nesse cofre.
 
 Um link para um endereço `obsidian://` escrito em uma nota, como `[Nova nota](obsidian://new)`, mostra o ícone de link interno no lugar do ícone de link externo. Isso vale para qualquer endereço `obsidian://`, na edição ao vivo, no modo leitura e no Boas-vindas. Links com outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:`, mostram um raio. Os links internos e os links para sites, com `http` ou `https`, não mudam.
 
@@ -242,11 +237,11 @@ Um link para um endereço `obsidian://` escrito em uma nota, como `[Nova nota](o
 No computador, o Prisma organiza as duas barras à esquerda:
 
 - **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores e Procurar. Essa ordem é fixa. As abas de outros plugins vêm depois.
-- **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir a pesquisa nativa, Criar nova nota, Inserir boas-vindas, Inserir o relógio transparente, copiadores, posicionamento e trancar. Os outros botões do Obsidian e dos plugins vêm depois.
+- **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Prisma, que vem oculto, Inserir a pesquisa nativa, Criar nova nota, Inserir boas-vindas, Inserir o relógio transparente, copiadores, posicionamento e trancar. Os outros botões do Obsidian e dos plugins vêm depois.
 
 A ordem da barra lateral entra uma vez, também para quem já usava o Prisma. Depois, vale a sua: arraste os botões para onde quiser. Ela fica guardada no Obsidian, em cada aparelho, fora da nota Prisma e sem `data.json`.
 
-Alguns botões da barra lateral vêm ocultos: Explorador de arquivos, Marcadores e Procurar, que ficam depois de trancar, além de Prisma, Retroceder e Prosseguir. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária já está na barra superior.
+Alguns botões da barra lateral vêm ocultos: Explorador de arquivos, Marcadores e Procurar, que ficam depois de trancar, além de Retroceder e Prosseguir, no fim, e de Prisma, logo acima da Pesquisa nativa. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária já está na barra superior.
 
 O explorador de arquivos não aparece na barra superior. Para abri-lo com um clique, marque **Explorador de arquivos** na barra lateral, como acima.
 
@@ -260,7 +255,7 @@ Esta seção vale para o celular, o tablet e o computador com `barra-modificada:
 
 Na primeira vez, os botões do Prisma entram no topo da barra lateral. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões que você arrumou.
 
-- **No computador:** Página inicial, Favorito, Acessar a URL global, Prisma, a nota de hoje do Obsidian, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, Criar nova nota, copiadores, posicionamento, trancar, Retroceder e Prosseguir.
+- **No computador:** Página inicial, Favorito, Acessar a URL global, a nota de hoje do Obsidian, Inserir boas-vindas, Inserir o relógio transparente, Prisma, Inserir a pesquisa nativa, Criar nova nota, copiadores, posicionamento, trancar, Retroceder e Prosseguir.
 - **No celular e no tablet:** Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, Criar nova nota, copiadores, posicionamento, trancar, Retroceder e Prosseguir.
 
 Três desses botões são opcionais: Página inicial, Favorito e Acessar a URL global. No celular e no tablet, eles vêm ocultos. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir ou ocultar:
@@ -320,7 +315,7 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 
 | Propriedade | Ícone |
 | --- | --- |
-| `criado` e o antigo `data` | Calendário |
+| `criado` | Calendário |
 | `modificado` | Quadrado com lápis |
 | `copiar`, caixa de seleção | Páginas com `−` desmarcada e com `✓` marcada |
 | `copiar`, número | Páginas com `×` em `0`, `−` em `1` e `✓` em `2` |
@@ -331,7 +326,7 @@ As propriedades do Prisma têm ícones próprios, e os valores válidos aparecem
 
 Ao colar um texto de várias linhas pela área de transferência do teclado do celular, o Obsidian pode apagar quebras de linha em outros pontos da nota, ao lado de propriedades, elementos, tabelas e linhas horizontais. É um erro do próprio Obsidian, que acontece mesmo sem plugins.
 
-O Prisma corrige essa colagem por padrão, mesmo sem o campo ou sem uma nota marcada. Para usar a colagem do Obsidian, use `colagem-corretiva: falso` no elemento Prisma da [nota Prisma](#nota-prisma). A opção não tem botão nem propriedade. O nome antigo do campo, `colar`, continua aceito. Se os dois estiverem no elemento, vale `colagem-corretiva`.
+O Prisma corrige essa colagem por padrão, mesmo sem o campo ou sem uma nota marcada. Para usar a colagem do Obsidian, use `colagem-corretiva: falso` no elemento Prisma da [nota Prisma](#nota-prisma). A opção não tem botão nem propriedade.
 
 Ela não age dentro de tabelas. Se o teclado ainda estiver sublinhando a palavra que você digita, dê um espaço antes de colar.
 
@@ -353,8 +348,6 @@ O botão acompanha também o que você mudar direto na nota. O comando **Prisma:
 - Um elemento que você está digitando ou acabou de colar fica livre até o cursor sair dele.
 
 Quando uma mudança é impedida, um aviso explica como destrancar: clique no botão **Trancado** ou use o comando **Prisma: Trancar/Destrancar**, que também está na busca de comandos do celular.
-
-O nome antigo do campo, `proteger-elementos`, continua aceito. Se os dois estiverem no elemento, vale `trancar`. O botão troca o nome antigo pelo novo ao gravar.
 
 Trancar vale só para o que você faz no editor. Não impede excluir a nota, desfazer uma inserção recente, nem mudanças feitas pela sincronização, por outros plugins ou fora do Obsidian. Também não alcança elementos dentro de callouts nem as pesquisas incorporadas com `!((...))`. Com a colagem corretiva desligada, um texto de várias linhas colado pelo teclado do celular ao lado de um elemento pode ser recusado.
 

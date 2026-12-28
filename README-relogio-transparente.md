@@ -38,7 +38,7 @@ Na visualização ao vivo, tire o cursor de dentro do bloco para renderizá-lo. 
 
 Para usar o fuso local, remova a linha `fuso:`; uma linha vazia não é um fuso válido. O intervalo aceito vai de UTC-14:00 a UTC+14:00. O deslocamento é fixo e não acompanha automaticamente alterações sazonais de um local.
 
-`ajuste` desloca somente a hora mostrada pelo relógio; não muda o horário do aparelho. Use inteiros. No formato 12h, aparece AM ou PM. Somente os oito campos acima são aceitos.
+`ajuste` desloca somente a hora mostrada pelo relógio; não muda o horário do aparelho. Use inteiros. No formato 12h, aparece AM ou PM. Somente os cinco campos acima são aceitos.
 
 ## Perfis
 

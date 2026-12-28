@@ -81,7 +81,7 @@ texto: Acessar o [Índice](https://p.pedromx.com/indice/)
 texto: Consultar [[Anexos/manual.pdf|o manual]]
 ```
 
-Cada linha é uma alternativa. Uma linha do bloco que começa com `#` é ignorada, como um comentário. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. Qualquer outra formatação é exibida como texto: cor, HTML, marcação, código, fórmulas, títulos, listas, citações, tabelas, etiquetas, comentários e notas de rodapé. Não há descrições ao passar o mouse sobre o elemento ou os links.
+Cada linha é uma alternativa. Quando o campo mostra texto, e não uma pesquisa, o texto fica mais perto do ícone e o elemento, mais baixo. Uma linha do bloco que começa com `#` é ignorada, como um comentário. Os links são clicáveis e seguem o comportamento nativo do Obsidian. A frase não expande notas ou anexos: `![[...]]` e `![...](...)` são convertidos em links sem o `!`. Qualquer outra formatação é exibida como texto: cor, HTML, marcação, código, fórmulas, títulos, listas, citações, tabelas, etiquetas, comentários e notas de rodapé. Não há descrições ao passar o mouse sobre o elemento ou os links.
 
 ## Trecho
 
@@ -109,7 +109,7 @@ texto: !((Sumário##link-interno))
 Com uma frase configurada, aparecem as setas **Retroceder** e **Prosseguir**, que abrem a nota anterior e a seguinte. O campo `setas` define a ordem:
 
 - `hierarquia`: ordem alfabética da pasta. No fim ou no começo da pasta, elas seguem para a próxima pasta ou para a anterior do mesmo nível, pulando as que não têm notas. As pastas da raiz do cofre não se ligam entre si.
-- `criado`, `modificado` ou o nome de qualquer outra propriedade de data ou de data e hora: ordem dessa data, só com as notas da mesma pasta. A seta da esquerda leva à mais antiga e a da direita, à mais recente. No fim da pasta, elas param. Notas sem a propriedade, ou com um valor que não é uma data, ficam fora do caminho. `criado` e o nome antigo `data` se equivalem.
+- `criado`, `modificado` ou o nome de qualquer outra propriedade de data ou de data e hora: ordem dessa data, só com as notas da mesma pasta. A seta da esquerda leva à mais antiga e a da direita, à mais recente. No fim da pasta, elas param. Notas sem a propriedade, ou com um valor que não é uma data, ficam fora do caminho.
 - `nenhum`: as setas não aparecem, e o espaço delas fica livre para a frase ou a pesquisa.
 
 A ordem por data é definida ao abrir a nota e mantida enquanto você segue pelas setas, mesmo que você edite as notas no caminho. Se a nota aberta não tiver a propriedade ou uma data nela, o elemento mostra **Propriedade não encontrada. Selecione hierarquia, nenhum ou uma propriedade de data ou de data e hora.** Os valores antigos `verdadeiro` e `falso` não são mais aceitos e mostram a mesma mensagem: troque por `hierarquia` e `nenhum`. Com um perfil, o campo vem do modelo, mas a propriedade lida é a da nota onde o elemento está. Os comandos e botões Retroceder e Prosseguir seguem sempre a hierarquia.
@@ -121,7 +121,7 @@ Ao clicar nas setas, a nota seguinte abre na mesma altura de rolagem em que voc�
 O campo `calendario` define a data que aparece acima do ícone:
 
 - `hoje`: o dia atual, que muda sozinho na virada do dia. A nota não precisa de nenhuma propriedade.
-- `criado`, `modificado` ou o nome de qualquer outra propriedade de data: o dia dessa propriedade na nota onde o elemento está. `criado` e o nome antigo `data` se equivalem: se a nota só tiver um dos dois, vale o que ela tiver.
+- `criado`, `modificado` ou o nome de qualquer outra propriedade de data: o dia dessa propriedade na nota onde o elemento está.
 - `nenhum`: nada aparece.
 
 A data aparece assim:
@@ -131,8 +131,6 @@ A data aparece assim:
 ```
 
 O texto aparece em negrito. O ponto que separa a data do dia da semana fica no centro, alinhado ao ícone. O tamanho acompanha a `escala`, inclusive o segundo valor do par. A distância entre a data e o ícone é a mesma que existe entre o ícone e a mini pesquisa. A propriedade pode ser do tipo data ou data e hora, e só o dia aparece. Sem a propriedade, ou com um valor que não é uma data, nada aparece. Com um perfil, o campo `calendario` vem do modelo, mas a propriedade lida é sempre a da nota onde o elemento está.
-
-O campo antigo `data` continua aceito: `data: verdadeiro` equivale a `calendario: criado`, e `data: falso`, a `calendario: nenhum`. Se os dois estiverem no elemento, vale `calendario`.
 
 Para que as notas novas já venham com `criado` ou `modificado`, veja [Propriedades nas notas novas](README.md#propriedades-nas-notas-novas).
 
