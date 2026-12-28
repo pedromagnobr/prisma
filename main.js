@@ -207,6 +207,7 @@ const SEARCH_OPTIONS = [
   { name: 'procurar', action: 'search', label: 'Procurar', icon: 'search' },
   { name: 'marcadores', action: 'bookmarks', label: 'Marcadores', icon: 'bookmark' },
   { name: 'troca-rapida', action: 'switcher', label: 'Troca rápida', icon: 'arrow-left-right' },
+  { name: 'criar', action: 'create', label: 'Criar nova nota', icon: 'plus', optional: true },
   { name: 'voltar', action: 'back', label: 'Voltar', icon: 'chevron-left', optional: true },
   { name: 'avancar', action: 'forward', label: 'Avançar', icon: 'chevron-right', optional: true },
   { name: 'url-global', action: 'access', label: 'Acessar a URL global', icon: 'square-arrow-out-up-left', optional: true },
@@ -709,6 +710,11 @@ async function openAction(app, action, source, sourcePath, external = target => 
   if (action === 'daily') {
     activate();
     if (!app.commands.executeCommandById('daily-notes')) throw new Error('Ative o plugin nativo Notas diárias nas configurações do Obsidian.');
+    return;
+  }
+  if (action === 'create') {
+    activate();
+    if (!app.commands.executeCommandById('file-explorer:new-file')) throw new Error('Não foi possível criar a nota no Obsidian.');
     return;
   }
   if (action === 'switcher') {
