@@ -4313,6 +4313,7 @@ const POSITION_COMMAND = 'Posicionamento ao início da nota';
 const COPY_TOGGLE = 'Alternar copiadores';
 const POSITION_TOGGLE = 'Alternar posicionamento';
 const LOCK_COMMAND = 'Trancar';
+const LOCK_TOGGLE = 'Trancar/Destrancar';
 const LOCK_LABELS = { falso: LOCK_COMMAND, verdadeiro: 'Trancado' };
 const LOCK_ICONS = { falso: 'lock-open', verdadeiro: 'lock' };
 const POSITION_LABELS = { 0: POSITION_COMMAND, 9: 'Posicionamento ao fim da nota', 1: 'Posicionamento no primeiro cabeçalho 1', 10: 'Posicionamento no último cabeçalho 1', 999: 'Posicionamento desligado' };
@@ -4589,7 +4590,7 @@ class ElementControls extends ElementComponent {
     this.updateRibbon(this.copyRibbon, this.copyLabel()); this.updateRibbon(this.positionRibbon, this.positionLabel()); this.updateRibbon(this.lockRibbon, this.lockLabel());
     this.plugin.addCommand({ id: 'alternar-copiador', name: COPY_TOGGLE, icon: 'copy', callback: () => this.plugin.changePrismaControl(PRISMA_COPY_FIELD) });
     this.plugin.addCommand({ id: 'alternar-posicionamento', name: POSITION_TOGGLE, icon: 'mouse-pointer-2', callback: () => this.plugin.changePrismaControl(PRISMA_POSITION_FIELD) });
-    this.plugin.addCommand({ id: 'trancar', name: LOCK_COMMAND, icon: 'lock', callback: () => this.plugin.changePrismaControl(PRISMA_LOCK_FIELD) });
+    this.plugin.addCommand({ id: 'trancar', name: LOCK_TOGGLE, icon: 'lock', callback: () => this.plugin.changePrismaControl(PRISMA_LOCK_FIELD) });
     this.registerEvent(this.app.workspace.on('file-open', () => { this.sync(); this.enter(true); }));
     for (const event of ['active-leaf-change', 'layout-change']) this.registerEvent(this.app.workspace.on(event, () => { this.sync(); this.enter(); }));
     this.registerEvent(this.app.vault.on('modify', () => this.hideAll()));
@@ -5901,7 +5902,7 @@ module.exports = class Prisma extends Plugin {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
     const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
-    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_COMMAND, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, ...others];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
