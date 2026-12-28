@@ -161,6 +161,7 @@ prisma, pagina-inicial, favorito, nota-diaria, h2, h3, h4, h5, tags, link-intern
 Estes outros botões podem ser acrescentados à lista:
 
 - `h1` e `h6` filtram os cabeçalhos desses níveis.
+- `criar` cria uma nova nota e a abre, como o link `obsidian://new`. A nota usa o nome e a pasta padrão do Obsidian.
 - `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
 - `url-global` abre o mesmo link do comando **Prisma: Acessar a URL global**. O destino é definido somente no [elemento Prisma](README.md#campos-url-global-pagina-inicial-e-favorito). O nome antigo `acessar` continua aceito.
 - `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
