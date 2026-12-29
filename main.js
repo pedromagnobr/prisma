@@ -331,14 +331,8 @@ function fitWelcomeLabels(root) {
       if (!dots) { dots = root.ownerDocument.createElement('span'); dots.className = 'bv-trailing-dots'; dots.textContent = '...'; }
       if (last.nextSibling !== dots) last.parentNode.insertBefore(dots, last.nextSibling);
     } else dots?.remove();
-    let visibleIcons = 0;
-    for (const link of links) {
-      const visible = !!link.textContent.trim();
-      link.classList.toggle('bv-link-truncated', !visible);
-      if (visible) visibleIcons += (Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(link).fontSize) || 16) * .85 + 3;
-    }
+    for (const link of links) link.classList.toggle('bv-link-truncated', !link.textContent.trim());
     label.style.maxWidth = width + 'px';
-    label.style.setProperty('--bv-icon-offset', visibleIcons / 2 + 'px');
   }
   return requiredWidth;
 }
@@ -642,6 +636,11 @@ function dailyNoteDate(app, path) {
   if (!date.isValid() || date.format(format) !== name || date.clone().add(1, 'day').format(format) === name) return null;
   return date.clone().locale('en').format('YYYY-MM-DD');
 }
+function homeLink(app, target, sourcePath) {
+  const path = target.split('#')[0], { metadataCache } = app;
+  if (!path || path.includes('/')) return target;
+  return metadataCache.getFirstLinkpathDest('/' + path, sourcePath) || !metadataCache.getFirstLinkpathDest(path, sourcePath) ? '/' + target : target;
+}
 function internalActionTarget(app, action, source, sourcePath) {
   const daily = () => {
     const info = dailyNoteInfo(app);
@@ -658,7 +657,7 @@ function internalActionTarget(app, action, source, sourcePath) {
       if (url.hostname === 'daily') return daily();
       if (url.hostname !== 'open') return null;
       target = url.searchParams.get('file'); if (!target) return null;
-    }
+    } else if (action === 'home') target = homeLink(app, target, sourcePath);
     const marker = target.indexOf('#'), path = marker < 0 ? target : target.slice(0, marker);
     const file = app.metadataCache.getFirstLinkpathDest(path || sourcePath, sourcePath);
     return file ? file.path + (marker < 0 ? '' : target.slice(marker)) : target;
@@ -759,7 +758,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
       }
       external(target);
     }
-    else await navigate(home.target);
+    else await navigate(action === 'home' ? homeLink(app, home.target, sourcePath) : home.target);
     return;
   }
   if (action === 'settings') { app.setting.open(); return; }
@@ -3032,9 +3031,7 @@ function installEditorCopiers(controls) {
   controls.plugin.registerEditorExtension([field, tracker]);
   controls.register(() => { for (const owner of owners.values()) owner.unload(); owners.clear(); views.clear(); controls.refreshEditorCopiers = null; });
 }
-const PROTECTED_ELEMENTS = /^(?:boas-vindas|relogio-transparente|pesquisa-nativa|prisma)$/i;
-const OWN_ELEMENT = /^prisma$/i;
-const LOCK_LINE = /^([ \t]*trancar[ \t]*:).*$/gim;
+const PROTECTED_ELEMENTS = /^(?:boas-vindas|relogio-transparente|pesquisa-nativa)$/i;
 function installLock(controls) {
   if (!editorInfoField || typeof controls.plugin.registerEditorExtension !== 'function') return;
   const { EditorState, Prec, StateEffect, StateField, ChangeSet, Transaction } = require('@codemirror/state');
@@ -3055,9 +3052,9 @@ function installLock(controls) {
       }
       const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
       if (!marker) continue;
-      if (!fence) fence = { marker: marker[1], from, start: position, language: marker[2].trim(), element: PROTECTED_ELEMENTS.test(marker[2].trim()), own: OWN_ELEMENT.test(marker[2].trim()) };
+      if (!fence) fence = { marker: marker[1], from, start: position, language: marker[2].trim(), element: PROTECTED_ELEMENTS.test(marker[2].trim()) };
       else if (!marker[2].trim() && marker[1][0] === fence.marker[0] && marker[1].length >= fence.marker.length) {
-        if (fence.element) blocks.push({ from: fence.from, to, own: fence.own, language: fence.language, code: [fence.start, Math.max(fence.start, from - 1)] });
+        if (fence.element) blocks.push({ from: fence.from, to, language: fence.language, code: [fence.start, Math.max(fence.start, from - 1)] });
         fence = null;
       }
     }
@@ -3078,12 +3075,11 @@ function installLock(controls) {
       return written && !transaction.isUserEvent('set') && !existing(transaction).has(written.from) ? written.from : null;
     }
   });
-  const guarded = (doc, from, to, own) => own ? doc.sliceString(from, to).replace(LOCK_LINE, '$1') : doc.sliceString(from, to);
   const intact = (doc, blocks, changes, result) => {
     const kept = new Map(scan(result).blocks.map(block => [block.from, block.to]));
     return blocks.every(block => {
       const from = changes.mapPos(block.from, 1), to = changes.mapPos(block.to, -1);
-      return kept.get(from) === to && guarded(result, from, to, block.own) === guarded(doc, block.from, block.to, block.own);
+      return kept.get(from) === to && result.sliceString(from, to) === doc.sliceString(block.from, block.to);
     });
   };
   const spare = (transaction, blocks) => {
@@ -4183,7 +4179,6 @@ class PrismaElement extends Welcome {
   }
   async editSource() {
     const { workspace, vault } = this.plugin.app, { search } = this.plugin;
-    if (search.controls?.locked) { search.controls.refuse('editar o elemento'); return; }
     const embedded = !!this.containerEl.closest('.internal-embed, .hover-popover, .pn-results');
     let leaf = workspace.getLeavesOfType('markdown').find(leaf => leaf.view.file?.path === this.sourcePath && leaf.view.containerEl.contains(this.containerEl));
     if (!leaf) {
@@ -4209,8 +4204,6 @@ class PrismaElement extends Welcome {
   }
   async toggleNote() {
     if (this.toggling) return;
-    const controls = this.plugin.search?.controls;
-    if (this.enabled && controls?.locked && controls.plugin.prismaPage?.path === this.sourcePath) { controls.refuse('desmarcar a nota'); return; }
     const file = this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
     if (!file) throw Error('Nota não encontrada.');
     this.toggling = true;
@@ -4352,12 +4345,12 @@ const PRISMA_MODIFIED_RETRY = 250;
 const PRISMA_MODIFIED_SAVE = 5000;
 const PRISMA_CURSOR_WAIT = 3000;
 const PRISMA_MOMENT_VALUE = /^(?:null|~|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)$/i;
-const PRISMA_BLOCK_FIELDS = [PRISMA_LOCK_FIELD, ...PRISMA_LAYOUT_FIELDS, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_PASTE_FIELD, PRISMA_BARS_FIELD, PRISMA_MENU_FIELD, ...PRISMA_FIELDS, 'acao'];
+const PRISMA_BLOCK_FIELDS = [PRISMA_LOCK_FIELD, ...PRISMA_LAYOUT_FIELDS, PRISMA_MENU_FIELD, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_PASTE_FIELD, PRISMA_BARS_FIELD, ...PRISMA_FIELDS, 'acao'];
 const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ [PRISMA_COPY_FIELD]: copy, [PRISMA_POSITION_FIELD]: position, [PRISMA_LOCK_FIELD]: lock }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\n' + PRISMA_LOCK_FIELD + ': ' + lock + '\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copy + '\nposicionar: ' + position + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_BARS_FIELD + ': verdadeiro\nmenu: verdadeiro\npagina-inicial: https://pedromx.com/pagina-inicial\nfavorito: https://pedromx.com/obsidian\nurl-global: [Página do plugin](https://community.obsidian.md/plugins/prisma)\nacao: configurar\n```\n';
+const prismaPageSource = ({ [PRISMA_COPY_FIELD]: copy, [PRISMA_POSITION_FIELD]: position, [PRISMA_LOCK_FIELD]: lock }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\n' + PRISMA_LOCK_FIELD + ': ' + lock + '\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\nmenu: verdadeiro\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copy + '\nposicionar: ' + position + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_BARS_FIELD + ': verdadeiro\npagina-inicial: [[Sumário]]\nfavorito: https://pedromx.com/pt-BR/obsidian\nurl-global: [Abrir navegador](https://pedromx.com/pagina-inicial)\nacao: https://community.obsidian.md/plugins/prisma\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4669,10 +4662,6 @@ class ElementControls extends ElementComponent {
     const label = { [PRISMA_COPY_FIELD]: this.copyLabel(), [PRISMA_POSITION_FIELD]: this.positionLabel(), [PRISMA_LOCK_FIELD]: this.lockLabel() }[field];
     this.stateNotice?.hide();
     this.stateNotice = new ElementNotice('Prisma: ' + label + '.', PRISMA_STATE_NOTICE);
-  }
-  refuse(action) {
-    this.stateNotice?.hide();
-    this.stateNotice = new ElementNotice('Prisma: Trancado. Destranque para ' + action + '.');
   }
   warnLock() {
     const now = Date.now(), recent = now - (this.lockWarned || 0) < PRISMA_LOCK_NOTICE;
@@ -5482,10 +5471,6 @@ module.exports = class Prisma extends Plugin {
     }
     const config = await this.readPrismaConfig(read), owner = config.owners[field];
     if (!owner) throw new Error('Falta o elemento na nota ' + config.page.basename + '. Adicione-o para mudar esta opção.');
-    if (field !== PRISMA_LOCK_FIELD && config[PRISMA_LOCK_FIELD] === LOCKED) {
-      this.controls.refuse(field === PRISMA_COPY_FIELD ? 'mudar os copiadores' : 'mudar o posicionamento');
-      return;
-    }
     const state = { [PRISMA_COPY_FIELD]: config.copyState, [PRISMA_POSITION_FIELD]: config.positionState }[field];
     if (state) {
       if (state === 'invalid') return this.editPrismaField(owner, field);
@@ -6036,6 +6021,24 @@ module.exports = class Prisma extends Plugin {
     order.splice(order.indexOf(target), 0, page);
     return order;
   }
+  lowerCreateRibbon(saved, listed, daily) {
+    const flag = !this.bars ? 'create-mobile' : this.bars.active ? 'create-on' : 'create-off';
+    if (this.readBarsStorage(flag)) return saved;
+    this.writeBarsStorage(flag, true);
+    if (!saved) return saved;
+    const [home, favorite, access] = this.optionalRibbons, create = this.createRibbon, search = this.search?.insertRibbon;
+    const inserts = [this.welcome?.insertRibbon, this.clock?.insertRibbon], lock = this.controls?.lockRibbon;
+    const controls = [this.controls?.copyRibbon, this.controls?.positionRibbon, lock], steps = [this.backRibbon, this.advanceRibbon];
+    const previous = !this.bars ? [this.pageRibbon, home, favorite, access, ...inserts, search, create, ...controls, ...steps]
+      : this.bars.active ? [home, favorite, access, this.pageRibbon, search, create, ...inserts, ...controls, ...(this.bars.viewRibbons || []), ...steps]
+        : [home, favorite, access, daily?.buttonEl, ...inserts, this.pageRibbon, search, create, ...controls, ...steps];
+    const id = button => button && listed.find(item => item.buttonEl === button)?.id;
+    const ids = previous.map(id).filter(id => saved.includes(id)), moved = id(create), target = id(lock);
+    if (!saved.includes(moved) || !saved.includes(target) || saved.filter(id => ids.includes(id)).some((id, index) => id !== ids[index])) return saved;
+    const order = saved.filter(id => id !== moved);
+    order.splice(order.indexOf(target) + 1, 0, moved);
+    return order;
+  }
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
     if (!Array.isArray(ribbon?.items)) return;
@@ -6045,8 +6048,9 @@ module.exports = class Prisma extends Plugin {
     const desktop = this.bars && !this.bars.active;
     const former = [this.pageRibbon, home, favorite, access, ...inserts, search, create, ...controls, this.backRibbon, this.advanceRibbon];
     const buttons = (this.bars?.active
-      ? [home, favorite, access, this.pageRibbon, search, create, ...inserts, ...controls, ...(this.bars.viewRibbons || []), this.backRibbon, this.advanceRibbon]
-      : desktop ? [home, favorite, access, ...inserts, this.pageRibbon, search, create, ...controls, this.backRibbon, this.advanceRibbon] : former).filter(Boolean);
+      ? [home, favorite, access, this.pageRibbon, search, ...inserts, ...controls, create, ...(this.bars.viewRibbons || []), this.backRibbon, this.advanceRibbon]
+      : desktop ? [home, favorite, access, ...inserts, this.pageRibbon, search, ...controls, create, this.backRibbon, this.advanceRibbon]
+        : [this.pageRibbon, home, favorite, access, ...inserts, search, ...controls, create, this.backRibbon, this.advanceRibbon]).filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
     let saved;
@@ -6063,6 +6067,7 @@ module.exports = class Prisma extends Plugin {
       this.writeBarsStorage('default', true);
     }
     if (this.bars) saved = this.raisePageRibbon(saved, ribbon.items, daily);
+    saved = this.lowerCreateRibbon(saved, ribbon.items, daily);
     let ordered = this.readRibbonItems(ribbon).filter(item => !items.includes(item));
     if (!saved) {
       const standard = [...items];
