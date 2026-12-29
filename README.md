@@ -253,7 +253,8 @@ acao-2: https://mail.google.com
 Troque o `1` pelo número do botão, de `1` a `9` e, por último, `0`.
 
 - **No computador**, com `interface-modificada` ligada, o botão entra na [barra lateral](#barras-no-computador), entre Procurar e Explorador de arquivos, na ordem de `1` a `9` e `0`. Ele vem oculto: para exibir, clique com o botão direito em um espaço vazio da barra e marque-o. Depois, arraste-o para onde quiser. Mudar o nome ou o ícone, ou apagar o botão e criá-lo de novo com o mesmo número, não muda o lugar nem a marcação.
-- **Em qualquer aparelho**, cada botão tem o comando **Prisma: Apertar o botão 1**, com o ícone que você escolheu, e o [link](#links-para-os-atalhos) `obsidian://prisma?botao1`. No celular, acrescente o comando à barra de navegação, em **Interface**, nas configurações do Obsidian: nela, ele aparece com o nome que você deu.
+- **Em qualquer aparelho**, cada botão tem o comando **Prisma: Apertar o botão 1**, com o ícone que você escolheu, e o [link](#links-para-os-atalhos) `obsidian://prisma?botao1`. No celular, acrescente o comando à barra de navegação, em **Interface**, nas configurações do Obsidian: nela, ele aparece com o nome que você deu. Sem a interface nativa, no Android, o botão também pode ser marcado no [menu da barra de baixo](#android-sem-a-interface-nativa).
+- **Na [Pesquisa nativa](README-pesquisa-nativa.md)**, `b1` a `b6` colocam os botões 1 a 6 na caixa de pesquisa. No [Boas-vindas](README-boas-vindas.md), servem também de ícone.
 
 Se faltar o nome ou o ícone, ou se um valor não valer, o elemento mostra um aviso e só esse botão deixa de aparecer.
 
@@ -279,8 +280,8 @@ O Prisma mostra um ícone ao lado dos links, na edição ao vivo, no modo leitur
 
 | Link | Ícone |
 | --- | --- |
-| Interno, como `[[Minha nota]]`, e endereços `obsidian://` | Link interno |
-| Outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:` | Raio |
+| Interno, como `[[Minha nota]]`, e endereços `obsidian://` | Link |
+| Outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:` | Link na horizontal |
 | Link que abre um perfil da [Pesquisa nativa](README-pesquisa-nativa.md) | Lupa |
 | Site, com `http` ou `https` | O do próprio Obsidian |
 
@@ -356,12 +357,12 @@ Com `interface-modificada: falso`, só Prisma e Trancar ficam visíveis. Os outr
 Na primeira vez, os botões do Prisma entram no topo da barra lateral. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões que você arrumou.
 
 - **No computador:** Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Prisma, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
-- **No celular e no tablet:** Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
+- **No celular e no tablet**, menos no [celular Android](#android-sem-a-interface-nativa): Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
 
 No celular e no tablet com `interface-modificada: verdadeiro`, Página inicial, Favorito e Acessar a URL global vêm ocultos, e os outros, visíveis. Esses três usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir ou ocultar:
 
 - No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
-- No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
+- No celular, com a interface nativa desligada, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
 
 A escolha de exibir ou ocultar cada botão também é mantida ao atualizar o plugin, separada para o campo ligado e desligado. A ordem e a exibição dos botões são guardadas em cada aparelho.
 
@@ -373,6 +374,16 @@ A partir do Obsidian 1.16 para celular, com a interface nativa ligada, as barras
 - **Barra de edição**, acima do teclado: Comandos, Inserir boas-vindas, Inserir o relógio transparente e Inserir a pesquisa nativa. Depois seguem os botões que você já tinha, na mesma ordem. Vale também no tablet.
 - **Puxar para baixo:** **Prisma: Abrir a página inicial**. Este padrão entra uma vez em cada aparelho, com `interface-modificada` ligada, e a ação que você já tiver escolhido é mantida. Para mudar, abra as configurações do Obsidian e vá em **Interface**.
 - **Obsidian Sync no cabeçalho**, só em celulares Android: com o Sync conectado, o botão dele, com o estado da sincronização, fica no lugar do botão da barra lateral direita, antes dos três pontinhos. O botão do Sync na parte de baixo da barra lateral direita continua lá, como no Obsidian. Para abrir a barra direita, deslize o dedo da direita para a esquerda. Sem o Sync, o cabeçalho não muda.
+
+#### Android sem a interface nativa
+
+Com a interface nativa do Obsidian desligada em um celular Android e `interface-modificada: verdadeiro`, o Prisma arruma as barras que o próprio Obsidian desenha:
+
+- **Barra de baixo:** os mesmos botões da barra de navegação com a interface nativa: Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar. Depois vêm Criar nova nota e o botão do menu. Retroceder e Prosseguir somem quando não há para onde ir. Se você mudou a barra de navegação com a interface nativa ligada, vale a sua escolha, com Criar nova nota no fim.
+- **Menu:** segue a ordem do [menu vertical do computador](#barras-no-computador). Depois de Criar nova nota, vêm Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores, Procurar, [seus botões](#seus-botões) e Explorador de arquivos. Marcadores, Procurar, seus botões e Explorador de arquivos vêm ocultos. A ordem é aplicada uma vez; depois, vale a sua.
+- **Cabeçalho:** com o Sync conectado, o botão dele fica à esquerda dos três pontinhos, no lugar do botão do modo leitura, que continua dentro dos três pontinhos. Sem o Sync, o botão do modo leitura fica.
+
+Com `interface-modificada: falso`, as barras voltam a ser as do Obsidian.
 
 Em versões anteriores do Obsidian, a barra de navegação não aceita comandos, e na barra de edição o primeiro botão é a Paleta de comandos.
 

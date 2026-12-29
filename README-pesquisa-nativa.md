@@ -100,7 +100,7 @@ Para acrescentar um único botão à caixa compacta, informe o elemento após `#
 !((Sumário##nota-diaria|Texto personalizado))
 ```
 
-Valem os filtros e atalhos de `elementos`, exceto `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6`.
+Valem os filtros e atalhos de `elementos`, exceto `pagina-inicial`, `favorito`, `n1` a `n6` e `u1` a `u6`. `b1` a `b6` também valem, como em `!((Sumário##b1))`.
 
 Use `.aqui` no lugar do nome para indicar a nota em que a expressão está escrita, como em `!((.aqui))`, `!((.aqui#perfil))` e `((.aqui#perfil|Texto personalizado))`. `((.aqui))` cria um link com o nome da própria nota.
 
@@ -165,6 +165,7 @@ Estes outros botões podem ser acrescentados à lista:
 - `voltar` e `avancar` usam o voltar e avançar do próprio Obsidian. Até a versão 3.0.9, eles seguiam a ordem da pasta, como `retroceder` e `prosseguir` fazem agora.
 - `url-global` abre o mesmo link do comando **Prisma: Acessar a URL global**. O destino é definido somente no [elemento Prisma](README.md#campos-url-global-pagina-inicial-e-favorito).
 - `n1` a `n6` e `u1` a `u6` exigem o campo de mesmo nome.
+- `b1` a `b6` apertam os [seus botões](README.md#seus-botões) 1 a 6, com o nome e o ícone definidos no elemento Prisma da nota Prisma. Enquanto o botão não existir, a pesquisa mostra um aviso no lugar da caixa.
 
 ```text
 elementos: retroceder, prosseguir, url-global, h1, n1, u1, tags
