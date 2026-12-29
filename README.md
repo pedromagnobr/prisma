@@ -103,9 +103,9 @@ acao: https://community.obsidian.md/plugins/prisma
 
 Em `criado` e `modificado` entram o dia e a hora da criação. Com esse padrão, toda nota nova recebe a tag `rascunho` e as outras quatro propriedades. Para não adicionar nada, use `propriedades: nenhum`.
 
-Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. No computador, com `interface-modificada` ligada, o botão fica na cor normal, e quem mostra se há uma nota marcada é o [Prisma da barra de status](#prisma-na-barra-de-status).
+Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. No computador, com `interface-modificada` ligada, o botão fica na cor normal, e a cor de destaque aparece no [Prisma da barra de status](#prisma-na-barra-de-status).
 
-Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões.
+Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões, e os indicadores, a aparência modificada e a interface modificada ficam desligados: eles só aparecem quando a nota Prisma existe.
 
 Os botões de copiadores, de posicionamento e de trancar gravam nela. Se ela não existir, o primeiro clique a cria. Se ela não tiver o campo, o clique o acrescenta no elemento em uso: `trancar` como primeira linha, os outros como última. Nos copiadores e no posicionamento, esse clique grava o padrão (`copiar: 1` ou `posicionar: 0`) e leva à linha do campo, para você trocar o valor se quiser. Se a nota marcada não tiver o elemento Prisma, nada muda e um aviso explica o motivo.
 
@@ -137,12 +137,14 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `colagem-corretiva`: `verdadeiro` ou `falso`. Com `falso`, desliga a [colagem corretiva](#colagem-corretiva). O padrão é `verdadeiro`.
-- `indicadores`: `verdadeiro` ou `falso`. Com `falso`, somem os [ícones do Prisma ao lado dos links](#indicadores-dos-links). O padrão é `verdadeiro`.
-- `aparencia-modificada`: `verdadeiro` ou `falso`. Com `falso`, o Obsidian volta às suas cores, ícones e textos. O padrão é `verdadeiro`. Veja [Aparência modificada](#aparência-modificada).
-- `interface-modificada`: `verdadeiro` ou `falso`. Com `verdadeiro`, vale a organização do Prisma para as [barras no computador](#barras-no-computador) e para as [barras no celular](#barras-e-gesto-no-celular). Com `falso`, o Obsidian volta a como era, e só os botões Prisma e Trancar ficam visíveis. O padrão é `verdadeiro`.
+- `indicadores`: `verdadeiro` ou `falso`. Com `falso` ou sem o campo, somem os [ícones do Prisma ao lado dos links](#indicadores-dos-links).
+- `aparencia-modificada`: `verdadeiro` ou `falso`. Com `falso` ou sem o campo, o Obsidian volta às suas cores, ícones e textos. Veja [Aparência modificada](#aparência-modificada).
+- `interface-modificada`: `verdadeiro` ou `falso`. Com `verdadeiro`, vale a organização do Prisma para as [barras no computador](#barras-no-computador) e para as [barras no celular](#barras-e-gesto-no-celular). Com `falso` ou sem o campo, o Obsidian volta a como era, e só os botões Prisma e Trancar ficam visíveis.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o comando **Prisma: Ação** e, com a nota [trancada](#trancar), o botão Prisma fazem. Sem o campo, vale `configurar`. Veja [Campo `acao`](#campo-acao).
 - `nome-1`, `icone-1`, `ativado-1` e `acao-1`: um [botão seu](#seus-botões). São até dez, com os números de `1` a `9` e `0`.
+
+A nota criada pelo Prisma já traz `indicadores`, `aparencia-modificada` e `interface-modificada` como `verdadeiro`. Eles só aceitam `verdadeiro` ou `falso`: com outro valor, o elemento avisa que o campo é inválido, e a opção fica desligada.
 
 `recuo`, `escala` e `calendario` funcionam como no [Boas-vindas](README-boas-vindas.md).
 
@@ -250,7 +252,7 @@ acao-2: https://mail.google.com
 
 Troque o `1` pelo número do botão, de `1` a `9` e, por último, `0`.
 
-- **No computador**, com `interface-modificada` ligada, o botão entra na [barra superior](#barras-no-computador), depois de Procurar. Com o Prisma [destrancado](#trancar), arraste-o para onde quiser.
+- **No computador**, com `interface-modificada` ligada, o botão entra na [barra superior](#barras-no-computador), depois de Procurar, e na barra lateral, depois de Prosseguir, na ordem de `1` a `9` e `0`. Com o Prisma [destrancado](#trancar), arraste-o para onde quiser na barra superior. Na barra lateral, arraste quando quiser e escolha se ele aparece com o clique direito, como nos outros botões.
 - **Em qualquer aparelho**, cada botão tem o comando **Prisma: Apertar o botão 1**, com o ícone que você escolheu, e o [link](#links-para-os-atalhos) `obsidian://prisma?botao1`. No celular, acrescente o comando à barra de navegação, em **Interface**, nas configurações do Obsidian: nela, ele aparece com o nome que você deu.
 
 Se faltar o nome ou o ícone, ou se um valor não valer, o elemento mostra um aviso e só esse botão deixa de aparecer.
@@ -288,7 +290,7 @@ Para ocultar os ícones do Prisma, use **Desativar os indicadores** no [menu da 
 
 ### Aparência modificada
 
-Com `aparencia-modificada: verdadeiro`, que é o padrão, o Prisma ajusta três detalhes do Obsidian:
+Com `aparencia-modificada: verdadeiro`, como na nota criada pelo Prisma, ele ajusta três detalhes do Obsidian:
 
 - **Cor de destaque:** o texto sobre a cor de destaque fica claro ou escuro conforme ela, para ser sempre legível.
 - **Ícone de expandir:** o ícone que abre a nota de um trecho incorporado fica alinhado com a primeira linha dele.
@@ -300,16 +302,16 @@ Os indicadores, a aparência modificada e a interface modificada são independen
 
 ### Barras no computador
 
-No computador, o Prisma organiza as duas barras à esquerda e a barra direita:
+Com `interface-modificada: verdadeiro`, como na nota criada pelo Prisma, ele organiza no computador as duas barras à esquerda e a barra direita:
 
 - **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores, Procurar e [seus botões](#seus-botões), se houver. As abas de outros plugins vêm depois.
-- **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Prisma, que vem oculto, Inserir a pesquisa nativa, copiadores, posicionamento, trancar e Criar nova nota. Os outros botões do Obsidian e dos plugins vêm depois.
+- **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota e [seus botões](#seus-botões), se houver. Os outros botões do Obsidian e dos plugins vêm depois.
 - **Barra direita**, na linha das abas da barra lateral direita: Procurar e Fechar, que limpa a pesquisa e recolhe a barra. As outras abas vêm depois.
 - **Barra de status**, embaixo, à direita: o [Prisma](#prisma-na-barra-de-status), com um menu.
 
 A ordem da barra lateral entra uma vez, também para quem já usava o Prisma. Depois, vale a sua: arraste os botões para onde quiser. Ela fica guardada no Obsidian, em cada aparelho, fora da nota Prisma e sem `data.json`.
 
-Alguns botões da barra lateral vêm ocultos: Explorador de arquivos, Marcadores e Procurar, que ficam depois de Criar nova nota, além de Retroceder e Prosseguir, no fim, e de Prisma, logo acima da Pesquisa nativa. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. Esse menu segue a mesma ordem da barra. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária já está na barra superior.
+Alguns botões da barra lateral vêm ocultos: Prisma, logo depois de Criar nova nota, e, em seguida, Explorador de arquivos, Marcadores, Procurar, Retroceder e Prosseguir. Os [seus botões](#seus-botões) ficam depois de Prosseguir e vêm visíveis. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. Esse menu segue a mesma ordem da barra. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária já está na barra superior.
 
 Na barra superior, **Retroceder** some quando não há nota anterior, e **Prosseguir**, quando não há próxima. Os outros botões ocupam o espaço, e a seta volta quando houver nota para onde ir. Se ela sumir por causa do seu clique, isso acontece depois de um segundo, para o clique seguinte não cair no botão ao lado. As duas setas são um bloco só: ficam sempre juntas, nada entra entre elas e arrastar uma leva a outra, mesmo escondida.
 
@@ -327,7 +329,7 @@ O explorador de arquivos não aparece na barra superior. Para abri-lo com um cli
 
 #### Prisma na barra de status
 
-O ícone do Prisma fica embaixo, à direita: apagado sem uma nota marcada e na cor de destaque com ela. Com mais de uma marcada, fica vermelho. O clique abre um menu, que começa com **Prisma: Configurado** ou **Prisma: Não configurado**:
+O ícone do Prisma fica embaixo, à direita, na cor de destaque. Com mais de uma nota marcada, fica vermelho. O clique abre um menu, que começa com **Prisma: Configurado**:
 
 | Opção | O que faz |
 | --- | --- |
@@ -337,7 +339,7 @@ O ícone do Prisma fica embaixo, à direita: apagado sem uma nota marcada e na c
 | Configurações do plugin | Abre a nota Prisma, ou a cria, mesmo com ela trancada e com o campo `acao` |
 | Desativar ou Ativar os indicadores | Oculta ou mostra os [ícones ao lado dos links](#indicadores-dos-links) |
 | Desativar ou Ativar a aparência modificada | Desliga ou liga a [aparência modificada](#aparência-modificada) |
-| Desativar a interface modificada | Grava `interface-modificada: falso` na nota Prisma, sem abri-la. Sem a nota, ela é criada na raiz do cofre, já com essa opção |
+| Desativar a interface modificada | Grava `interface-modificada: falso` na nota Prisma, sem abri-la |
 
 As três últimas opções gravam a escolha na nota Prisma. As de trancar, dos copiadores, do posicionamento, dos indicadores e da aparência mostram um aviso curto com a nova escolha. Ao desativar a interface, o ícone some junto, e um aviso explica como ligar de novo.
 
@@ -374,7 +376,7 @@ A partir do Obsidian 1.16 para celular, com a interface nativa ligada, as barras
 
 Em versões anteriores do Obsidian, a barra de navegação não aceita comandos, e na barra de edição o primeiro botão é a Paleta de comandos.
 
-As duas barras são organizadas uma vez em cada aparelho, quando `interface-modificada` está em `verdadeiro`, que é o padrão, mesmo sem a nota Prisma. Depois, vale o que você mudar nelas em **Interface**, nas configurações do Obsidian. Com `interface-modificada: falso`, voltam as barras que você tinha antes, sem os botões que o Prisma acrescentou, e puxar para baixo volta à ação do Obsidian. Ao ligar de novo, a organização do Prisma é aplicada outra vez.
+As duas barras são organizadas uma vez em cada aparelho, quando `interface-modificada` está em `verdadeiro`. Depois, vale o que você mudar nelas em **Interface**, nas configurações do Obsidian. Com `interface-modificada: falso`, voltam as barras que você tinha antes, sem os botões que o Prisma acrescentou, e puxar para baixo volta à ação do Obsidian. Ao ligar de novo, a organização do Prisma é aplicada outra vez.
 
 Na barra de navegação, o botão Prisma abre a nota Prisma, ou a cria se ela não existir. Com a nota [trancada](#trancar), ele faz o que está no campo [`acao`](#campo-acao).
 
