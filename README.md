@@ -282,13 +282,13 @@ O Prisma mostra um ícone ao lado dos links, na edição ao vivo, no modo leitur
 | --- | --- |
 | Interno, como `[[Minha nota]]` | Link interno |
 | Endereço do próprio Obsidian, `obsidian://` | Quadrado com seta entrando |
-| Outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:` | Link na horizontal |
+| Outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:` | Quadrado com seta saindo |
 | Link que abre um perfil da [Pesquisa nativa](README-pesquisa-nativa.md) | Lupa |
-| Site, com `http` ou `https` | O do próprio Obsidian |
+| Site, com `http` ou `https` | Link na horizontal |
 
-Os links internos também mostram o ícone nas propriedades e nas Bases.
+Os links também mostram o ícone nas propriedades e nas Bases.
 
-Para ocultar os ícones do Prisma, use **Desativar os indicadores** no [menu da barra de status](#prisma-na-barra-de-status) ou escreva `indicadores: falso` no elemento Prisma da [nota Prisma](#nota-prisma). A seta de link externo é do Obsidian e continua, também nos endereços de aplicativos.
+Para ocultar os ícones do Prisma, use **Desativar os indicadores** no [menu da barra de status](#prisma-na-barra-de-status) ou escreva `indicadores: falso` no elemento Prisma da [nota Prisma](#nota-prisma). Com eles ocultos, volta a seta de link externo do próprio Obsidian, nos sites e nos endereços de aplicativos.
 
 ### Aparência modificada
 
