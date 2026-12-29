@@ -19,9 +19,11 @@ jobs:
       - shell: bash
         run: |
           fail() { echo "::error::$1"; exit 1; }
+          compact() { [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ] && ! grep -q '^[[:space:]]*$' "$1"; }
           [ "$GITHUB_REF" = "refs/heads/main" ] || fail "Rode este botão pela main."
           git clone --quiet --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" source
           cd source
+          compact manifest.json || fail "O manifest.json tem linha vazia ou quebra de linha no fim."
           version=$(jq -er .version manifest.json)
           title="$(jq -er .name manifest.json) $version"
           tags=$(git ls-remote --tags origin "refs/tags/$version")
@@ -32,9 +34,12 @@ jobs:
           commit=$(git log --format='%H %s' | TITLE="$title" awk '!found { hash = $1; sub(/^[^ ]+ /, ""); if ($0 == ENVIRON["TITLE"]) { print hash; found = 1 } }')
           [ -n "$commit" ] || fail "Nenhum commit com o título $title na main."
           pull=$(gh api "repos/$GH_REPO/commits/$commit/pulls" --jq '[.[] | select(.merged_at)][0].body // ""' || true)
-          printf '%s\n' "$pull" | tr -d '\r' | TITLE="$title" awk '/^## / { on = $0 == "## " ENVIRON["TITLE"]; if (on) print $0 "\n" } on && /^- /' > ../notes.md
+          printf '%s\n' "$pull" | tr -d '\r' | TITLE="$title" awk '/^## / { on = $0 == "## " ENVIRON["TITLE"]; if (on) print } on && /^- /' > ../notes.md
           if ! grep -q '^- ' ../notes.md; then
-            { printf '## %s\n\n' "$title"; git log -1 --format=%b "$commit" | sed -nE 's/^- ([^.]+\.) /- **\1** /p'; } > ../notes.md
+            { printf '## %s\n' "$title"; git log -1 --format=%b "$commit" | sed -nE 's/^- ([^.]+\.) /- **\1** /p'; } > ../notes.md
           fi
           grep -q '^- ' ../notes.md || fail "Nenhum commit com o título $title na main."
+          printf '%s' "$(cat ../notes.md)" > ../clean.md
+          mv ../clean.md ../notes.md
+          compact ../notes.md || fail "As notas da release têm linha vazia."
           gh release create "$version" main.js manifest.json styles.css --target "$(git rev-parse HEAD)" --title "$title" --notes-file ../notes.md
