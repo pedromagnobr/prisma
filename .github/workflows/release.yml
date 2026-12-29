@@ -1,0 +1,40 @@
+name: Publicar release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - shell: bash
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = "refs/heads/main" ] || fail "Rode este botão pela main."
+          git clone --quiet --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" source
+          cd source
+          version=$(jq -er .version manifest.json)
+          title="$(jq -er .name manifest.json) $version"
+          tags=$(git ls-remote --tags origin "refs/tags/$version")
+          releases=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          if [ -n "$tags" ] || grep -Fxq -- "$version" <<< "$releases"; then
+            fail "A versão $version já foi publicada ou já tem tag."
+          fi
+          commit=$(git log --format='%H %s' | TITLE="$title" awk '!found { hash = $1; sub(/^[^ ]+ /, ""); if ($0 == ENVIRON["TITLE"]) { print hash; found = 1 } }')
+          [ -n "$commit" ] || fail "Nenhum commit com o título $title na main."
+          pull=$(gh api "repos/$GH_REPO/commits/$commit/pulls" --jq '[.[] | select(.merged_at)][0].body // ""' || true)
+          printf '%s\n' "$pull" | tr -d '\r' | TITLE="$title" awk '/^## / { on = $0 == "## " ENVIRON["TITLE"]; if (on) print $0 "\n" } on && /^- /' > ../notes.md
+          if ! grep -q '^- ' ../notes.md; then
+            { printf '## %s\n\n' "$title"; git log -1 --format=%b "$commit" | sed -nE 's/^- ([^.]+\.) /- **\1** /p'; } > ../notes.md
+          fi
+          grep -q '^- ' ../notes.md || fail "Nenhum commit com o título $title na main."
+          gh release create "$version" main.js manifest.json styles.css --target "$(git rev-parse HEAD)" --title "$title" --notes-file ../notes.md
