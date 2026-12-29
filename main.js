@@ -1,5 +1,5 @@
 const { Plugin, addIcon, getIcon: stepIcon } = require('obsidian');
-addIcon('prisma-url-global', '<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10.61 3.34H3V20.65H20.3V13.03M14.77 3.34H20.3V8.88M20.3 3.34 10.61 13.03"/></g>');
+addIcon('prisma-url-global', '<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.6A8 8 0 1 0 18.4 16M21 3 12 12M15 3h6v6"/></g>');
 const FOLDER_STEPS = [
   { label: 'Retroceder', icon: 'arrow-left', clicked: 'circle-arrow-left', ended: 'arrow-left-to-line' },
   { label: 'Prosseguir', icon: 'arrow-right', clicked: 'circle-arrow-right', ended: 'arrow-right-to-line' }
