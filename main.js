@@ -1031,7 +1031,7 @@ function categories(markdown, references = new Map(), resolveLink = null) {
     try { path = decodeURIComponent(path); } catch (_) {}
     try { return resolveLink?.(path); } catch (_) { return null; }
   };
-  if (citations.some(token => { const { note } = referenceTarget(token.target); return linkedFile(note === '.aqui' ? '' : note)?.extension === 'md'; })) found.add('internal');
+  if (citations.some(token => { if (resolveLink?.broken?.has((token.embed ? '!' : '') + token.target)) return false; const { note } = referenceTarget(token.target); return linkedFile(note === '.aqui' ? '' : note)?.extension === 'md'; })) found.add('internal');
   for (const token of citations.reverse()) text = text.slice(0, token.from) + ' '.repeat(token.to - token.from) + text.slice(token.to);
   const attachment = target => /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|pdf|mp3|mp4|wav|ogg|webm|mov|m4a|zip|docx?|xlsx?|pptx?|canvas)(?:[?#]|$)/i.test(target);
   for (const match of text.matchAll(/(!?)\[\[([^\]]+)\]\]/g)) {
@@ -1041,7 +1041,10 @@ function categories(markdown, references = new Map(), resolveLink = null) {
     else if (file?.extension === 'md') found.add('internal');
   }
   const classify = (target, embed) => {
+    const uri = !embed && /^(?!https?:)([a-z][a-z\d+.-]+):/i.exec(target);
+    if (uri) found.add(uri[1].toLowerCase() === 'obsidian' ? 'internal' : 'external');
     if (embed || attachment(target)) found.add('attachment');
+    else if (uri) return;
     else if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) found.add('external');
     else { const file = linkedFile(target); if (file?.extension) found.add(file.extension !== 'md' ? 'attachment' : 'internal'); }
   };
@@ -1050,9 +1053,14 @@ function categories(markdown, references = new Map(), resolveLink = null) {
     const target = references.get(normalize(match[3] || match[2]));
     if (target) classify(target, !!match[1]);
   }
-  if (/(?:https?:\/\/|mailto:)[^\s<>]+/i.test(text)) found.add('external');
+  for (const match of text.matchAll(/<([a-z][a-z\d+.-]+):[^\s<>]+>/gi)) found.add(match[1].toLowerCase() === 'obsidian' ? 'internal' : 'external');
+  if (/(?:https?:\/\/|mailto:)[^\s<>]+/i.test(text.replace(/obsidian:\/\/[^\s<>]*/gi, ''))) found.add('external');
   if (/(?:^|[\s(])#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*/u.test(text)) found.add('tag');
   return found;
+}
+
+function hasVisibleContent(root) {
+  return !!root.textContent.trim() || !!root.querySelector(':not(p, span, div, br, strong, em)');
 }
 
 function searchUnits(blocks) {
@@ -1187,13 +1195,12 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
       const shortSection = terms.length && !types.length && !terms.some(term => /^\d{4}-\d/.test(term)) && direct.trim().split('\n').length <= 10 && direct.length <= 800 && !/^ {0,3}(?:`{3,}|~{3,}|[-+*]\s|\d+[.)]\s)/m.test(direct) && !/^\s*\|?[\s:|-]+\|/m.test(direct);
       if (shortSection) markdown = direct;
 
-      if (plainText(markdown).trim() === plainText(section.title).trim()) markdown = '';
       const fingerprint = normalize(titleType ? section.title + (markdown ? '\n' + markdown : '') : markdown || section.title).replace(/^#{1,6}\s+/gm, '').replace(/\s+/g, ' ').trim();
       const key = section.line + '|' + fingerprint;
       if (seen.has(key)) continue;
       seen.add(key);
       const rank = titleMatch ? normalize(plainText(section.title)).trim() === phrase ? 0 : 1 : multiline ? 3 : 2;
-      results.push({ markdown, title: section.title, headingMarkdown: section.headingMarkdown, level: section.level, line: section.line, endLine: section.endLine, compact: true, filtered: !!types.length, multiline, shortSection: !!shortSection, rank });
+      results.push({ markdown, title: section.title, headingMarkdown: section.headingMarkdown, level: section.level, line: section.line, endLine: section.endLine, content: direct, compact: true, filtered: !!types.length, multiline, shortSection: !!shortSection, rank });
       continue;
     }
     const blocks = mode === 'section' ? [{ markdown: section.fullMarkdown, searchMarkdown: section.blocks.map(block => block.markdown).join('\n\n'), line: section.line }] : section.blocks;
@@ -1236,6 +1243,7 @@ function addResultArrows(article, body, owner, compact, filtered = false) {
     });
     buttons.push(button); controls.appendChild(button);
   }
+  for (const type of ['pointerdown', 'mousedown']) owner.registerDomEvent(controls, type, event => event.preventDefault());
   article.appendChild(controls);
   owner.registerDomEvent(body, 'scroll', refresh, { passive: true });
   owner.registerDomEvent(body, 'load', refresh, true);
@@ -1869,7 +1877,10 @@ class SearchBox extends MarkdownRenderChild {
     try {
       const source = await this.source();
       if (stale()) { this.removeChild(component); return; }
-      const matches = searchNote(source, query, 'section', this.selected, target => this.app.metadataCache.getFirstLinkpathDest(target || this.sourcePath, this.sourcePath));
+      const resolveLink = target => this.app.metadataCache.getFirstLinkpathDest(target || this.sourcePath, this.sourcePath);
+      if (this.selected.has('internal') && source.includes('((')) resolveLink.broken = await brokenReferences(this.plugin, source, this.sourcePath);
+      if (stale()) { this.removeChild(component); return; }
+      const matches = searchNote(source, query, 'section', this.selected, resolveLink);
       if (this.reverseResults) matches.reverse();
       const staging = this.containerEl.ownerDocument.createElement('div');
       staging.className = 'pn-result-list';
@@ -1892,6 +1903,7 @@ class SearchBox extends MarkdownRenderChild {
         edit.classList.add('pn-result-edit');
         const body = article.createDiv({ cls: 'pn-result-body markdown-rendered' });
         if (result.markdown) await MarkdownRenderer.render(this.app, result.markdown, body, this.sourcePath, component);
+        if (result.content && !hasVisibleContent(body)) { body.empty(); await MarkdownRenderer.render(this.app, result.content, body, this.sourcePath, component); }
         refreshArrows.push(addResultArrows(article, body, component, matches.length > 1, result.filtered));
         this.decorateCopySections(article, result, source, component);
         if (stale()) { this.removeChild(component); return; }
@@ -2101,6 +2113,16 @@ function searchReferenceFile(app, target, sourcePath, trackedPath = '') {
   }
   if (!file || file.extension !== 'md') throw Error('Nota não encontrada: ' + target + '.');
   return file;
+}
+async function brokenReferences(plugin, source, sourcePath) {
+  const broken = new Set(), tokens = new Map(referenceTokens(source).map(token => [(token.embed ? '!' : '') + token.target, token]));
+  await Promise.all([...tokens].map(async ([key, token]) => {
+    const { note, profileName } = referenceTarget(token.target);
+    try {
+      if (profileName === null ? !token.embed && note !== '.aqui' : !referenceBlock(await referenceSource(plugin, searchReferenceFile(plugin.app, note || sourcePath, sourcePath)), profileName)) broken.add(key);
+    } catch (_) { broken.add(key); }
+  }));
+  return broken;
 }
 async function referenceData(plugin, target, sourcePath, trackedPath = '', embedded = false) {
   const { note, profileName } = referenceTarget(target);
@@ -3329,9 +3351,10 @@ function installReferenceEditor(plugin) {
 function installUriLinks(plugin) {
   const { Prec } = require('@codemirror/state');
   const { Decoration, MatchDecorator, ViewPlugin } = require('@codemirror/view');
-  const own = Decoration.mark({ class: 'prisma-uri-link', inclusive: true });
+  const web = Decoration.mark({ class: 'prisma-uri-link', inclusive: true });
+  const own = Decoration.mark({ class: 'prisma-uri-link prisma-own-link', inclusive: true });
   const other = Decoration.mark({ class: 'prisma-uri-link prisma-action-link', inclusive: true });
-  const matcher = new MatchDecorator({ regexp: /\]\(\s*<?(?!https?:)([a-z][a-z0-9+.-]*):[^)]*\)/gi, decoration: match => match[1].toLowerCase() === 'obsidian' ? own : other });
+  const matcher = new MatchDecorator({ regexp: /\]\(\s*<?([a-z][a-z0-9+.-]*):(?:\([^()]*\)|[^()])*\)/gi, decoration: match => /^https?$/i.test(match[1]) ? web : match[1].toLowerCase() === 'obsidian' ? own : other });
   plugin.registerEditorExtension(Prec.lowest(ViewPlugin.fromClass(class {
     constructor(view) { this.decorations = matcher.createDeco(view); }
     update(update) { this.decorations = matcher.updateDeco(update, this.decorations); }
