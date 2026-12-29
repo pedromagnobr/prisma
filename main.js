@@ -4380,7 +4380,7 @@ const PRISMA_CREATE_COMMAND = 'Criar nova nota';
 const PRISMA_CREATE_ICON = 'plus';
 const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
-const BARS_VIEWS = [['explorer', 'folder-closed', 'Explorador de arquivos'], ['bookmarks', 'bookmark', 'Marcadores'], ['search', 'search', 'Procurar']];
+const BARS_VIEWS = [['explorer', 'folder-closed', 'Explorador de arquivos'], ['bookmarks', 'bookmark', 'Marcadores'], ['search', 'search', 'Procurar'], ['daily', 'calendar-days', 'Nota Diária']];
 const BARS_STEPS = ['retroceder', 'prosseguir'];
 const BARS_TAB = 'tab:';
 const BARS_BUTTON = 'botao-';
@@ -5795,7 +5795,7 @@ class StatusMenu {
     add('status', LOCK_ACTIONS[state], controls.locked ? LOCK_ICONS.falso : LOCK_ICONS.verdadeiro, () => plugin.changePrismaControl(PRISMA_LOCK_FIELD, true));
     add('status', COPY_TOGGLE, 'copy', () => plugin.changePrismaControl(PRISMA_COPY_FIELD, true));
     add('status', POSITION_TOGGLE, 'mouse-pointer-2', () => plugin.changePrismaControl(PRISMA_POSITION_FIELD, true));
-    add('info', 'Configurações do plugin', 'settings', () => plugin.openPrismaPage(true).catch(error => new ElementNotice(prismaMessage(error.message))));
+    add('info', 'Configurações do plugin', 'settings', () => plugin.editPrismaPage().catch(error => new ElementNotice(prismaMessage(error.message))));
     const toggle = (field, active, off, on, icon) => add('global', active ? off : on, icon, () => plugin.changePrismaSwitch(field, !active));
     toggle(PRISMA_INDICATORS_FIELD, plugin.indicators, 'Desativar os indicadores', 'Ativar os indicadores', 'link');
     toggle(PRISMA_APPEARANCE_FIELD, plugin.appearance, 'Desativar a aparência modificada', 'Ativar a aparência modificada', 'palette');
@@ -5871,7 +5871,8 @@ class ElementBars {
     right.buttons.get('fechar').addEventListener('contextmenu', event => this.closeOption(event, () => this.closeRight()));
     this.statusMenu.show();
     this.syncPage();
-    this.syncOwnButtons();
+    this.syncOwnRibbons();
+    this.arrange();
     plugin.updateNavigation();
   }
   restoreNative(items) {
@@ -5945,26 +5946,6 @@ class ElementBars {
     if (!icon || button.dataset.prismaIcon === icon) return;
     button.dataset.prismaIcon = icon;
     require('obsidian').setIcon(button, icon);
-  }
-  syncOwnButtons() {
-    const { left, plugin } = this, previous = left.buttons;
-    if (!previous) return;
-    left.stopDrag?.();
-    const next = new Map([...previous].filter(([name]) => !name.startsWith(BARS_BUTTON)));
-    for (const { number, name, icon } of plugin.buttons) {
-      const key = BARS_BUTTON + number;
-      let button = previous.get(key);
-      if (!button) {
-        button = this.ownButton(left.button(icon, () => plugin.runButton(number)), key);
-      }
-      left.label(button, name);
-      this.paintOwnButton(button, button.matches(':hover'));
-      next.set(key, button);
-    }
-    for (const [name, button] of previous) if (!next.has(name)) button.remove();
-    left.buttons = next;
-    this.syncOwnRibbons();
-    this.arrange();
   }
   get locked() { return !!this.active && !!this.plugin.controls?.locked; }
   get search() { return this.plugin.searchPane; }
@@ -6209,7 +6190,7 @@ module.exports = class Prisma extends Plugin {
       const old = previous.find(button => button.number === number);
       if (old?.icon !== icon) this.addCommand({ id: BARS_BUTTON + number, name: PRISMA_BUTTON_COMMAND + number, icon, callback: () => this.runButton(number) });
     }
-    this.bars?.syncOwnButtons();
+    if (this.bars?.left.buttons) this.bars.syncOwnRibbons();
     if (!this.mobileReady || !require('obsidian').Platform?.isMobile) return;
     this.app.mobileToolbar?.update?.();
     this.app.nativeChrome?.requestPost?.();
@@ -6608,6 +6589,22 @@ module.exports = class Prisma extends Plugin {
   runPrismaPage(button = this.pressingPage) {
     return this.openPrismaPage(button && !this.controls?.locked).catch(error => new ElementNotice(prismaMessage(error.message)));
   }
+  async editPrismaPage() {
+    const { workspace } = this.app, file = this.refreshPrismaPage() || await this.newPrismaPage();
+    let leaf = [workspace.activeLeaf, ...workspace.getLeavesOfType('markdown')].find(leaf => leaf?.getViewState().type === 'markdown' && leaf.getViewState().state?.file === file.path);
+    if (leaf) await leaf.loadIfDeferred?.();
+    else {
+      leaf = workspace.getLeaf(false);
+      await leaf.openFile(file, { active: true });
+    }
+    const [block] = ProfileSettings.blocks(leaf.view.getViewData(), PRISMA_LANGUAGE);
+    if (block) await this.controls.editLine(leaf, file.path, block.line - (block.endLine === block.line ? 1 : 0));
+    else workspace.setActiveLeaf(leaf, { focus: true });
+  }
+  async newPrismaPage() {
+    this.prismaPageCreation ||= this.preparePrismaPage().finally(() => { this.prismaPageCreation = null; });
+    return (await this.prismaPageCreation).file;
+  }
   async openPrismaPage(setup = false) {
     const { workspace } = this.app;
     let file = this.refreshPrismaPage();
@@ -6620,10 +6617,7 @@ module.exports = class Prisma extends Plugin {
         await this.refuseLinkCycle(file, 'acao');
         return SearchPlugin.nativeTools.openAction(this.app, 'acao', field.line, field.path);
       }
-    } else {
-      this.prismaPageCreation ||= this.preparePrismaPage().finally(() => { this.prismaPageCreation = null; });
-      ({ file } = await this.prismaPageCreation);
-    }
+    } else file = await this.newPrismaPage();
     const active = workspace.getActiveFile?.();
     if (active?.path !== file.path) return workspace.openLinkText(file.path, active?.path || '', false);
   }
@@ -6844,12 +6838,38 @@ module.exports = class Prisma extends Plugin {
   dailyRibbon() {
     return this.app.workspace.leftRibbon?.items?.find(item => item.buttonEl && item.id.startsWith('daily-notes:'));
   }
+  buttonPlaces() {
+    return PRISMA_BUTTON_NUMBERS.map(number => this.manifest.id + ':' + BARS_BUTTON + number);
+  }
+  spareRibbons() {
+    const [explorer, bookmarks, search, daily] = this.bars?.viewRibbons || [];
+    return { before: [this.pageRibbon, daily, this.backRibbon, this.advanceRibbon, bookmarks, search], after: [explorer] };
+  }
+  keepButtonPlaces(previous, order) {
+    const places = this.buttonPlaces(), missing = previous.filter(id => places.includes(id) && !order.includes(id));
+    if (!missing.length) return order;
+    const shared = previous.filter(id => order.includes(id)), runs = shared.map(id => [id]);
+    let steady = [];
+    shared.forEach((id, index) => {
+      for (let before = 0; before < index; before++) {
+        if (order.indexOf(shared[before]) < order.indexOf(id) && runs[before].length >= runs[index].length) runs[index] = [...runs[before], id];
+      }
+      if (runs[index].length > steady.length) steady = runs[index];
+    });
+    const anchors = new Set(steady), kept = [...order];
+    for (const id of missing) {
+      const before = previous.slice(0, previous.indexOf(id)).findLast(other => anchors.has(other));
+      kept.splice(kept.indexOf(before) + 1, 0, id);
+      anchors.add(id);
+    }
+    return kept;
+  }
   matchRibbonOrder(order, items) {
     if (!order) return order;
-    const listed = new Set(items.map(item => item.id));
-    const renamed = items.filter(item => item.buttonEl && !order.includes(item.id));
+    const listed = new Set(items.map(item => item.id)), places = this.buttonPlaces();
+    const renamed = items.filter(item => item.buttonEl && !order.includes(item.id) && !places.includes(item.id));
     return order.map(id => {
-      if (listed.has(id)) return id;
+      if (listed.has(id) || places.includes(id)) return id;
       const owner = id.slice(0, id.indexOf(':') + 1);
       const index = owner ? renamed.findIndex(item => item.id.startsWith(owner)) : -1;
       return index < 0 ? id : renamed.splice(index, 1)[0].id;
@@ -6861,16 +6881,17 @@ module.exports = class Prisma extends Plugin {
     return Object.entries(saved || {}).find(([id]) => id.startsWith('daily-notes:'))?.[1];
   }
   raisePageRibbon(saved, listed, daily) {
-    const flag = this.bars.active ? 'page-after' : 'page-off';
+    const flag = this.bars.active ? 'spare-order' : 'page-off';
     if (this.readBarsStorage(flag)) return saved;
     this.writeBarsStorage(flag, true);
     if (!saved) return saved;
     const id = button => button && listed.find(item => item.buttonEl === button)?.id;
     if (this.bars.active) {
-      const page = id(this.pageRibbon), create = id(this.createRibbon);
-      if (!saved.includes(page) || !saved.includes(create)) return saved;
-      const order = saved.filter(id => id !== page);
-      order.splice(order.indexOf(create) + 1, 0, page);
+      const { before, after } = this.spareRibbons(), moved = [...before.map(id), ...this.buttonPlaces(), ...after.map(id)].filter(Boolean);
+      const order = saved.filter(id => !moved.includes(id));
+      const last = order.findLastIndex(id => this.standardRibbons.some(button => id === listed.find(item => item.buttonEl === button)?.id));
+      if (last < 0) return null;
+      order.splice(last + 1, 0, ...moved);
       return order;
     }
     const [home, favorite, access] = this.optionalRibbons, create = this.createRibbon, search = this.search?.insertRibbon;
@@ -6917,11 +6938,12 @@ module.exports = class Prisma extends Plugin {
     const desktop = this.bars && !this.bars.active;
     const former = [this.pageRibbon, home, favorite, access, ...inserts, search, create, ...controls, this.backRibbon, this.advanceRibbon];
     const buttons = (this.bars?.active
-      ? [home, favorite, access, ...inserts, search, ...controls, create, this.pageRibbon, ...(this.bars.viewRibbons || []), this.backRibbon, this.advanceRibbon, ...(this.bars.ownRibbons?.values() || [])]
+      ? [home, favorite, access, ...inserts, search, ...controls, create, ...this.spareRibbons().before, ...(this.bars.ownRibbons?.values() || []), ...this.spareRibbons().after]
       : desktop ? [home, favorite, access, ...inserts, this.pageRibbon, search, ...controls, create, this.backRibbon, this.advanceRibbon]
         : [this.pageRibbon, home, favorite, access, ...inserts, search, ...controls, create, this.backRibbon, this.advanceRibbon]).filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
     if (!items.length) return;
+    this.standardRibbons = buttons;
     let saved;
     try { saved = this.app.loadLocalStorage?.(this.ribbonStorageKey()); } catch (_) {}
     if (!Array.isArray(saved)) saved = this.bars?.active ? null : this.ribbonOrder;
@@ -6959,7 +6981,14 @@ module.exports = class Prisma extends Plugin {
     }
     this.applyRibbonItems(ribbon, ordered);
     this.applyRibbonVisibility(ribbon, items);
-    this.watchRibbon(ribbon, items);
+    this.watchRibbon(ribbon, items, saved || this.standardPlaces(items));
+  }
+  standardPlaces(items) {
+    const own = this.buttonPlaces(), ids = items.map(item => item.id).filter(id => !own.includes(id));
+    if (!this.bars?.active) return ids;
+    const [explorer] = this.spareRibbons().after, index = items.filter(item => !own.includes(item.id)).findIndex(item => item.buttonEl === explorer);
+    ids.splice(index < 0 ? ids.length : index, 0, ...own);
+    return ids;
   }
   addOptionalRibbon(icon, title, callback) {
     const button = this.addRibbonIcon(icon, title, callback);
@@ -6981,7 +7010,7 @@ module.exports = class Prisma extends Plugin {
     return saved.filter(id => id !== daily.id);
   }
   movedRibbons() {
-    return this.bars ? [this.pageRibbon, this.backRibbon, this.advanceRibbon, ...(this.bars.viewRibbons || []), ...this.optionalRibbons] : this.optionalRibbons;
+    return this.bars ? [this.pageRibbon, this.backRibbon, this.advanceRibbon, ...(this.bars.viewRibbons || []), ...(this.bars.ownRibbons?.values() || []), ...this.optionalRibbons] : this.optionalRibbons;
   }
   rememberedRibbons() {
     return this.bars?.active ? [...this.ribbonItems, this.dailyRibbon()].filter(Boolean) : this.ribbonItems;
@@ -7005,7 +7034,10 @@ module.exports = class Prisma extends Plugin {
     if (typeof ribbon.onChange === 'function') ribbon.onChange(true);
     else for (const item of remembered) item.buttonEl.style.display = item.hidden ? 'none' : '';
   }
-  watchRibbon(ribbon, items) {
+  watchRibbon(ribbon, items, places) {
+    let kept = {};
+    try { kept = this.app.loadLocalStorage?.(this.ribbonHiddenKey()) || {}; } catch (_) {}
+    const own = this.buttonPlaces(), absent = Object.fromEntries(Object.entries(kept).filter(([id]) => own.includes(id) && !items.some(item => item.id === id)));
     const list = items => items.map(item => item.id).join('\n');
     let listed = list(ribbon.items), shown = list(this.readRibbonItems(ribbon)), current = false, stored, storedHidden;
     this.rememberRibbon = () => {
@@ -7014,13 +7046,14 @@ module.exports = class Prisma extends Plugin {
       if (listed !== list(ribbon.items)) current = true;
       else if (shown !== list(visible)) current = false;
       listed = list(ribbon.items); shown = list(visible);
-      const hidden = Object.fromEntries(this.rememberedRibbons().map(item => [item.id, !!item.hidden]));
+      const hidden = { ...absent, ...Object.fromEntries(this.rememberedRibbons().map(item => [item.id, !!item.hidden])) };
       const hiddenText = JSON.stringify(hidden);
       if (hiddenText !== storedHidden) try { this.app.saveLocalStorage?.(this.ribbonHiddenKey(), hidden); storedHidden = hiddenText; } catch (_) {}
       const order = (current ? ribbon.items : visible).filter(item => item.buttonEl).map(item => item.id);
       const text = JSON.stringify(order);
       if (text === stored) return;
-      try { this.app.saveLocalStorage?.(this.ribbonStorageKey(), order); stored = text; } catch (_) {}
+      places = this.keepButtonPlaces(places, order);
+      try { this.app.saveLocalStorage?.(this.ribbonStorageKey(), places); stored = text; } catch (_) {}
     };
     if (!this.ribbonWatched) {
       this.ribbonWatched = true;

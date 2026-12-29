@@ -252,7 +252,7 @@ acao-2: https://mail.google.com
 
 Troque o `1` pelo número do botão, de `1` a `9` e, por último, `0`.
 
-- **No computador**, com `interface-modificada` ligada, o botão entra na [barra superior](#barras-no-computador), depois de Procurar, e na barra lateral, depois de Prosseguir, na ordem de `1` a `9` e `0`. Com o Prisma [destrancado](#trancar), arraste-o para onde quiser na barra superior. Na barra lateral, arraste quando quiser e escolha se ele aparece com o clique direito, como nos outros botões.
+- **No computador**, com `interface-modificada` ligada, o botão entra na [barra lateral](#barras-no-computador), entre Procurar e Explorador de arquivos, na ordem de `1` a `9` e `0`. Ele vem oculto: para exibir, clique com o botão direito em um espaço vazio da barra e marque-o. Depois, arraste-o para onde quiser. Mudar o nome ou o ícone, ou apagar o botão e criá-lo de novo com o mesmo número, não muda o lugar nem a marcação.
 - **Em qualquer aparelho**, cada botão tem o comando **Prisma: Apertar o botão 1**, com o ícone que você escolheu, e o [link](#links-para-os-atalhos) `obsidian://prisma?botao1`. No celular, acrescente o comando à barra de navegação, em **Interface**, nas configurações do Obsidian: nela, ele aparece com o nome que você deu.
 
 Se faltar o nome ou o ícone, ou se um valor não valer, o elemento mostra um aviso e só esse botão deixa de aparecer.
@@ -304,14 +304,14 @@ Os indicadores, a aparência modificada e a interface modificada são independen
 
 Com `interface-modificada: verdadeiro`, como na nota criada pelo Prisma, ele organiza no computador as duas barras à esquerda e a barra direita:
 
-- **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores, Procurar e [seus botões](#seus-botões), se houver. As abas de outros plugins vêm depois.
-- **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota e [seus botões](#seus-botões), se houver. Os outros botões do Obsidian e dos plugins vêm depois.
+- **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores e Procurar. As abas de outros plugins vêm depois.
+- **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar e Criar nova nota. Os outros botões do Obsidian e dos plugins vêm depois.
 - **Barra direita**, na linha das abas da barra lateral direita: Procurar e Fechar, que limpa a pesquisa e recolhe a barra. As outras abas vêm depois.
 - **Barra de status**, embaixo, à direita: o [Prisma](#prisma-na-barra-de-status), com um menu.
 
 A ordem da barra lateral entra uma vez, também para quem já usava o Prisma. Depois, vale a sua: arraste os botões para onde quiser. Ela fica guardada no Obsidian, em cada aparelho, fora da nota Prisma e sem `data.json`.
 
-Alguns botões da barra lateral vêm ocultos: Prisma, logo depois de Criar nova nota, e, em seguida, Explorador de arquivos, Marcadores, Procurar, Retroceder e Prosseguir. Os [seus botões](#seus-botões) ficam depois de Prosseguir e vêm visíveis. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. Esse menu segue a mesma ordem da barra. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária já está na barra superior.
+Alguns botões da barra lateral vêm ocultos: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores, Procurar, [seus botões](#seus-botões), se houver, e Explorador de arquivos, nessa ordem, depois de Criar nova nota. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. Esse menu segue a mesma ordem da barra. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária do Prisma faz o mesmo.
 
 Na barra superior, **Retroceder** some quando não há nota anterior, e **Prosseguir**, quando não há próxima. Os outros botões ocupam o espaço, e a seta volta quando houver nota para onde ir. Se ela sumir por causa do seu clique, isso acontece depois de um segundo, para o clique seguinte não cair no botão ao lado. As duas setas são um bloco só: ficam sempre juntas, nada entra entre elas e arrastar uma leva a outra, mesmo escondida.
 
@@ -336,7 +336,7 @@ O ícone do Prisma fica embaixo, à direita, na cor de destaque. Com mais de uma
 | Trancar ou Destrancar | O mesmo que o botão com o cadeado |
 | Alternar copiadores | Passa para a próxima opção dos [copiadores](#copiadores), como o comando de mesmo nome |
 | Alternar posicionamento | Passa para a próxima opção do [posicionamento](#posicionamento), como o comando de mesmo nome |
-| Configurações do plugin | Abre a nota Prisma, ou a cria, mesmo com ela trancada e com o campo `acao` |
+| Configurações do plugin | Abre a nota Prisma, ou a cria, já no código do elemento Prisma, com o cursor nos campos, como o botão de editar do elemento |
 | Desativar ou Ativar os indicadores | Oculta ou mostra os [ícones ao lado dos links](#indicadores-dos-links) |
 | Desativar ou Ativar a aparência modificada | Desliga ou liga a [aparência modificada](#aparência-modificada) |
 | Desativar a interface modificada | Grava `interface-modificada: falso` na nota Prisma, sem abri-la |
