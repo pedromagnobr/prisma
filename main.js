@@ -1059,16 +1059,6 @@ function categories(markdown, references = new Map(), resolveLink = null) {
   return found;
 }
 
-function onlyTags(text) {
-  return !text.replace(/^\s*(?:>\s*)*(?:(?:[-+*]|\d+[.)])\s+(?:\[[^\]]\]\s+)?)?/gm, '').replace(/(^|\s)#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*/gu, ' ').trim();
-}
-function dropTrailingTags(root) {
-  const blank = node => node.nodeType === 8 || node.nodeType === 3 && !node.nodeValue.trim() || node.nodeType === 1 && node.matches('a.tag, input');
-  const boundary = node => !node || node.nodeType === 1 && node.matches('br, ul, ol, p, div');
-  const line = (node, side) => { do node = node[side]; while (node && !boundary(node) && blank(node)); return boundary(node); };
-  const trailing = [...root.querySelectorAll('a.tag')].filter(tag => tag.parentElement.matches('h1, h2, h3, h4, h5, h6, p, li') && !tag.closest('.internal-embed, .boas-vindas') && line(tag, 'nextSibling') && !line(tag, 'previousSibling'));
-  for (const tag of trailing) tag.remove();
-}
 function hasVisibleContent(root) {
   return !!root.textContent.trim() || !!root.querySelector(':not(p, span, div, br, strong, em)');
 }
@@ -1204,10 +1194,6 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
       const direct = section.blocks.map(block => block.markdown).join('\n\n');
       const shortSection = terms.length && !types.length && !terms.some(term => /^\d{4}-\d/.test(term)) && direct.trim().split('\n').length <= 10 && direct.length <= 800 && !/^ {0,3}(?:`{3,}|~{3,}|[-+*]\s|\d+[.)]\s)/m.test(direct) && !/^\s*\|?[\s:|-]+\|/m.test(direct);
       if (shortSection) markdown = direct;
-      if (types.includes('tag') && excerpts.length && onlyTags(excerpts.join('\n')) && !onlyTags(direct)) {
-        results.push({ markdown: direct, title: section.title, headingMarkdown: section.headingMarkdown, level: section.level, line: section.line, endLine: section.endLine, rank: titleMatch ? normalize(plainText(section.title)).trim() === phrase ? 0 : 1 : 2 });
-        continue;
-      }
 
       const fingerprint = normalize(titleType ? section.title + (markdown ? '\n' + markdown : '') : markdown || section.title).replace(/^#{1,6}\s+/gm, '').replace(/\s+/g, ' ').trim();
       const key = section.line + '|' + fingerprint;
@@ -1907,7 +1893,6 @@ class SearchBox extends MarkdownRenderChild {
         const article = staging.createEl('article', { cls: 'pn-result markdown-rendered' + (result.compact ? ' pn-result-compact' : '') + (result.filtered || result.multiline || result.shortSection ? ' pn-result-filtered' : '') + (citationOnly ? ' pn-result-citation-only' : '') });
         const titleElement = article.createDiv({ cls: 'pn-result-title markdown-rendered' });
         await MarkdownRenderer.render(this.app, result.headingMarkdown, titleElement, this.sourcePath, component);
-        if (this.selected.has('tag')) dropTrailingTags(titleElement);
         if (stale()) { this.removeChild(component); return; }
         const expand = article.createEl('button', { cls: 'pn-result-open', attr: { type: 'button' } });
         setIcon(expand, 'maximize-2');
@@ -1919,7 +1904,6 @@ class SearchBox extends MarkdownRenderChild {
         const body = article.createDiv({ cls: 'pn-result-body markdown-rendered' });
         if (result.markdown) await MarkdownRenderer.render(this.app, result.markdown, body, this.sourcePath, component);
         if (result.content && !hasVisibleContent(body)) { body.empty(); await MarkdownRenderer.render(this.app, result.content, body, this.sourcePath, component); }
-        if (this.selected.has('tag')) dropTrailingTags(body);
         refreshArrows.push(addResultArrows(article, body, component, matches.length > 1, result.filtered));
         this.decorateCopySections(article, result, source, component);
         if (stale()) { this.removeChild(component); return; }
