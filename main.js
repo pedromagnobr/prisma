@@ -208,7 +208,7 @@ const SEARCH_OPTIONS = [
   ...[1, 2, 3, 4, 5, 6].map(level => ({ name: 'h' + level, key: 'h' + level, label: '#' + level, icon: null, title: 'Cabeçalho ' + level, optional: level === 1 || level === 6 })),
   { name: 'tags', key: 'tag', label: 'Etiquetas', icon: 'tags', title: 'Etiquetas' },
   { name: 'link-interno', key: 'internal', label: 'Links internos', icon: 'link', title: 'Links internos' },
-  { name: 'link-externo', key: 'external', label: 'Links externos', icon: 'external-link', title: 'Links externos' },
+  { name: 'link-externo', key: 'external', label: 'Links externos', icon: 'link-2', title: 'Links externos' },
   { name: 'anexos', key: 'attachment', label: 'Anexos', icon: 'paperclip', title: 'Anexos' },
   { name: 'configuracoes', action: 'settings', label: 'Configurações', icon: 'settings' },
   { name: 'barra-lateral', action: 'sidebar', label: 'Barra Lateral', icon: 'panel-left' },
