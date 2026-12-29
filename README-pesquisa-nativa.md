@@ -244,7 +244,7 @@ Nos links `[[...]]` e `![[...]]`, o destino sem extensão ou com extensão `.md`
 
 Os filtros h1–h6 preservam a prévia completa da seção, incluindo subseções até o próximo título nomeado de nível igual ou superior. Buscar pelo próprio título também pode mostrar a seção completa. Títulos vazios, como `#` puro, e o conteúdo diretamente subordinado a eles ficam fora da busca e da prévia. Eles não bloqueiam subseções nomeadas seguintes.
 
-Os filtros de links, etiquetas e anexos mostram os trechos correspondentes de cada seção, sem limitar sua quantidade nem a altura da prévia. Na busca por texto, se o conteúdo direto da seção tiver até dez linhas e 800 caracteres, a prévia mostra esse conteúdo completo. Seções maiores mostram os trechos que comprovam a correspondência. Listas, tabelas, buscas por data e filtros de tipos mantêm a seleção específica. Resultados no título vêm primeiro, seguidos dos que reúnem as palavras na mesma linha e, depois, dos que as encontram em linhas diferentes. Links e formatação Markdown permanecem completos; o botão de expandir dá acesso à seção original.
+Os filtros de links, etiquetas e anexos mostram os trechos correspondentes de cada seção, sem limitar sua quantidade nem a altura da prévia. Quando o link, a etiqueta ou o anexo está no título, como em `## Compras #casa`, o filtro mostra a seção como o filtro daquele nível de título: a prévia completa, incluindo subseções. Na busca por texto, se o conteúdo direto da seção tiver até dez linhas e 800 caracteres, a prévia mostra esse conteúdo completo. Seções maiores mostram os trechos que comprovam a correspondência. Listas, tabelas, buscas por data e filtros de tipos mantêm a seleção específica. Resultados no título vêm primeiro, seguidos dos que reúnem as palavras na mesma linha e, depois, dos que as encontram em linhas diferentes. Links e formatação Markdown permanecem completos; o botão de expandir dá acesso à seção original.
 
 Buscas mais específicas consideram o início das palavras: `relat` encontra `relatório`, e `data` não encontra `metadados`. As palavras podem aparecer em qualquer ordem, em linhas ou parágrafos diferentes do conteúdo direto da mesma seção. O título da própria seção participa da busca. Conteúdos de subseções distintas, linhas diferentes de uma tabela e itens diferentes de uma lista não são combinados. Números de itens de listas não contam como conteúdo pesquisado. Um número completo, como `2`, não corresponde a `20` ou `12`. Datas precisam aparecer de forma contínua: ao digitar `2026-12-02`, a prévia não inclui os outros dias daquele mês. A digitação parcial de uma data continua funcionando.
 
@@ -252,7 +252,7 @@ Cada trecho é exibido uma única vez. Prévias completas não repetem suas subs
 
 Links para notas ainda não criadas usam o estilo de link não resolvido do tema. Notas existentes, mas vazias ou contendo somente propriedades e comentários, recebem a mesma aparência mais clara. Ao criar ou preencher a nota, o estilo é atualizado. Essa verificação é armazenada em cache para evitar releituras desnecessárias.
 
-Quando há vários resultados, prévias longas têm altura limitada; um resultado único aparece maior. Use as setas de subir e descer, ao lado dos controles de edição e expansão, para percorrer o conteúdo. Prévias de filtros de links, etiquetas e anexos, e as de seções curtas, aparecem inteiras, sem essa rolagem.
+Quando há vários resultados, prévias longas têm altura limitada; um resultado único aparece maior. Use as setas de subir e descer, ao lado dos controles de edição e expansão, para percorrer o conteúdo. Prévias de filtros de links, etiquetas e anexos, e as de seções curtas, aparecem inteiras, sem essa rolagem. A seção com o link, a etiqueta ou o anexo no título segue a altura dos filtros h1–h6. Cada seta fica apagada quando não há mais conteúdo na sua direção.
 
 Citações expandidas, como `![[Nota]]` e `![[Nota#Título]]`, preservam a moldura, identificação, controles e acesso à origem do Obsidian. As dicas ao passar o mouse ficam ocultas em toda a pesquisa e nos seus resultados. Os controles próprios da caixa continuam sem dicas ao passar o mouse.
 
@@ -283,7 +283,7 @@ Os resultados aparecem em grupos de 40, com **Mostrar mais** quando necessário.
 - Apenas um filtro pode ficar ativo. Clicar em outro troca a seleção; clicar no ativo o desmarca.
 - Selecionar um filtro exibe os resultados mesmo sem texto digitado.
 - `h1` a `h6` selecionam o nível do título; etiquetas, links e anexos selecionam o tipo de conteúdo.
-- Os filtros de tipos mostram o trecho ou subtítulo correspondente, sem repetir a seção inteira acima dele.
+- Os filtros de tipos mostram o trecho ou subtítulo correspondente, sem repetir a seção inteira acima dele. Quando o link, a etiqueta ou o anexo está no próprio título, o conteúdo da seção também aparece.
 - Sem texto nem filtro ativo, o espaço de resultados fica oculto.
 - O X dentro da caixa apaga a busca. O X da faixa apaga o filtro. Escape apaga a busca.
 - Os botões de navegação preservam a busca e o filtro.
