@@ -508,13 +508,22 @@ body .prisma-page-conflict, body .prisma-page-conflict .menu-item-icon { color: 
 .prisma-bars > .workspace-tab-header-container-inner { display: contents; }
 .prisma-bars { gap: 3px; overflow-x: auto; scrollbar-width: none; }
 .prisma-bars > * { order: 1000; }
-.prisma-bars > .prisma-bar-action, .prisma-bars > .workspace-tab-header-container-inner > .workspace-tab-header { align-self: center; height: calc(100% - 14px); }
+.prisma-bars > .prisma-bar-action, .prisma-bars > .prisma-bar-steps, .prisma-bars > .workspace-tab-header-container-inner > .workspace-tab-header { align-self: center; height: calc(100% - 14px); }
 .prisma-bars-left .workspace-tab-header:is([data-type="file-explorer"], [data-type="bookmarks"], [data-type="search"]), .prisma-bars-right .workspace-tab-header[data-type="search"] { display: none; }
-.prisma-bars > .prisma-bar-action { flex: 0 0 auto; -webkit-app-region: no-drag; touch-action: none; }
+.prisma-bars > .prisma-bar-steps { display: flex; gap: 3px; }
+.prisma-bar-steps:not(:has(> :not(.prisma-navigation-unavailable), > .prisma-navigation-clicked)) { display: none; }
+.prisma-bars .prisma-bar-action, .prisma-bars > .prisma-bar-steps { flex: 0 0 auto; -webkit-app-region: no-drag; touch-action: none; }
 .prisma-bars > .prisma-bar-action.is-active { color: var(--icon-color-focused); background-color: var(--background-modifier-hover); }
+.prisma-bar-steps > .prisma-navigation-unavailable:not(.prisma-navigation-clicked) { display: none; }
 .prisma-bars > .prisma-bar-dragging { opacity: 0.5; }
 .prisma-sync-host { pointer-events: none; }
 .prisma-sync-host > .clickable-icon:not(.prisma-sync-button) { display: none; }
+.workspace-tab-header-container:has(> .sidebar-toggle-button:is(.prisma-sync-host, .prisma-sync-window)) > .workspace-tab-header-tab-list { order: 1; margin-inline-end: var(--size-4-2); }
+.sidebar-toggle-button.sidebar-toggle-button:is(.prisma-sync-host, .prisma-sync-window) { padding-inline-end: var(--size-2-1); }
+.status-bar-item.prisma-status { padding: 0 var(--size-2-2); }
+.status-bar-item.prisma-status.prisma-page-note:hover { color: var(--text-accent, var(--interactive-accent)); }
+.status-bar-item.prisma-status.prisma-page-conflict:hover { color: var(--text-error); }
+.status-bar .prisma-status-replaced { display: none; }
 .sidebar-toggle-button:is(.prisma-sync-host, .prisma-sync-window) > .clickable-icon.prisma-sync-button { pointer-events: auto; transform: none; }
 .clickable-icon.prisma-sync-button.mod-success { color: var(--text-success); }
 .clickable-icon.prisma-sync-button.mod-working { color: var(--interactive-accent); }

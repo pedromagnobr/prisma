@@ -62,7 +62,7 @@ Outros comandos úteis:
 - **Prisma: Trancar/Destrancar** [tranca](#trancar) ou destranca. Os três comandos gravam a escolha na [nota Prisma](#nota-prisma) e mostram um aviso curto com a nova opção.
 - **Prisma: Acessar a URL global** (`Alt+F2`) abre o link do campo [`url-global`](#campos-url-global-pagina-inicial-e-favorito) do elemento Prisma da nota marcada. Sem esse campo, abre o primeiro link da nota. Sem uma nota marcada ou sem links nela, abre [pedromx.com](https://pedromx.com).
 - **Prisma: Criar nova nota** cria uma nota com o nome e a pasta padrão do Obsidian e a abre, como o link `obsidian://new`. Ele não vem com atalho: escolha um nas configurações do Obsidian, em **Atalhos**.
-- **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada.
+- **Prisma: Retroceder** (`Alt+Page Up`) e **Prisma: Prosseguir** (`Alt+Page Down`) abrem a nota anterior e a seguinte da mesma pasta. Ao chegar à última nota, Prosseguir segue para a primeira nota da próxima pasta do mesmo nível. Na primeira nota, Retroceder segue para a última nota da pasta anterior. Pastas do mesmo nível são as que ficam dentro da mesma pasta, em ordem alfabética, e as que não têm notas são puladas. As pastas da raiz do cofre não se ligam entre si. A nota reabre como no voltar e avançar do Obsidian: onde você estava nela, ou no topo se ainda não foi aberta nessa guia. Ao clicar no botão, a seta aparece dentro de um círculo, na mesma cor. Quando não há mais notas, ela aponta para uma barra, fica apagada e o clique não faz nada; na [barra superior do computador](#barras-no-computador) e na barra de navegação do celular, ela some.
 - **Prisma: Abrir a página inicial** (`Alt+Home`) e **Abrir o favorito** (`Alt+End`) usam os campos [`pagina-inicial` e `favorito`](#campos-url-global-pagina-inicial-e-favorito) da nota marcada.
 - **Prisma: Abrir a primeira nota** até a sexta e **Acessar a primeira URL** até a sexta usam os campos `n1` a `n6` e `u1` a `u6` das Pesquisas nativas da nota marcada.
 
@@ -100,7 +100,7 @@ acao: https://community.obsidian.md/plugins/prisma
 
 Em `criado` e `modificado` entram o dia e a hora da criação. Com esse padrão, toda nota nova recebe a tag `rascunho` e as outras quatro propriedades. Para não adicionar nada, use `propriedades: nenhum`.
 
-Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque.
+Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. No computador, com `interface-modificada` ligada, o botão fica na cor normal, e quem mostra se há uma nota marcada é o [Prisma da barra de status](#prisma-na-barra-de-status).
 
 Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões.
 
@@ -113,7 +113,7 @@ Se já houver uma nota `Prisma` na raiz sem a caixa marcada:
 
 #### Mais de uma nota marcada
 
-Só uma nota vale: a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos. Enquanto houver mais de uma marcada, o botão Prisma fica vermelho, e o elemento Prisma das que não valem mostra o nome da que está valendo. Ao desmarcar ou apagar as que sobram, tudo volta ao normal na hora.
+Só uma nota vale: a que estiver mais perto da raiz do cofre. Na mesma profundidade, vale a primeira na ordem do explorador de arquivos. Enquanto houver mais de uma marcada, o botão Prisma fica vermelho (no computador, com `interface-modificada` ligada, o Prisma da barra de status), e o elemento Prisma das que não valem mostra o nome da que está valendo. Ao desmarcar ou apagar as que sobram, tudo volta ao normal na hora.
 
 ### Elemento Prisma
 
@@ -243,10 +243,15 @@ No computador, o Prisma organiza as duas barras à esquerda e a barra direita:
 - **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores e Procurar. As abas de outros plugins vêm depois.
 - **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Prisma, que vem oculto, Inserir a pesquisa nativa, copiadores, posicionamento, trancar e Criar nova nota. Os outros botões do Obsidian e dos plugins vêm depois.
 - **Barra direita**, na linha das abas da barra lateral direita: Procurar e Fechar, que limpa a pesquisa e recolhe a barra. As outras abas vêm depois.
+- **Barra de status**, embaixo, à direita: o [Prisma](#prisma-na-barra-de-status), com um menu.
 
 A ordem da barra lateral entra uma vez, também para quem já usava o Prisma. Depois, vale a sua: arraste os botões para onde quiser. Ela fica guardada no Obsidian, em cada aparelho, fora da nota Prisma e sem `data.json`.
 
 Alguns botões da barra lateral vêm ocultos: Explorador de arquivos, Marcadores e Procurar, que ficam depois de Criar nova nota, além de Retroceder e Prosseguir, no fim, e de Prisma, logo acima da Pesquisa nativa. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. Esse menu segue a mesma ordem da barra. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária já está na barra superior.
+
+Na barra superior, **Retroceder** some quando não há nota anterior, e **Prosseguir**, quando não há próxima. Os outros botões ocupam o espaço, e a seta volta quando houver nota para onde ir. Se ela sumir por causa do seu clique, isso acontece depois de um segundo, para o clique seguinte não cair no botão ao lado. As duas setas são um bloco só: ficam sempre juntas, nada entra entre elas e arrastar uma leva a outra, mesmo escondida.
+
+**Marcadores** e **Procurar** acendem por um segundo ao clicar e não ficam acesos enquanto os painéis estão abertos.
 
 Com o Prisma [destrancado](#trancar), a barra superior é sua para arrumar: arraste os botões para mudar a ordem e acrescente abas de outros painéis, arrastando-as para lá. Os seis botões do Prisma não saem da barra nem vão para outra janela; as abas que você acrescentou podem sair. Com o Prisma trancado, a barra não muda, e os cliques continuam funcionando. A ordem fica guardada em cada aparelho.
 
@@ -254,13 +259,27 @@ Com o Prisma [destrancado](#trancar), a barra superior é sua para arrumar: arra
 
 **Procurar** e **Fechar**, na barra direita, nunca saem de lá nem vão para outra janela. Fechar limpa o texto da pesquisa e recolhe a barra; o segundo clique em Procurar só recolhe e mantém o texto. O clique com o botão direito em qualquer um dos dois mostra a opção **Fechar**: em Fechar, ela também limpa a pesquisa; em Procurar, só recolhe. Fechar a aba da pesquisa pelo atalho também só recolhe a barra. Com o Prisma [destrancado](#trancar), arraste os dois e as outras abas para mudar a ordem. Com o Prisma trancado, a barra direita também não muda, e os cliques continuam funcionando.
 
-**Obsidian Sync no canto superior direito.** Com o Sync conectado, o botão dele, com o estado da sincronização, fica no lugar do botão que abre a barra direita, ao lado da seta para baixo. O clique mostra o menu do Sync. Ele aparece também nas janelas separadas. Para abrir a barra direita, use Procurar ou o comando do Obsidian que alterna essa barra. Sem o Sync conectado, o botão original continua no lugar.
+**Obsidian Sync no canto superior direito.** Com o Sync conectado, o botão dele, com o estado da sincronização, fica à esquerda da seta para baixo, e o botão que abre a barra direita sai. O ícone do Sync sai também da barra de status, onde fica o Prisma. O clique mostra o menu do Sync. Ele aparece também nas janelas separadas. Para abrir a barra direita, use Procurar ou o comando do Obsidian que alterna essa barra. Sem o Sync conectado, o botão original continua no lugar.
 
 O explorador de arquivos não aparece na barra superior. Para abri-lo com um clique, marque **Explorador de arquivos** na barra lateral, como acima.
 
+#### Prisma na barra de status
+
+O ícone do Prisma fica embaixo, à direita: apagado sem uma nota marcada e na cor de destaque com ela. Com mais de uma marcada, fica vermelho. O clique abre um menu, que começa com **Prisma: Configurado** ou **Prisma: Não configurado**:
+
+| Opção | O que faz |
+| --- | --- |
+| Trancar ou Destrancar | O mesmo que o botão com o cadeado |
+| Configurar | Abre a nota Prisma, ou a cria, mesmo com ela trancada e com o campo `acao` |
+| Copiadores | Passa para a próxima opção dos [copiadores](#copiadores) |
+| Posicionamento | Passa para a próxima opção do [posicionamento](#posicionamento) |
+| Desativar interface modificada | Grava `interface-modificada: falso` na nota Prisma, sem abri-la. Sem a nota, ela é criada na raiz do cofre, já com essa opção |
+
+Trancar, Copiadores e Posicionamento mostram um aviso curto com a nova opção. Ao desativar a interface, o ícone some junto, e um aviso explica como ligar de novo.
+
 Com a barra lateral esquerda recolhida, o Obsidian esconde também a barra superior. Os atalhos e os comandos continuam funcionando.
 
-Para voltar às barras de antes, use `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). As barras voltam a como eram, a pesquisa do Obsidian volta para a barra esquerda, se foi o Prisma que a mudou de lado, o botão da barra direita reaparece, Procurar e Fechar saem dela, e o Prisma deixa visíveis só dois botões na barra lateral: Prisma e Trancar. A organização da barra lateral nova fica guardada para quando você ligar de novo.
+Para voltar às barras de antes, use **Desativar interface modificada** no menu do Prisma da barra de status ou escreva `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). As barras voltam a como eram, a pesquisa do Obsidian volta para a barra esquerda, se foi o Prisma que a mudou de lado, o botão da barra direita reaparece, Procurar e Fechar saem dela, o ícone do Prisma sai da barra de status, o do Sync volta a ela, e o Prisma deixa visíveis só dois botões na barra lateral: Prisma e Trancar. A organização da barra lateral nova fica guardada para quando você ligar de novo.
 
 ### Botões da barra lateral
 
@@ -295,7 +314,7 @@ As duas barras são organizadas uma vez em cada aparelho, quando `interface-modi
 
 Na barra de navegação, o botão Prisma abre a nota Prisma, ou a cria se ela não existir. Com a nota [trancada](#trancar), ele faz o que está no campo [`acao`](#campo-acao).
 
-Nela, Retroceder e Prosseguir ficam ocultos quando não há nota para onde ir, e voltam quando houver. Nos outros lugares, continuam visíveis e apagados.
+Nela, Retroceder e Prosseguir ficam ocultos quando não há nota para onde ir, e voltam quando houver. O mesmo vale para a [barra superior do computador](#barras-no-computador). Nos outros lugares, continuam visíveis e apagados.
 
 ### Copiadores
 

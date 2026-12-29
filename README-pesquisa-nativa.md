@@ -39,7 +39,7 @@ A caixa funciona no modo de leitura e na visualização ao vivo, com o cursor fo
 | `invertido` | `verdadeiro` mostra os resultados acima da caixa | Ausente: `falso` |
 | `elementos` | Botões disponíveis e ordem | [Lista padrão](#botões-padrão) |
 | `pagina-inicial` | Destino interno ou externo da Página Inicial | Ao clicar: Página inicial não configurada |
-| `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | Página do Prisma na comunidade Obsidian |
+| `favorito` | Nota, link, protocolo ou comando escolhido pelo usuário | https://pedromx.com/prisma |
 | `n1` a `n6` | Notas dos botões `n1` a `n6`, somente links internos | Necessário se o botão estiver em `elementos` |
 | `u1` a `u6` | Endereços dos botões `u1` a `u6`, somente links externos | Necessário se o botão estiver em `elementos` |
 | `perfil` | Nome do modelo ou referência a outro bloco | Usa os valores locais |
