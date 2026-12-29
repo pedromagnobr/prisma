@@ -3567,7 +3567,7 @@ const LANGUAGE = 'boas-vindas';
 const INSERT = '```boas-vindas\nperfil: nenhum\nicone: sol\ntexto: **Boas-vindas**\ntrecho: nenhum\nrecuo: 0\nescala: 175%-150%\ncalendario: hoje\nsetas: hierarquia\npng-direito: nenhum\npng-esquerdo: nenhum\n```\n';
 const NATIVE_ICONS = {
   leitura: ['book-open'], edicao: ['pencil'], nota: ['file-text'], cofre: ['vault'], relogio: ['clock'],
-  ...Object.fromEntries(Object.entries(SearchPlugin.nativeTools.icons).filter(([name]) => !/^[nu][1-6]$/.test(name))),
+  ...SearchPlugin.nativeTools.icons,
   url: ['globe'], limpar: ['x'],
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(level => ['h' + level, ['heading-' + level]]))
 };
@@ -3669,7 +3669,7 @@ function noteDate(properties, name = 'criado') {
 function options(source, configPath = '') {
   const raw = fields(source);
   const icon = (raw.icone || 'sol').toLowerCase();
-  if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon)) throw Error('Ícone inválido. Use nenhum, sol, lua, leitura, edicao, cafe, cha, nota, URL, cofre, relogio, limpar, h1 a h6 ou um ícone da pesquisa nativa, exceto n1 a n6 e u1 a u6.');
+  if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon) && !getIcon(icon)) throw Error('Ícone inválido. Use nenhum, um ícone do Prisma, como sol, ou qualquer ícone do Obsidian, como heart.');
   const insets = /^([0-3])(?:-([0-3]))?$/.exec(raw.recuo ?? '0');
   if (!insets) throw Error('Use recuo de 0 a 3 ou um par como recuo: 0-1.');
   const inset = Number(insets[1]), tightInset = Number(insets[2] ?? insets[1]);
@@ -3739,7 +3739,8 @@ function iconElement(doc, name) {
   if (Object.hasOwn(NATIVE_ICONS, name)) {
     const candidates = [...NATIVE_ICONS[name]];
     for (const candidate of candidates) { icon = getIcon(candidate); if (icon) break; }
-  } else {
+  } else if (!Object.hasOwn(DRAWINGS, name)) icon = getIcon(name);
+  else {
     const ns = 'http://www.w3.org/2000/svg';
     icon = doc.createElementNS(ns, 'svg');
     for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) icon.setAttribute(key, value);

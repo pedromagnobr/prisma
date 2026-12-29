@@ -39,7 +39,7 @@ O bloco renderiza em leitura, na visualização ao vivo com o cursor fora dele e
 | `texto` | Texto formatado e links abaixo do ícone; `nenhum` oculta | Sem frase |
 | `trecho` | Texto mais curto, usado no celular ou quando o principal não cabe | Sem trecho |
 | `png-esquerdo` | Imagem PNG do cofre ou `nenhum` | Sem imagem à esquerda |
-| `icone` | Um dos nomes da lista abaixo ou `nenhum` | `sol` |
+| `icone` | Um dos [nomes abaixo](#ícones), o nome de qualquer ícone do Obsidian ou `nenhum` | `sol` |
 | `png-direito` | Imagem PNG do cofre ou `nenhum` | Sem imagem à direita |
 | `recuo` | `0` a `3`, ou um par como `0-3`: aproxima as imagens do ícone | `0` |
 | `escala` | `100%`, `125%`, `150%`, `175%` ou `200%`, ou um par como `175%-150%`: tamanho do ícone e das imagens | `175%-150%` |
@@ -56,13 +56,19 @@ Se `icone` estiver vazio ou ausente, aparece o sol. Para não mostrar ícone, us
 
 Use `icone: nenhum` para ocultar o ícone sem reservar sua altura. `png-esquerdo: nenhum` e `png-direito: nenhum` ocultam as respectivas imagens. Esses valores também são herdados do perfil.
 
-São aceitos os nomes dos botões com ícone da Pesquisa nativa:
+É aceito o nome de qualquer ícone que o seu Obsidian tenha, como `heart`, `rocket` ou `book-open`. Os nomes, em inglês, estão em [lucide.dev/icons](https://lucide.dev/icons). Um ícone muito recente pode ainda não existir no Obsidian; nesse caso, aparece o aviso de ícone inválido.
 
 ```text
-pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracoes, explorador-de-arquivos, procurar, marcadores, prisma, criar, voltar, avancar, retroceder, prosseguir, url-global
+icone: heart
 ```
 
-Também estão disponíveis `leitura`, `edicao`, `nota`, `url`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol`, `lua` e `h1` a `h6`. `h1` a `h6` usam os ícones de cabeçalho do Obsidian, `nota` usa a folha de papel, `url` usa o globo, `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos como ícone em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
+O Prisma também tem nomes próprios, que têm prioridade quando coincidem com um nome do Obsidian. São aceitos os nomes dos botões com ícone da Pesquisa nativa:
+
+```text
+pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracoes, explorador-de-arquivos, procurar, marcadores, prisma, criar, voltar, avancar, retroceder, prosseguir, url-global, n1 a n6, u1 a u6
+```
+
+Também estão disponíveis `leitura`, `edicao`, `nota`, `url`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol`, `lua` e `h1` a `h6`. `h1` a `h6` usam os ícones de cabeçalho do Obsidian, `nota` e `n1` a `n6` usam a folha de papel, `url` e `u1` a `u6` usam o globo, `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos como ícone em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
 
 ```text
 icone: prisma
