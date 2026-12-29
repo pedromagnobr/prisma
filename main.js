@@ -5619,9 +5619,9 @@ class StatusMenu {
     });
     const state = controls.locked ? 'verdadeiro' : 'falso';
     add('status', LOCK_ACTIONS[state], controls.locked ? LOCK_ICONS.falso : LOCK_ICONS.verdadeiro, () => plugin.changePrismaControl(PRISMA_LOCK_FIELD, true));
-    add('info', 'Configurar', 'settings', () => plugin.openPrismaPage(true).catch(error => new ElementNotice(prismaMessage(error.message))));
-    add('global', controls.copyLabel(), controls.copyIcon(), () => plugin.changePrismaControl(PRISMA_COPY_FIELD));
-    add('global', controls.positionLabel(), controls.positionIcon(), () => plugin.changePrismaControl(PRISMA_POSITION_FIELD));
+    add('info', 'Configurações do plugin', 'settings', () => plugin.openPrismaPage(true).catch(error => new ElementNotice(prismaMessage(error.message))));
+    add('global', COPY_TOGGLE, 'copy', () => plugin.changePrismaControl(PRISMA_COPY_FIELD, true));
+    add('global', POSITION_TOGGLE, 'mouse-pointer-2', () => plugin.changePrismaControl(PRISMA_POSITION_FIELD, true));
     add('global', 'Desativar interface modificada', 'panels-top-left', () => plugin.disablePrismaInterface());
   }
 }
