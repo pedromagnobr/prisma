@@ -281,7 +281,7 @@ O Prisma mostra um ícone ao lado dos links, na edição ao vivo, no modo leitur
 | Link | Ícone |
 | --- | --- |
 | Interno, como `[[Minha nota]]` | Link interno |
-| Endereço do próprio Obsidian, `obsidian://` | Link |
+| Endereço do próprio Obsidian, `obsidian://` | Quadrado com seta entrando |
 | Outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:` | Link na horizontal |
 | Link que abre um perfil da [Pesquisa nativa](README-pesquisa-nativa.md) | Lupa |
 | Site, com `http` ou `https` | O do próprio Obsidian |
@@ -295,7 +295,7 @@ Para ocultar os ícones do Prisma, use **Desativar os indicadores** no [menu da 
 Com `aparencia-modificada: verdadeiro`, como na nota criada pelo Prisma, ele ajusta três detalhes do Obsidian:
 
 - **Cor de destaque:** o texto sobre a cor de destaque fica claro ou escuro conforme ela, para ser sempre legível.
-- **Ícone de expandir:** o ícone que abre a nota de um trecho incorporado fica alinhado com a primeira linha dele.
+- **Ícone de expandir:** o ícone que abre a nota de um trecho incorporado fica centralizado na altura da primeira linha dele, seja título ou texto.
 - **Obsidian Sync em português:** o estado da sincronização aparece em português, como **Sincronização: Completa**, no botão, na dica e no menu.
 
 Para voltar ao original, use **Desativar a aparência modificada** no [menu da barra de status](#prisma-na-barra-de-status) ou escreva `aparencia-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma).
