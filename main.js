@@ -1,4 +1,5 @@
-const { Plugin, getIcon: stepIcon } = require('obsidian');
+const { Plugin, addIcon, getIcon: stepIcon } = require('obsidian');
+addIcon('prisma-url-global', '<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10.61 3.34H3V20.65H20.3V13.03M14.77 3.34H20.3V8.88M20.3 3.34 10.61 13.03"/></g>');
 const FOLDER_STEPS = [
   { label: 'Retroceder', icon: 'arrow-left', clicked: 'circle-arrow-left', ended: 'arrow-left-to-line' },
   { label: 'Prosseguir', icon: 'arrow-right', clicked: 'circle-arrow-right', ended: 'arrow-right-to-line' }
@@ -221,7 +222,7 @@ const SEARCH_OPTIONS = [
   { name: 'criar', action: 'create', label: 'Criar nova nota', icon: 'plus', optional: true },
   { name: 'voltar', action: 'back', label: 'Voltar', icon: 'chevron-left', optional: true },
   { name: 'avancar', action: 'forward', label: 'Avançar', icon: 'chevron-right', optional: true },
-  { name: 'url-global', action: 'access', label: 'Acessar a URL global', icon: 'square-arrow-out-up-left', optional: true },
+  { name: 'url-global', action: 'access', label: 'Acessar a URL global', icon: 'prisma-url-global', optional: true },
   ...[1, 2, 3, 4, 5, 6].flatMap(number => [
     { name: 'n' + number, action: 'n' + number, label: 'Nota ' + number, icon: 'file-text', optional: true },
     { name: 'u' + number, action: 'u' + number, label: 'URL ' + number, icon: 'globe', optional: true }
@@ -4478,7 +4479,7 @@ const PRISMA_ACCESS_COMMAND = 'Acessar a URL global';
 const PRISMA_ACCESS_RIBBON = 'Acessar';
 const PRISMA_CREATE_COMMAND = 'Criar nova nota';
 const PRISMA_CREATE_ICON = 'plus';
-const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
+const PRISMA_ACCESS_ICON = 'prisma-url-global';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const BARS_VIEWS = [['explorer', 'folder-closed', 'Explorador de arquivos'], ['bookmarks', 'bookmark', 'Marcadores'], ['search', 'search', 'Procurar'], ['daily', 'calendar-days', 'Nota Diária']];
 const BARS_STEPS = ['retroceder', 'prosseguir'];
