@@ -278,6 +278,7 @@ A partir do Obsidian 1.16 para celular, com a interface nativa ligada, as barras
 - **Barra de navegação:** Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar em todos os arquivos. Os botões que não cabem na largura da tela ficam no menu **•••**.
 - **Barra de edição**, acima do teclado: Comandos, Inserir boas-vindas, Inserir o relógio transparente e Inserir a pesquisa nativa. Depois seguem os botões que você já tinha, na mesma ordem. Vale também no tablet.
 - **Puxar para baixo:** **Prisma: Abrir a página inicial**. Este padrão entra uma vez em cada aparelho, com `interface-modificada` ligada, e a ação que você já tiver escolhido é mantida. Para mudar, abra as configurações do Obsidian e vá em **Interface**.
+- **Obsidian Sync no cabeçalho**, só em celulares Android: com o Sync conectado, o botão dele, com o estado da sincronização, fica no lugar do botão da barra lateral direita, antes dos três pontinhos, e sai de dentro dessa barra. Para abrir a barra direita, deslize o dedo da direita para a esquerda. Sem o Sync, o cabeçalho não muda.
 
 Em versões anteriores do Obsidian, a barra de navegação não aceita comandos, e na barra de edição o primeiro botão é a Paleta de comandos.
 
