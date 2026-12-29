@@ -3669,7 +3669,7 @@ function noteDate(properties, name = 'criado') {
 function options(source, configPath = '') {
   const raw = fields(source);
   const icon = (raw.icone || 'sol').toLowerCase();
-  if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon) && !getIcon(icon)) throw Error('Ícone inválido. Use nenhum, um ícone do Prisma, como sol, ou qualquer ícone do Obsidian, como heart.');
+  if (icon !== 'nenhum' && !Object.hasOwn(NATIVE_ICONS, icon) && !Object.hasOwn(DRAWINGS, icon) && !getIcon(icon)) throw Error('Ícone inválido. Insira um ícone da pesquisa nativa, um ícone embutido do Obsidian ou uma das seguintes opções: sol, lua, leitura, edicao, cafe, cha, nota, URL, cofre, relogio, limpar ou nenhum.');
   const insets = /^([0-3])(?:-([0-3]))?$/.exec(raw.recuo ?? '0');
   if (!insets) throw Error('Use recuo de 0 a 3 ou um par como recuo: 0-1.');
   const inset = Number(insets[1]), tightInset = Number(insets[2] ?? insets[1]);
