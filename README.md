@@ -240,18 +240,22 @@ Um link para um endereço `obsidian://` escrito em uma nota, como `[Nova nota](o
 
 No computador, o Prisma organiza as duas barras à esquerda:
 
-- **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores e Procurar. Essa ordem é fixa. As abas de outros plugins vêm depois.
+- **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores e Procurar. As abas de outros plugins vêm depois.
 - **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Prisma, que vem oculto, Inserir a pesquisa nativa, Inserir boas-vindas, Inserir o relógio transparente, copiadores, posicionamento, trancar e Criar nova nota. Os outros botões do Obsidian e dos plugins vêm depois.
 
 A ordem da barra lateral entra uma vez, também para quem já usava o Prisma. Depois, vale a sua: arraste os botões para onde quiser. Ela fica guardada no Obsidian, em cada aparelho, fora da nota Prisma e sem `data.json`.
 
 Alguns botões da barra lateral vêm ocultos: Explorador de arquivos, Marcadores e Procurar, que ficam depois de Criar nova nota, além de Retroceder e Prosseguir, no fim, e de Prisma, logo acima da Pesquisa nativa. Para exibir, clique com o botão direito em um espaço vazio da barra lateral e marque os que quiser. O botão da nota de hoje do Obsidian também fica oculto e sai desse menu, porque a Nota Diária já está na barra superior.
 
+Com o Prisma [destrancado](#trancar), a barra superior é sua para arrumar: arraste os botões para mudar a ordem e acrescente abas de outros painéis, arrastando-as para lá. Os seis botões do Prisma não saem da barra nem vão para outra janela; as abas que você acrescentou podem sair. Com o Prisma trancado, a barra não muda, e os cliques continuam funcionando. A ordem fica guardada em cada aparelho.
+
+**Procurar** abre a pesquisa do Obsidian sempre na barra lateral direita, e o clique seguinte recolhe essa barra. O comando, o atalho e o clique em uma etiqueta também abrem a pesquisa na direita. Os Marcadores continuam na esquerda. No celular vale o mesmo para o botão Procurar da barra de navegação.
+
 O explorador de arquivos não aparece na barra superior. Para abri-lo com um clique, marque **Explorador de arquivos** na barra lateral, como acima.
 
 Com a barra lateral esquerda recolhida, o Obsidian esconde também a barra superior. Os atalhos e os comandos continuam funcionando.
 
-Para voltar às barras de antes, use `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). As barras voltam a como eram, e o Prisma deixa visíveis só dois botões na barra lateral: Prisma e Trancar. A organização da barra lateral nova fica guardada para quando você ligar de novo.
+Para voltar às barras de antes, use `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). As barras voltam a como eram, a pesquisa do Obsidian volta para a barra esquerda, se foi o Prisma que a mudou de lado, e o Prisma deixa visíveis só dois botões na barra lateral: Prisma e Trancar. A organização da barra lateral nova fica guardada para quando você ligar de novo.
 
 ### Botões da barra lateral
 
@@ -275,7 +279,7 @@ A escolha de exibir ou ocultar cada botão também é mantida ao atualizar o plu
 
 A partir do Obsidian 1.16 para celular, com a interface nativa ligada, as barras aceitam comandos. O Prisma define:
 
-- **Barra de navegação:** Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar em todos os arquivos. Os botões que não cabem na largura da tela ficam no menu **•••**.
+- **Barra de navegação:** Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar em todos os arquivos. Os botões que não cabem na largura da tela ficam no menu **•••**. Procurar abre a pesquisa na barra lateral direita.
 - **Barra de edição**, acima do teclado: Comandos, Inserir boas-vindas, Inserir o relógio transparente e Inserir a pesquisa nativa. Depois seguem os botões que você já tinha, na mesma ordem. Vale também no tablet.
 - **Puxar para baixo:** **Prisma: Abrir a página inicial**. Este padrão entra uma vez em cada aparelho, com `interface-modificada` ligada, e a ação que você já tiver escolhido é mantida. Para mudar, abra as configurações do Obsidian e vá em **Interface**.
 - **Obsidian Sync no cabeçalho**, só em celulares Android: com o Sync conectado, o botão dele, com o estado da sincronização, fica no lugar do botão da barra lateral direita, antes dos três pontinhos, e sai de dentro dessa barra. Para abrir a barra direita, deslize o dedo da direita para a esquerda. Sem o Sync, o cabeçalho não muda.
@@ -349,7 +353,7 @@ O botão com o cadeado, na barra lateral, tranca ou destranca. Trancar impede mu
 | Botão | `trancar` | O que faz |
 | --- | --- | --- |
 | Destrancado, com o cadeado aberto | `falso` | Tudo pode ser editado. É o padrão, também sem o campo ou sem uma nota marcada |
-| Trancado, com o cadeado fechado | `verdadeiro` | Impede editar e apagar os outros elementos no editor |
+| Trancado, com o cadeado fechado | `verdadeiro` | Impede editar e apagar os outros elementos no editor e mudar a [barra superior](#barras-no-computador) do computador |
 
 O botão acompanha também o que você mudar direto na nota. O comando **Prisma: Trancar/Destrancar** faz o mesmo e aceita um atalho. Trancado:
 

@@ -771,6 +771,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
   const nativeViews = { bookmarks: ['bookmarks', 'Marcadores'], explorer: ['file-explorer', 'Explorador de arquivos'], search: ['search', 'Procurar'] };
   if (nativeViews[action]) {
     const [type, label] = nativeViews[action];
+    if (action === 'search' && await module.exports.nativeTools.toggleSearch?.()) return;
     try {
       const leaf = app.workspace.getLeavesOfType(type)[0] || await app.workspace.ensureSideLeaf(type, 'left', { active: true, reveal: true });
       await app.workspace.revealLeaf(leaf);
@@ -4330,7 +4331,13 @@ const PRISMA_ACCESS_ICON = 'square-arrow-out-up-left';
 const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const BARS_VIEWS = [['explorer', 'folder-closed', 'Explorador de arquivos'], ['bookmarks', 'bookmark', 'Marcadores'], ['search', 'search', 'Procurar']];
 const BARS_STEPS = ['retroceder', 'prosseguir'];
-const BARS_TABS = ['bookmarks', 'search'];
+const BARS_TAB = 'tab:';
+const BARS_DRAG = 5;
+const BARS_HIDDEN = ['file-explorer', 'bookmarks', 'search'];
+const BARS_ORDER = 'sequence';
+const BARS_LOCKED_COMMANDS = ['workspace:close', 'workspace:move-to-new-window'];
+const SEARCH_VIEW = 'search';
+const SEARCH_COMMAND = 'global-search:open';
 const PRISMA_LANGUAGE = 'prisma';
 const PRISMA_FIELDS = ['pagina-inicial', 'favorito', 'url-global'];
 const PRISMA_LINK_FIELDS = ['url-global', 'acao'];
@@ -5213,6 +5220,101 @@ class ElementControls extends ElementComponent {
   onunload() { this.running = false; this.cancelPosition(); this.hideAll(); this.copiers.clear(); this.documents.clear(); this.app.mobileNavbar?.ribbonMenuItemEl?.classList.remove('prisma-position-ribbon'); }
 }
 
+class SearchPane {
+  constructor(plugin) {
+    this.plugin = plugin; this.app = plugin.app; this.pressing = false;
+  }
+  start() {
+    const { plugin, app: { workspace } } = this;
+    this.watchOpening();
+    SearchPlugin.nativeTools.toggleSearch = () => this.toggle();
+    plugin.register(() => { delete SearchPlugin.nativeTools.toggleSearch; });
+    plugin.registerEvent(workspace.on('layout-change', () => this.sync()));
+    this.sync();
+  }
+  enabled(id) { return !!this.app.internalPlugins?.getEnabledPluginById?.(id); }
+  get active() { return this.plugin.interfaceActive() && this.enabled('global-search'); }
+  leaves(split, type = SEARCH_VIEW) { return this.app.workspace.getLeavesOfType(type).filter(leaf => leaf.getRoot() === split); }
+  shows(leaf, split) { return !!leaf && !split.collapsed && leaf.parent?.children?.[leaf.parent.currentTab] === leaf; }
+  get visible() {
+    const { rightSplit } = this.app.workspace;
+    return this.leaves(rightSplit).some(leaf => this.shows(leaf, rightSplit));
+  }
+  press() {
+    this.pressing = true;
+    setTimeout(() => { this.pressing = false; }, 0);
+  }
+  watchOpening() {
+    const { workspace } = this.app, pane = this, original = workspace.ensureSideLeaf;
+    if (typeof original !== 'function') return;
+    const own = Object.hasOwn(workspace, 'ensureSideLeaf');
+    const ensure = function (type, side, options) {
+      return type === SEARCH_VIEW && pane.active ? pane.open(options) : original.apply(this, arguments);
+    };
+    workspace.ensureSideLeaf = ensure;
+    this.plugin.register(() => {
+      if (workspace.ensureSideLeaf !== ensure) return;
+      if (own) workspace.ensureSideLeaf = original; else delete workspace.ensureSideLeaf;
+    });
+  }
+  async open({ active, reveal = true, state } = {}) {
+    const { workspace } = this.app, pressed = this.pressing;
+    this.pressing = false;
+    this.sync();
+    if (pressed && this.visible) {
+      workspace.rightSplit.collapse();
+      return this.leaves(workspace.rightSplit)[0];
+    }
+    let [leaf] = this.leaves(workspace.rightSplit);
+    if (!leaf) {
+      leaf = workspace.getRightLeaf(false);
+      if (!this.plugin.readBarsStorage(SEARCH_VIEW)) this.plugin.writeBarsStorage(SEARCH_VIEW, { index: -1 });
+    }
+    if (active || reveal) await leaf.loadIfDeferred?.();
+    if (state || leaf.view.getViewType() !== SEARCH_VIEW) await leaf.setViewState({ type: SEARCH_VIEW, state });
+    if (reveal) await workspace.revealLeaf(leaf);
+    if (active) workspace.setActiveLeaf(leaf, { focus: true });
+    return leaf;
+  }
+  async toggle() {
+    if (!this.active) return false;
+    this.sync();
+    if (this.visible) { this.app.workspace.rightSplit.collapse(); return true; }
+    const leaf = await this.open({ active: true });
+    leaf.view.containerEl?.querySelector('input[type="search"], .search-input-container input')?.focus();
+    return true;
+  }
+  move(leaf, slot, index = -1) {
+    const { parent } = slot, { workspace } = this.app;
+    if (typeof leaf.parent?.removeChild !== 'function' || typeof parent?.insertChild !== 'function') { slot.detach(); return; }
+    leaf.parent.removeChild(leaf);
+    leaf.setDimension?.(null);
+    parent.insertChild(index, leaf);
+    slot.detach();
+    if (workspace.activeLeaf === leaf) {
+      const recent = workspace.getMostRecentLeaf(workspace.rootSplit);
+      if (recent) workspace.setActiveLeaf(recent, { focus: false });
+    }
+  }
+  sync() {
+    const { plugin, app: { workspace } } = this, { leftSplit, rightSplit } = workspace;
+    if (!workspace.layoutReady || !leftSplit || !rightSplit) return;
+    if (this.active) {
+      for (const leaf of this.leaves(leftSplit)) {
+        const { parent } = leaf, selected = parent.children[parent.currentTab] === leaf;
+        if (!plugin.readBarsStorage(SEARCH_VIEW)) plugin.writeBarsStorage(SEARCH_VIEW, { index: parent.children.indexOf(leaf) });
+        this.move(leaf, workspace.getRightLeaf(false));
+        const bookmarks = selected && this.leaves(leftSplit, 'bookmarks').find(other => other.parent === parent);
+        if (bookmarks) parent.selectTab?.(bookmarks);
+      }
+      return;
+    }
+    const placed = !plugin.interfaceActive() && plugin.readBarsStorage(SEARCH_VIEW);
+    if (!placed) return;
+    plugin.writeBarsStorage(SEARCH_VIEW, null);
+    for (const leaf of this.leaves(rightSplit)) this.move(leaf, workspace.getLeftLeaf(false), placed.index);
+  }
+}
 class ElementBars {
   constructor(plugin) {
     this.plugin = plugin; this.app = plugin.app;
@@ -5223,13 +5325,18 @@ class ElementBars {
       if (item?.hidden) { this.dailyItem = item; this.dailyButton = item.buttonEl; item.buttonEl = null; }
     };
     this.closeMenu = () => { if (this.dailyItem) this.dailyItem.buttonEl = this.dailyButton; this.dailyItem = this.dailyButton = null; };
-    this.hold = event => { if (BARS_TABS.includes(event.target.closest?.('.workspace-tab-header')?.getAttribute('data-type'))) { event.preventDefault(); event.stopPropagation(); } };
+    this.watchEdits();
   }
   start() {
     this.ready = true;
     if (this.active) this.show();
     this.plugin.initializeRibbon();
-    this.plugin.registerEvent(this.app.workspace.on('layout-change', () => this.arrange()));
+    const { plugin, app: { workspace, internalPlugins } } = this;
+    plugin.registerEvent(workspace.on('layout-change', () => this.arrange()));
+    for (const event of ['resize', 'active-leaf-change']) plugin.registerEvent(workspace.on(event, () => this.syncViews()));
+    const changed = internalPlugins?.on?.('change', () => this.arrange());
+    if (changed) plugin.registerEvent(changed);
+    this.guardCommands();
   }
   setActive(active) {
     if (active === this.active) return;
@@ -5256,7 +5363,9 @@ class ElementBars {
         const button = this.button(step.icon, () => { clickFolderStep(button, index); return plugin.openFolderStep(index, button.ownerDocument); }, step.label);
         setFolderNavigationState(button, index, false);
         return [BARS_STEPS[index], button];
-      })
+      }),
+      ['marcadores', this.button('bookmark', () => this.openBookmarks(), 'Marcadores')],
+      ['procurar', this.button('search', () => this.open('search'), 'Procurar')]
     ]);
     this.ribbonHost = this.app.workspace.leftRibbon?.containerEl;
     this.ribbonHost?.addEventListener('contextmenu', this.openMenu, true);
@@ -5292,6 +5401,7 @@ class ElementBars {
     this.active = false;
   }
   clear() {
+    this.stopDrag?.();
     for (const button of this.buttons?.values() || []) button.remove();
     this.buttons = null;
     for (const header of this.moved) header.style.order = '';
@@ -5309,7 +5419,8 @@ class ElementBars {
     const button = createDiv({ cls: 'clickable-icon prisma-bar-action' });
     require('obsidian').setIcon(button, icon);
     if (label) this.label(button, label);
-    button.addEventListener('click', () => run());
+    button.addEventListener('click', () => { if (this.dropped !== button) run(); });
+    button.addEventListener('pointerdown', event => this.drag(event, button));
     return button;
   }
   label(button, label) {
@@ -5329,29 +5440,168 @@ class ElementBars {
   }
   leaveHost() {
     this.host?.classList.remove('prisma-bars');
-    this.host?.removeEventListener('dragstart', this.hold, true);
+    this.releaseHost?.(); this.releaseHost = null;
     this.host = null;
   }
+  get locked() { return !!this.active && !!this.plugin.controls?.locked; }
+  get search() { return this.plugin.searchPane; }
+  async openBookmarks() {
+    const { workspace } = this.app;
+    try {
+      let [leaf] = this.search.leaves(workspace.leftSplit, 'bookmarks');
+      if (!leaf) {
+        leaf = workspace.getLeftLeaf(false);
+        await leaf.setViewState({ type: 'bookmarks' });
+      }
+      await workspace.revealLeaf(leaf);
+      workspace.setActiveLeaf(leaf, { focus: true });
+    } catch (error) { new ElementNotice(prismaMessage(error.message)); }
+  }
+  syncViews() {
+    if (!this.buttons) return;
+    const { search } = this, { leftSplit } = this.app.workspace;
+    const views = [['marcadores', 'bookmarks', () => search.leaves(leftSplit, 'bookmarks').some(leaf => search.shows(leaf, leftSplit))], ['procurar', 'global-search', () => search.visible]];
+    for (const [name, id, visible] of views) {
+      const button = this.buttons.get(name);
+      button.style.display = search.enabled(id) ? '' : 'none';
+      button.classList.toggle('is-active', visible());
+    }
+  }
+  keepGroup() {
+    const { workspace } = this.app;
+    if (!workspace.layoutReady || workspace.leftSplit?.children?.length !== 0 || !this.search.enabled('bookmarks')) return;
+    workspace.getLeftLeaf(false)?.setViewState({ type: 'bookmarks' });
+  }
+  sequence(tabs) {
+    const names = [...this.buttons.keys()], saved = this.plugin.readBarsStorage(BARS_ORDER);
+    const order = Array.isArray(saved) ? saved.filter(name => typeof name === 'string') : [];
+    names.forEach((name, index) => { if (!order.includes(name)) order.splice(index ? order.indexOf(names[index - 1]) + 1 : 0, 0, name); });
+    const waiting = [...tabs], shown = [];
+    for (const name of order) {
+      if (!name.startsWith(BARS_TAB)) {
+        const button = this.buttons.get(name);
+        if (button && button.style.display !== 'none' && !shown.some(([, element]) => element === button)) shown.push([name, button]);
+        continue;
+      }
+      const index = waiting.findIndex(header => this.tabName(header) === name);
+      if (index >= 0) shown.push([name, waiting.splice(index, 1)[0]]);
+    }
+    return [...shown, ...waiting.map(header => [this.tabName(header), header])];
+  }
+  tabName(header) { return BARS_TAB + header.getAttribute('data-type'); }
   arrange() {
     if (!this.active || !this.buttons) return;
+    this.keepGroup();
     const group = this.group();
     if (!group) return;
     const host = group.tabHeaderContainerEl;
     if (this.host !== host) {
       this.leaveHost();
       this.host = host;
-      host.addEventListener('dragstart', this.hold, true);
+      this.watchTabs(host);
     }
     host.classList.add('prisma-bars');
-    const buttons = [...this.buttons.values()], tabs = group.children.map(leaf => leaf.tabHeaderEl).filter(Boolean);
-    for (const button of buttons) if (button.parentElement !== host) host.append(button);
+    this.syncViews();
+    const tabs = group.children.map(leaf => leaf.tabHeaderEl).filter(header => header && !BARS_HIDDEN.includes(header.getAttribute('data-type')));
+    for (const button of this.buttons.values()) if (button.parentElement !== host) host.append(button);
     for (const header of this.moved) if (!tabs.includes(header)) { header.style.order = ''; this.moved.delete(header); }
-    const rank = header => (BARS_TABS.indexOf(header.getAttribute('data-type')) + 1 || BARS_TABS.length + 1);
-    tabs.sort((a, b) => rank(a) - rank(b));
     for (const header of tabs) this.moved.add(header);
-    [...buttons, ...tabs].forEach((element, index) => {
+    this.shown = this.sequence(tabs);
+    this.paint(this.shown);
+  }
+  paint(shown) {
+    shown.forEach(([, element], index) => {
       if (element.style.order !== String(index + 1)) element.style.order = String(index + 1);
     });
+  }
+  moveTo(element, x) {
+    const entry = this.shown.find(([, other]) => other === element);
+    const others = this.shown.filter(other => other !== entry);
+    const index = others.filter(([, other]) => { const { left, width } = other.getBoundingClientRect(); return left + width / 2 < x; }).length;
+    others.splice(index, 0, entry);
+    return others;
+  }
+  save(shown) {
+    const names = shown.map(([name]) => name), saved = this.plugin.readBarsStorage(BARS_ORDER);
+    const previous = [...Array.isArray(saved) ? saved : [], ...this.buttons.keys()];
+    previous.forEach((name, index) => { if (!names.includes(name)) names.splice(names.indexOf(previous[index - 1]) + 1, 0, name); });
+    this.plugin.writeBarsStorage(BARS_ORDER, names);
+    this.arrange();
+  }
+  watchTabs(host) {
+    const tabOf = event => event.target.closest?.('.workspace-tab-header');
+    const refuse = event => { if (this.locked && tabOf(event)) { event.preventDefault(); event.stopPropagation(); } };
+    const close = event => { if (event.type === 'auxclick' || event.target.closest?.('.workspace-tab-header-inner-close-button')) refuse(event); };
+    const drop = event => {
+      const tab = this.draggedTab;
+      if (!tab) return;
+      const x = event.clientX;
+      host.win.setTimeout(() => {
+        if (this.host !== host) return;
+        this.arrange();
+        if (this.shown.some(([, element]) => element === tab)) this.save(this.moveTo(tab, x));
+      }, 0);
+    };
+    const events = { dragstart: refuse, contextmenu: refuse, auxclick: close, click: close, drop };
+    for (const [name, listener] of Object.entries(events)) host.addEventListener(name, listener, true);
+    this.releaseHost = () => { for (const [name, listener] of Object.entries(events)) host.removeEventListener(name, listener, true); };
+  }
+  watchEdits() {
+    const { workspace } = this.app;
+    const start = event => { this.draggedTab = event.target.closest?.('.workspace-tab-header') || null; };
+    const end = () => { this.draggedTab = null; };
+    const over = event => {
+      if (!this.draggedTab || !this.locked) return;
+      if (![workspace.leftSplit?.containerEl, workspace.leftSidebarToggleButtonEl].some(element => element?.contains(event.target))) return;
+      event.stopImmediatePropagation();
+      this.app.dragManager?.hideOverlay?.();
+    };
+    const events = { dragstart: start, dragend: end, dragover: over, dragenter: over, drop: over };
+    for (const [name, listener] of Object.entries(events)) window.addEventListener(name, listener, true);
+    this.plugin.register(() => { for (const [name, listener] of Object.entries(events)) window.removeEventListener(name, listener, true); });
+  }
+  guardCommands() {
+    for (const id of BARS_LOCKED_COMMANDS) {
+      const command = this.app.commands?.commands?.[id], original = command?.checkCallback;
+      if (typeof original !== 'function') continue;
+      const guarded = checking => {
+        const { workspace } = this.app, group = this.locked && this.group();
+        return group && workspace.activeLeaf?.parent === group ? true : original.call(command, checking);
+      };
+      command.checkCallback = guarded;
+      this.plugin.register(() => { if (command.checkCallback === guarded) command.checkCallback = original; });
+    }
+  }
+  drag(event, button) {
+    this.dropped = null;
+    if (event.button !== 0 || this.locked) return;
+    const { win } = button, start = event.clientX;
+    let shown = null;
+    const move = event => {
+      if (!shown && Math.abs(event.clientX - start) < BARS_DRAG) return;
+      if (!shown) button.classList.add('prisma-bar-dragging');
+      shown = this.moveTo(button, event.clientX);
+      this.paint(shown);
+    };
+    const stop = save => {
+      win.removeEventListener('pointermove', move);
+      win.removeEventListener('pointerup', up);
+      win.removeEventListener('pointercancel', cancel);
+      win.removeEventListener('keydown', key, true);
+      button.classList.remove('prisma-bar-dragging');
+      this.stopDrag = null;
+      if (!shown) return;
+      this.dropped = button;
+      win.setTimeout(() => { if (this.dropped === button) this.dropped = null; }, 0);
+      if (save) this.save(shown); else this.arrange();
+    };
+    const up = () => stop(true), cancel = () => stop(false);
+    const key = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); stop(false); } };
+    this.stopDrag = cancel;
+    win.addEventListener('pointermove', move);
+    win.addEventListener('pointerup', up);
+    win.addEventListener('pointercancel', cancel);
+    win.addEventListener('keydown', key, true);
   }
 }
 module.exports = class Prisma extends Plugin {
@@ -5441,6 +5691,7 @@ module.exports = class Prisma extends Plugin {
       if (config.page || this.conflictReady) {
         this.bars?.setActive(config[PRISMA_BARS_FIELD]);
         this.arrangeMobile(config[PRISMA_BARS_FIELD]);
+        this.searchPane.sync();
       }
     } catch (_) {}
   }
@@ -6454,7 +6705,11 @@ module.exports = class Prisma extends Plugin {
     const page = this.manifest.id + ':abrir-pagina-plugin';
     const restoreMore = typeof chrome.getNavbarMoreButton === 'function' ? replace(chrome, 'getNavbarMoreButton', original => (...args) => {
       if (!active) return original.apply(chrome, args);
-      const execute = id => active && id === page ? this.runPrismaPage(true) : commands.executeCommandById(id);
+      const execute = id => {
+        if (active && id === page) return this.runPrismaPage(true);
+        if (active && id === SEARCH_COMMAND) this.searchPane.press();
+        return commands.executeCommandById(id);
+      };
       const app = Object.create(this.app, { commands: { value: Object.create(commands, { executeCommandById: { value: execute } }) } });
       return original.apply(Object.create(chrome, { app: { value: app } }), args);
     }) : null;
@@ -6463,6 +6718,7 @@ module.exports = class Prisma extends Plugin {
         this.pressingPage = true;
         setTimeout(() => { this.pressingPage = false; }, 0);
       }
+      if (active && button === 'navbar:command:' + SEARCH_COMMAND) this.searchPane.press();
       return original.call(chrome.commands, button);
     }) : null;
     const syncing = () => active && this.usesSyncHeader();
@@ -6548,6 +6804,7 @@ module.exports = class Prisma extends Plugin {
     if (this.prefersBeta()) return;
     if (!require('obsidian').Platform?.isMobile) { this.bars = new ElementBars(this); this.register(() => this.bars.unload()); }
     else this.mobileInterfaceOff = this.readBarsStorage('state') === 'falso';
+    this.searchPane = new SearchPane(this);
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', callback: () => this.runPrismaPage() });
@@ -6620,6 +6877,7 @@ module.exports = class Prisma extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.navigationReady = true;
       this.refreshPrismaPage();
+      this.searchPane.start();
       if (this.bars) this.bars.start(); else this.initializeRibbon();
       this.mobileReady = true; this.initializeNativeNavbar(); this.initializeHotkeyOrder();
       this.updateNavigation();
