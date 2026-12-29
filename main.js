@@ -303,7 +303,7 @@ function fitWelcomeLabels(root) {
   const blocks = [...rendered.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].filter(node => !node.parentElement.closest('p, h1, h2, h3, h4, h5, h6'));
   let requiredWidth = 0;
   for (const label of blocks.length ? blocks : [rendered]) {
-    const links = [...label.querySelectorAll('a.pn-search-link, a.external-link')];
+    const links = [...label.querySelectorAll(root.ownerDocument.body.classList.contains('prisma-indicators') ? 'a.pn-search-link, a.external-link, a.internal-link' : 'a.external-link')];
     const icons = links.reduce((sum, link) => sum + (Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(link).fontSize) || 16) * .85 + 3, 0);
     const maximum = Math.max(0, width - 2 * icons - 2);
     const walker = root.ownerDocument.createTreeWalker(label, 4), parts = [];
@@ -571,9 +571,10 @@ function displayedHeading(markdown) {
   for (const token of referenceTokens(markdown).filter(token => !token.embed).reverse()) markdown = markdown.slice(0, token.from) + referenceTitle(token.target, null) + markdown.slice(token.to);
   return normalize(plainText(markdown.replace(/\[\[([^\]]+)\]\]/g, (_, value) => value.includes('|') ? value.slice(value.indexOf('|') + 1) : value))).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
+const BUTTON_ACTION = /^acao-\d$/;
 function navigationTarget(source, field) {
-  let target = (['url-global', 'acao'].includes(field) ? ProfileSettings.fields(source, [field]) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
-  const missingMessage = /^[nu][1-6]$/.test(field) ? 'Configure o campo ' + field + '.' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
+  let target = (['url-global', 'acao'].includes(field) || BUTTON_ACTION.test(field) ? ProfileSettings.fields(source, [field]) : configFields(source))[field] || (field === 'favorito' ? DEFAULT_FAVORITE : '');
+  const missingMessage = /^[nu][1-6]$/.test(field) || BUTTON_ACTION.test(field) ? 'Configure o campo ' + field + '.' : field === 'favorito' ? 'Favorito não configurado' : 'Página inicial não configurada';
   if (!target) throw new Error(missingMessage);
   const wiki = target.match(/^\[\[([^]+)\]\]$/);
   const markdown = target.match(/^\[[^\]]*\]\(([^]+)\)$/);
@@ -583,7 +584,7 @@ function navigationTarget(source, field) {
   if (/^\/\//.test(target)) target = 'https:' + target;
   const scheme = target.match(/^([a-z][a-z\d+.-]*):/i)?.[1].toLowerCase();
   if (field === 'favorito' && ['javascript', 'data', 'vbscript'].includes(scheme)) throw new Error('Use uma nota, link ou comando do Obsidian no Favorito.');
-  const linkField = ['url-global', 'acao', 'pagina-inicial'].includes(field), unusable = scheme && (scheme.length === 1 || ['javascript', 'data', 'vbscript', 'comando'].includes(scheme) || /^[^:]+:(?:\s|$)/.test(target));
+  const linkField = ['url-global', 'acao', 'pagina-inicial'].includes(field) || BUTTON_ACTION.test(field), unusable = scheme && (scheme.length === 1 || ['javascript', 'data', 'vbscript', 'comando'].includes(scheme) || /^[^:]+:(?:\s|$)/.test(target));
   if (field === 'url-global' && (!scheme || unusable)) throw new Error('O campo url-global: aceita somente link externo com protocolo, como https:// ou obsidian://.');
   if (linkField && unusable) throw new Error('Use um link interno ou um endereço com protocolo, como https:// ou obsidian://, em ' + field + ':.');
   if (!linkField && field !== 'favorito' && scheme && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('Use um link interno ou um endereço http, https, mailto ou obsidian em ' + field + ':.');
@@ -736,7 +737,7 @@ async function openAction(app, action, source, sourcePath, external = target => 
         !app.commands.executeCommandById('prisma:acessar')) throw new Error('Comando Prisma: Acessar a URL global indisponível.');
     return;
   }
-  if (['home', 'favorite', 'url-global', 'acao'].includes(action) || /^[nu][1-6]$/.test(action)) {
+  if (['home', 'favorite', 'url-global', 'acao'].includes(action) || /^[nu][1-6]$/.test(action) || BUTTON_ACTION.test(action)) {
     const home = navigationTarget(source, action === 'home' ? 'pagina-inicial' : action === 'favorite' ? 'favorito' : action);
     if (action === 'favorite' && /^comando:/i.test(home.target)) {
       if (!app.commands.executeCommandById(home.target.slice('comando:'.length).trim())) throw new Error('Comando do Favorito não encontrado.');
@@ -3259,6 +3260,52 @@ function installUriLinks(plugin) {
     update(update) { this.decorations = matcher.updateDeco(update, this.decorations); }
   }, { decorations: value => value.decorations })));
 }
+function installInternalLinks(plugin) {
+  if (!editorLivePreviewField) return;
+  const { Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
+  const { syntaxTree } = require('@codemirror/language');
+  class IndicatorWidget extends WidgetType {
+    eq() { return true; }
+    toDOM(view) {
+      const indicator = view.dom.ownerDocument.createElement('span');
+      indicator.className = 'prisma-link-indicator';
+      indicator.setAttribute('aria-hidden', 'true');
+      return indicator;
+    }
+  }
+  const indicator = Decoration.widget({ widget: new IndicatorWidget() });
+  const shown = state => !!plugin.controls?.plugin.indicators && !!state.field(editorLivePreviewField, false);
+  const build = view => {
+    const { state } = view;
+    if (!shown(state)) return Decoration.none;
+    const ends = new Set(), tree = syntaxTree(state);
+    for (const { from, to } of view.visibleRanges) {
+      let embedded = false, image = false, target = null;
+      tree.iterate({ from: state.doc.lineAt(from).from, to: state.doc.lineAt(to).to, enter: node => {
+        const { name } = node;
+        if (/comment|math|codeblock|inline-code|frontmatter|footref|barelink|footnote/.test(name)) return;
+        if (/formatting-link-start/.test(name)) embedded = /formatting-embed/.test(name);
+        else if (/formatting-link-end/.test(name)) { if (!embedded) ends.add(node.to); }
+        else if (/formatting-link-string/.test(name)) {
+          if (state.sliceDoc(node.from, node.to) === '(') { target = null; return; }
+          if (target && !image && !/^<?(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) ends.add(node.to);
+          target = null;
+        } else if (/formatting-link(?:_|$)|formatting-image/.test(name)) image = /image/.test(name);
+        else if (/string_url/.test(name)) target = (target || '') + state.sliceDoc(node.from, node.to).trim();
+      } });
+    }
+    return Decoration.set([...ends].sort((a, b) => a - b).map(end => indicator.range(end)));
+  };
+  plugin.registerEditorExtension(ViewPlugin.fromClass(class {
+    constructor(view) { this.shown = shown(view.state); this.decorations = build(view); }
+    update(update) {
+      const active = shown(update.state);
+      if (!update.docChanged && !update.viewportChanged && this.shown === active && syntaxTree(update.startState) === syntaxTree(update.state)) return;
+      this.shown = active;
+      this.decorations = build(update.view);
+    }
+  }, { decorations: value => value.decorations }));
+}
 const OriginalSearchPlugin = module.exports;
 module.exports = class extends OriginalSearchPlugin {
   onload() {
@@ -3269,6 +3316,7 @@ module.exports = class extends OriginalSearchPlugin {
     installReferenceSuggestions(this);
     installReferenceEditor(this);
     installUriLinks(this);
+    installInternalLinks(this);
   }
   onunload() {
     for (const remote of [...(this.remoteSearches || [])]) remote.unload();
@@ -4334,10 +4382,33 @@ const PRISMA_STEP_RIBBONS = ['Voltar', 'Avançar'];
 const BARS_VIEWS = [['explorer', 'folder-closed', 'Explorador de arquivos'], ['bookmarks', 'bookmark', 'Marcadores'], ['search', 'search', 'Procurar']];
 const BARS_STEPS = ['retroceder', 'prosseguir'];
 const BARS_TAB = 'tab:';
+const BARS_BUTTON = 'botao-';
 const BARS_DRAG = 5;
 const BARS_HIDDEN = { left: ['file-explorer', 'bookmarks', 'search'], right: ['search'] };
 const BARS_ORDER = { left: 'sequence', right: 'right-sequence' };
 const BARS_LOCKED_COMMANDS = ['workspace:close', 'workspace:move-to-new-window'];
+const SYNC_PREFIX = 'Sincronização: ';
+const SYNC_STATES = {
+  'Fully synced': 'Completa',
+  'Connecting to server': 'Conectando ao servidor',
+  'Indexing...': 'Indexando...',
+  'Initializing...': 'Inicializando...',
+  'Uninitialized': 'Não inicializada',
+  'Paused': 'Pausada',
+  'Resumed': 'Retomada',
+  'Error': 'Erro'
+};
+const SYNC_ACTIONS = [
+  ['Uploading ', 'Enviando '],
+  ['Downloading ', 'Baixando '],
+  ['Computing hash ', 'Verificando '],
+  ['Comparing ', 'Comparando '],
+  ['Merging ', 'Mesclando '],
+  ['Renaming conflicted file ', 'Renomeando arquivo em conflito '],
+  ['Deleting remote file ', 'Excluindo arquivo remoto '],
+  ['Deleting remote folder ', 'Excluindo pasta remota '],
+  ['Deleting ', 'Excluindo ']
+];
 const SEARCH_VIEW = 'search';
 const SEARCH_COMMAND = 'global-search:open';
 const PRISMA_LANGUAGE = 'prisma';
@@ -4354,7 +4425,20 @@ const PRISMA_PROPERTIES_FIELD = 'propriedades';
 const PRISMA_NOTE_PROPERTIES = [PRISMA_TAG_FIELD, PRISMA_DATE_FIELD, PRISMA_MODIFIED_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD];
 const PRISMA_TAG_VALUE = /^(?!\d+$)[^\u2000-\u206F\u2E00-\u2E7F'!"#$%&()*+,.:;<=>?@^`{|}~[\]\\\s]+$/;
 const PRISMA_PASTE_FIELD = 'colagem-corretiva';
+const PRISMA_INDICATORS_FIELD = 'indicadores';
+const PRISMA_APPEARANCE_FIELD = 'aparencia-modificada';
 const PRISMA_BARS_FIELD = 'interface-modificada';
+const PRISMA_SWITCHES = [PRISMA_INDICATORS_FIELD, PRISMA_APPEARANCE_FIELD, PRISMA_BARS_FIELD];
+const PRISMA_SWITCH_LABELS = {
+  [PRISMA_INDICATORS_FIELD]: { verdadeiro: 'Indicadores ativados.', falso: 'Indicadores desativados.' },
+  [PRISMA_APPEARANCE_FIELD]: { verdadeiro: 'Aparência modificada ativada.', falso: 'Aparência modificada desativada.' }
+};
+const PRISMA_BUTTON_FIELDS = ['nome', 'icone', 'ativado', 'acao'];
+const PRISMA_BUTTON_HINTS = ['nome-N', 'icone-N', 'ativado-N', 'acao-N'];
+const PRISMA_BUTTON_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+const PRISMA_BUTTON_NAME = 30;
+const PRISMA_BUTTON_COMMAND = 'Apertar o botão ';
+const PRISMA_BUTTON_LINK = /^botao(\d)$/;
 const PRISMA_LOCK_FIELD = 'trancar';
 const PRISMA_LOCK_NOTICE = 10000;
 const PRISMA_STATE_NOTICE = 3000;
@@ -4367,12 +4451,13 @@ const PRISMA_MODIFIED_RETRY = 250;
 const PRISMA_MODIFIED_SAVE = 5000;
 const PRISMA_CURSOR_WAIT = 3000;
 const PRISMA_MOMENT_VALUE = /^(?:null|~|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)$/i;
-const PRISMA_BLOCK_FIELDS = [PRISMA_LOCK_FIELD, ...PRISMA_LAYOUT_FIELDS, PRISMA_MENU_FIELD, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_PASTE_FIELD, PRISMA_BARS_FIELD, ...PRISMA_FIELDS, 'acao'];
+const PRISMA_BLOCK_FIELDS = [PRISMA_LOCK_FIELD, ...PRISMA_LAYOUT_FIELDS, PRISMA_MENU_FIELD, PRISMA_PROPERTIES_FIELD, PRISMA_TAG_FIELD, PRISMA_COPY_FIELD, PRISMA_POSITION_FIELD, PRISMA_PASTE_FIELD, ...PRISMA_SWITCHES, ...PRISMA_FIELDS, 'acao'];
+const PRISMA_ELEMENT_FIELDS = [...PRISMA_BLOCK_FIELDS, ...PRISMA_BUTTON_NUMBERS.flatMap(number => prismaButtonFields(number))];
 const twoDigits = value => String(value).padStart(2, '0');
 const localDay = date => [date.getFullYear(), twoDigits(date.getMonth() + 1), twoDigits(date.getDate())].join('-');
 const localMoment = date => localDay(date) + 'T' + [date.getHours(), date.getMinutes()].map(twoDigits).join(':');
 const PRISMA_PAGE_NAMES = ['Prisma', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(number => 'Prisma-' + number)];
-const prismaPageSource = ({ [PRISMA_COPY_FIELD]: copy, [PRISMA_POSITION_FIELD]: position, [PRISMA_LOCK_FIELD]: lock, [PRISMA_BARS_FIELD]: modified = 'verdadeiro' }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\n' + PRISMA_LOCK_FIELD + ': ' + lock + '\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\nmenu: verdadeiro\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copy + '\nposicionar: ' + position + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_BARS_FIELD + ': ' + modified + '\npagina-inicial: [[Sumário]]\nfavorito: https://pedromx.com/pt-BR/obsidian\nurl-global: [Abrir navegador](https://pedromx.com/pagina-inicial)\nacao: https://community.obsidian.md/plugins/prisma\n```\n';
+const prismaPageSource = ({ [PRISMA_COPY_FIELD]: copy, [PRISMA_POSITION_FIELD]: position, [PRISMA_LOCK_FIELD]: lock, [PRISMA_INDICATORS_FIELD]: indicators = 'verdadeiro', [PRISMA_APPEARANCE_FIELD]: appearance = 'verdadeiro', [PRISMA_BARS_FIELD]: modified = 'verdadeiro' }, now = new Date()) => '---\ntags: configurar\ncriado: ' + localDay(now) + '\nmodificado: ' + localMoment(now) + '\ncopiar: 0\nposicionar: 0\nprisma: true\n---\n```prisma\n' + PRISMA_LOCK_FIELD + ': ' + lock + '\nrecuo: 0\nescala: 175%-150%\n' + PRISMA_CALENDAR_FIELD + ': nenhum\nmenu: verdadeiro\npropriedades: ' + PRISMA_NOTE_PROPERTIES.join(', ') + '\ntags: rascunho\ncopiar: ' + copy + '\nposicionar: ' + position + '\n' + PRISMA_PASTE_FIELD + ': verdadeiro\n' + PRISMA_INDICATORS_FIELD + ': ' + indicators + '\n' + PRISMA_APPEARANCE_FIELD + ': ' + appearance + '\n' + PRISMA_BARS_FIELD + ': ' + modified + '\npagina-inicial: [[Sumário]]\nfavorito: https://pedromx.com/pt-BR/obsidian\nurl-global: [Abrir navegador](https://pedromx.com/pagina-inicial)\nacao: https://community.obsidian.md/plugins/prisma\n```\n';
 const PRISMA_TOOLBAR_KEY = 'mobileToolbarOrder';
 const PRISMA_TOOLBAR_VERSION = 'prisma-unified-135';
 const PRISMA_DESTINATION_COMMANDS = [
@@ -4415,7 +4500,21 @@ const PRISMA_CONTROLS = {
 const POSITION_VALUE = /^(?:7|8|99|[1-6]000?|(?:0|9|[1-6]0?)(?:\.[0-9])?)$/;
 function positionLabel(value) { return POSITION_LABELS[value] || POSITION_CUSTOM.label; }
 const POSITION_TITLES = new Set([...Object.values(POSITION_STATES).map(state => state.label), ...Object.values(POSITION_LABELS)]);
-function prismaFields(source) { return ProfileSettings.fields(source, PRISMA_BLOCK_FIELDS); }
+function prismaFields(source) { return ProfileSettings.fields(source, PRISMA_ELEMENT_FIELDS, [...PRISMA_BLOCK_FIELDS, ...PRISMA_BUTTON_HINTS]); }
+function prismaButtonFields(number) { return PRISMA_BUTTON_FIELDS.map(field => field + '-' + number); }
+function prismaButton(fields, number) {
+  const names = prismaButtonFields(number);
+  if (!names.some(field => field in fields)) return null;
+  const [name, icon, hover, action] = names.map(field => ProfileSettings.alternativeText(fields[field]));
+  const refuse = field => { throw Error('Campo ' + field + ' inválido.'); };
+  if (!name || !icon) throw Error('O botão ' + number + ' precisa obrigatoriamente do nome e o ícone.');
+  if ([...name].length > PRISMA_BUTTON_NAME) refuse(names[0]);
+  const { getIcon } = require('obsidian');
+  if (!getIcon(icon)) refuse(names[1]);
+  if (hover && !getIcon(hover)) refuse(names[2]);
+  if (action) try { SearchPlugin.nativeTools.navigationTarget(names[3] + ': ' + action, names[3]); } catch (_) { refuse(names[3]); }
+  return { number, name, icon, hover: hover || icon };
+}
 function notePropertyNames(value) {
   const names = (value || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   if (!names.length || names.length === 1 && names[0] === 'nenhum') return [];
@@ -4445,10 +4544,11 @@ function prismaOptions(source, configPath = '') {
   if (tag && !PRISMA_TAG_VALUE.test(tag)) throw Error('Use em tags uma tag válida, sem espaços, como projeto ou projeto/ideia, ou nenhum.');
   notePropertyNames(fields[PRISMA_PROPERTIES_FIELD]);
   if (!['verdadeiro', 'falso'].includes((fields[PRISMA_PASTE_FIELD] ?? 'verdadeiro').toLowerCase())) throw Error('Use colagem-corretiva: verdadeiro ou colagem-corretiva: falso.');
-  if (!['verdadeiro', 'falso'].includes((fields[PRISMA_BARS_FIELD] ?? 'verdadeiro').toLowerCase())) throw Error('Use interface-modificada: verdadeiro ou interface-modificada: falso.');
+  for (const field of PRISMA_SWITCHES) if (!['verdadeiro', 'falso'].includes((fields[field] ?? 'verdadeiro').toLowerCase())) throw Error('Use ' + field + ': verdadeiro ou ' + field + ': falso.');
   if (!['verdadeiro', 'falso'].includes((fields[PRISMA_LOCK_FIELD] ?? 'falso').toLowerCase())) throw Error('Use trancar: verdadeiro ou trancar: falso.');
   const menu = (fields[PRISMA_MENU_FIELD] ?? 'verdadeiro').toLowerCase();
   if (!['verdadeiro', 'falso'].includes(menu)) throw Error('Use menu: verdadeiro ou menu: falso.');
+  for (const number of PRISMA_BUTTON_NUMBERS) prismaButton(fields, number);
   const layout = Object.fromEntries(PRISMA_LAYOUT_FIELDS.filter(field => field in fields).map(field => [field, fields[field]]));
   WelcomePlugin.nativeOptions(Object.entries(layout).map(([field, value]) => field + ': ' + value).join('\n'));
   return { source, configPath, layout, menu: menu === 'verdadeiro' };
@@ -4464,7 +4564,9 @@ function writePrismaValue(lines, first, last, field, value) {
     lines[first + index] = name + ': ' + value + eol;
     return last;
   }
-  let after = field === PRISMA_LOCK_FIELD ? first : last;
+  const position = PRISMA_SWITCHES.indexOf(field), below = position < 0 ? -1 : names.findIndex(name => PRISMA_SWITCHES.indexOf(name) > position);
+  const above = position < 0 || below >= 0 ? -1 : names.findLastIndex(name => PRISMA_SWITCHES.includes(name));
+  let after = field === PRISMA_LOCK_FIELD ? first : below >= 0 ? first + below : above >= 0 ? first + above + 1 : last;
   while (after > first && !lines[after - 1].trim()) after--;
   lines.splice(after, 0, field + ': ' + value + eol);
   return last + 1;
@@ -4851,6 +4953,7 @@ class ElementControls extends ElementComponent {
     for (const leaf of this.app.workspace.getLeavesOfType('markdown')) if (leaf.view.containerEl?.ownerDocument) docs.add(leaf.view.containerEl.ownerDocument);
     if (this.copyRibbon?.ownerDocument) docs.add(this.copyRibbon.ownerDocument);
     for (const doc of docs) this.watchDocument(doc);
+    this.plugin.paintSwitches();
     for (const [doc, state] of this.documents) {
       doc.querySelectorAll(PRISMA_PROPERTIES).forEach(updateProperty);
       const active = !external;
@@ -4866,6 +4969,7 @@ class ElementControls extends ElementComponent {
     if (!doc.body) return;
     const missing = !doc.body.classList.contains('prisma-elements');
     if (missing) doc.body.classList.add('prisma-elements');
+    this.plugin.paintSwitches(doc);
     const current = this.documents.get(doc);
     if (current) {
       if (!current.button.isConnected) doc.body.appendChild(current.button);
@@ -4900,6 +5004,7 @@ class ElementControls extends ElementComponent {
           if (record.type === 'attributes') {
             if (record.target === doc.body) {
               if (!doc.body.classList.contains('prisma-elements')) { doc.body.classList.add('prisma-elements'); this.markBlocks(doc.body); }
+              this.plugin.paintSwitches(doc);
               const active = !externalCopier(this.app);
               if (doc.body.classList.contains('prisma-copy-active') !== active) doc.body.classList.toggle('prisma-copy-active', active);
             } else if (record.target.matches?.('.cm-embed-block, .cm-preview-code-block, .el-pre, .block-language-pesquisa-nativa, .pn-box, .block-language-relogio-transparente, .relogio-transparente, .block-language-boas-vindas, .boas-vindas, .block-language-prisma, .edit-block-button, .code-block-flair')) this.markBlocks(record.target);
@@ -5577,6 +5682,72 @@ class SyncButtons {
     for (const host of [...this.entries.keys()]) this.remove(host);
   }
 }
+class SyncText {
+  constructor(app) { this.app = app; }
+  get syncPlugin() { return this.app.internalPlugins?.getPluginById?.('sync'); }
+  translate(status) {
+    if (typeof status !== 'string') return null;
+    if (Object.hasOwn(SYNC_STATES, status)) return SYNC_PREFIX + SYNC_STATES[status];
+    const action = SYNC_ACTIONS.find(([english]) => status.startsWith(english));
+    return action ? SYNC_PREFIX + action[1] + status.slice(action[0].length) : null;
+  }
+  set(active) {
+    if (active === !!this.active) return;
+    this.active = active;
+    if (!active) { this.stop(); return; }
+    this.patchMenu();
+    this.watch();
+    this.changed = this.app.internalPlugins?.on?.('change', () => this.watch());
+  }
+  patchMenu() {
+    const sync = this.syncPlugin?.instance;
+    if (typeof sync?.addStatusIconMenuItems !== 'function') return;
+    const own = Object.hasOwn(sync, 'addStatusIconMenuItems'), original = sync.addStatusIconMenuItems;
+    let translating = true;
+    const patched = (...args) => {
+      const result = original.apply(sync, args);
+      if (translating) this.translateMenu(args[0], sync.syncStatus);
+      return result;
+    };
+    sync.addStatusIconMenuItems = patched;
+    this.releaseMenu = () => {
+      translating = false;
+      if (sync.addStatusIconMenuItems !== patched) return;
+      if (own) sync.addStatusIconMenuItems = original; else delete sync.addStatusIconMenuItems;
+    };
+  }
+  translateMenu(menu, status) {
+    const text = this.translate(status);
+    if (!text || !Array.isArray(menu?.items)) return;
+    menu.items.find(entry => entry.section === 'status' && entry.titleEl?.textContent.includes(status))?.setTitle(text);
+  }
+  watch() {
+    const status = this.syncPlugin?.statusBarEl;
+    if (this.status === status) return;
+    this.observer?.disconnect();
+    this.observer = null;
+    this.status = status;
+    const Observer = status?.ownerDocument.defaultView?.MutationObserver;
+    if (!Observer) return;
+    this.observer = new Observer(() => this.translateTooltip());
+    this.observer.observe(status, { attributes: true, attributeFilter: ['aria-label'] });
+    this.translateTooltip();
+  }
+  translateTooltip() {
+    const text = this.translate(this.status.getAttribute('aria-label'));
+    if (text) elementTooltip(this.status, text, { placement: 'top' });
+  }
+  stop() {
+    if (this.changed) this.app.internalPlugins.offref(this.changed);
+    this.releaseMenu?.();
+    this.changed = this.releaseMenu = null;
+    this.observer?.disconnect();
+    this.observer = null;
+    const status = this.syncPlugin?.instance?.syncStatus, text = this.translate(status);
+    if (text && this.status?.getAttribute('aria-label') === text) elementTooltip(this.status, status, { placement: 'top' });
+    this.status = null;
+  }
+}
 class StatusMenu {
   constructor(bars) {
     this.bars = bars; this.plugin = bars.plugin;
@@ -5621,10 +5792,13 @@ class StatusMenu {
     });
     const state = controls.locked ? 'verdadeiro' : 'falso';
     add('status', LOCK_ACTIONS[state], controls.locked ? LOCK_ICONS.falso : LOCK_ICONS.verdadeiro, () => plugin.changePrismaControl(PRISMA_LOCK_FIELD, true));
+    add('status', COPY_TOGGLE, 'copy', () => plugin.changePrismaControl(PRISMA_COPY_FIELD, true));
+    add('status', POSITION_TOGGLE, 'mouse-pointer-2', () => plugin.changePrismaControl(PRISMA_POSITION_FIELD, true));
     add('info', 'Configurações do plugin', 'settings', () => plugin.openPrismaPage(true).catch(error => new ElementNotice(prismaMessage(error.message))));
-    add('global', COPY_TOGGLE, 'copy', () => plugin.changePrismaControl(PRISMA_COPY_FIELD, true));
-    add('global', POSITION_TOGGLE, 'mouse-pointer-2', () => plugin.changePrismaControl(PRISMA_POSITION_FIELD, true));
-    add('global', 'Desativar interface modificada', 'panels-top-left', () => plugin.disablePrismaInterface());
+    const toggle = (field, active, off, on, icon) => add('global', active ? off : on, icon, () => plugin.changePrismaSwitch(field, !active));
+    toggle(PRISMA_INDICATORS_FIELD, plugin.indicators, 'Desativar os indicadores', 'Ativar os indicadores', 'link');
+    toggle(PRISMA_APPEARANCE_FIELD, plugin.appearance, 'Desativar a aparência modificada', 'Ativar a aparência modificada', 'palette');
+    add('global', 'Desativar a interface modificada', 'panels-top-left', () => plugin.changePrismaSwitch(PRISMA_BARS_FIELD, false));
   }
 }
 class ElementBars {
@@ -5696,7 +5870,7 @@ class ElementBars {
     right.buttons.get('fechar').addEventListener('contextmenu', event => this.closeOption(event, () => this.closeRight()));
     this.statusMenu.show();
     this.syncPage();
-    this.arrange();
+    this.syncOwnButtons();
     plugin.updateNavigation();
   }
   restoreNative(items) {
@@ -5743,6 +5917,35 @@ class ElementBars {
     if (!button) return;
     this.left.label(button, 'Prisma');
     this.statusMenu.paint();
+  }
+  paintOwnButton(button, over) {
+    const own = this.plugin.buttons.find(({ number }) => BARS_BUTTON + number === button.dataset.prismaButton);
+    const icon = own && (over ? own.hover : own.icon);
+    if (!icon || button.dataset.prismaIcon === icon) return;
+    button.dataset.prismaIcon = icon;
+    require('obsidian').setIcon(button, icon);
+  }
+  syncOwnButtons() {
+    const { left, plugin } = this, previous = left.buttons;
+    if (!previous) return;
+    left.stopDrag?.();
+    const next = new Map([...previous].filter(([name]) => !name.startsWith(BARS_BUTTON)));
+    for (const { number, name, icon } of plugin.buttons) {
+      const key = BARS_BUTTON + number;
+      let button = previous.get(key);
+      if (!button) {
+        const created = button = left.button(icon, () => plugin.runButton(number));
+        created.dataset.prismaButton = key;
+        created.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') this.paintOwnButton(created, true); });
+        created.addEventListener('pointerleave', () => this.paintOwnButton(created, false));
+      }
+      left.label(button, name);
+      this.paintOwnButton(button, button.matches(':hover'));
+      next.set(key, button);
+    }
+    for (const [name, button] of previous) if (!next.has(name)) button.remove();
+    left.buttons = next;
+    this.arrange();
   }
   get locked() { return !!this.active && !!this.plugin.controls?.locked; }
   get search() { return this.plugin.searchPane; }
@@ -5886,8 +6089,19 @@ module.exports = class Prisma extends Plugin {
     }
     const paste = blocks.map(({ source }) => prismaLine(source, PRISMA_PASTE_FIELD)).find(Boolean);
     config[PRISMA_PASTE_FIELD] = !paste || (prismaValue(paste, PRISMA_PASTE_FIELD) || '').toLowerCase() !== 'falso';
-    const bars = blocks.map(({ source }) => prismaLine(source, PRISMA_BARS_FIELD)).find(Boolean);
-    config[PRISMA_BARS_FIELD] = !bars || (prismaValue(bars, PRISMA_BARS_FIELD) || '').toLowerCase() !== 'falso';
+    for (const field of PRISMA_SWITCHES) {
+      const line = blocks.map(({ source }) => prismaLine(source, field)).find(Boolean);
+      config[field] = !line || (prismaValue(line, field) || '').toLowerCase() !== 'falso';
+    }
+    config.buttons = PRISMA_BUTTON_NUMBERS.flatMap(number => {
+      const names = prismaButtonFields(number);
+      for (const { source, path } of blocks) {
+        const lines = names.map(field => prismaLine(source, field));
+        if (!lines.some(Boolean)) continue;
+        try { return [{ ...prismaButton(ProfileSettings.fields(lines.filter(Boolean).join('\n'), names), number), line: lines.at(-1) || '', path }]; } catch (_) { return []; }
+      }
+      return [];
+    });
     return config;
   }
   async refreshPrismaConfig(clicked = false) {
@@ -5898,6 +6112,8 @@ module.exports = class Prisma extends Plugin {
       this.configPaths = config.paths;
       this.controls?.applyConfig(config, clicked);
       if (config.page || this.conflictReady) {
+        this.applySwitches(config[PRISMA_INDICATORS_FIELD], config[PRISMA_APPEARANCE_FIELD]);
+        this.updateButtons(config.buttons);
         this.bars?.setActive(config[PRISMA_BARS_FIELD]);
         this.arrangeMobile(config[PRISMA_BARS_FIELD]);
         this.searchPane.sync();
@@ -5929,14 +6145,78 @@ module.exports = class Prisma extends Plugin {
     }).catch(error => { new ElementNotice(prismaMessage(error.message)); });
     return this.controlChange;
   }
-  disablePrismaInterface() {
-    const choice = { [PRISMA_BARS_FIELD]: 'falso' };
+  paintSwitches(doc) {
+    const { containerEl, floatingSplit } = this.app.workspace;
+    const docs = doc ? [doc] : [containerEl?.ownerDocument, ...(floatingSplit?.children || []).map(({ containerEl }) => containerEl?.ownerDocument)];
+    for (const { body } of docs.filter(doc => doc?.body)) {
+      for (const [name, active] of [['prisma-indicators', this.indicators], ['prisma-appearance', this.appearance]]) if (body.classList.contains(name) !== active) body.classList.toggle(name, active);
+    }
+  }
+  clearSwitches() {
+    this.indicators = this.appearance = false;
+    this.paintSwitches();
+    this.syncText?.set(false);
+    const { workspace } = this.app;
+    window.setTimeout(() => workspace.trigger('css-change'));
+  }
+  startAppearance() {
+    this.syncText?.set(this.appearance);
+    this.app.workspace.trigger('css-change');
+  }
+  applySwitches(indicators, appearance) {
+    const { workspace } = this.app, linksChanged = this.indicators !== indicators, lookChanged = this.appearance !== appearance;
+    if (!linksChanged && !lookChanged) return;
+    this.indicators = indicators; this.appearance = appearance;
+    this.writeBarsStorage('indicators', indicators ? null : 'falso');
+    this.writeBarsStorage('appearance', appearance ? null : 'falso');
+    this.paintSwitches();
+    if (linksChanged) {
+      workspace.updateOptions?.();
+      for (const element of this.welcome?.elements || []) element.updateLayout?.();
+    }
+    if (lookChanged) this.startAppearance();
+  }
+  updateButtons(buttons) {
+    const state = JSON.stringify(buttons);
+    if (this.buttonState === state) return;
+    this.buttonState = state;
+    const previous = this.buttons;
+    this.buttons = buttons;
+    for (const { number } of previous) if (!buttons.some(button => button.number === number)) this.removeCommand(BARS_BUTTON + number);
+    for (const { number, icon } of buttons) {
+      const old = previous.find(button => button.number === number);
+      if (old?.icon !== icon) this.addCommand({ id: BARS_BUTTON + number, name: PRISMA_BUTTON_COMMAND + number, icon, callback: () => this.runButton(number) });
+    }
+    this.bars?.syncOwnButtons();
+    if (!this.mobileReady || !require('obsidian').Platform?.isMobile) return;
+    this.app.mobileToolbar?.update?.();
+    this.app.nativeChrome?.requestPost?.();
+  }
+  findButton(number) { return this.buttons.find(button => button.number === number); }
+  async pressLinkedButton(number) {
+    if (!this.refreshPrismaPage()) throw new Error('Marque uma nota com a caixa de seleção prisma.');
+    await this.refreshPrismaConfig();
+    if (!this.findButton(number)) throw new Error('Configure o botão ' + number + ' no elemento Prisma da nota marcada.');
+    return this.runButton(number);
+  }
+  async runButton(number) {
+    const button = this.findButton(number);
+    if (!button) return;
+    const field = prismaButtonFields(number).at(-1);
+    try {
+      if (!ProfileSettings.alternativeText(prismaValue(button.line, field))) throw new Error('Configure o campo ' + field + '.');
+      await this.refuseLinkCycle(this.prismaPage, field);
+      await SearchPlugin.nativeTools.openAction(this.app, field, button.line, button.path);
+    } catch (error) { new ElementNotice(prismaMessage(error.message)); }
+  }
+  changePrismaSwitch(field, active) {
+    const value = active ? 'verdadeiro' : 'falso', choice = { [field]: value };
     this.controlChange = this.controlChange.then(async () => {
       await this.whenNotesIndexed();
       let page = this.refreshPrismaPage();
       if (page) {
         const blocks = this.prismaBlocks(await this.readSavedNote(page), page.path);
-        const owner = blocks.find(block => prismaLine(block.source, PRISMA_BARS_FIELD)) || blocks[0];
+        const owner = blocks.find(block => prismaLine(block.source, field)) || blocks[0];
         if (!owner) throw new Error('Falta o elemento na nota ' + page.basename + '. Adicione-o para mudar esta opção.');
         await this.writePrismaFields(owner, choice);
       } else {
@@ -5946,7 +6226,11 @@ module.exports = class Prisma extends Plugin {
         new ElementNotice('A nota ' + page.basename + ' foi criada na raiz do cofre com a sua escolha.');
       }
       await this.refreshPrismaConfig(true);
-      new ElementNotice('Prisma: Interface modificada desativada. Para ativar de novo, use interface-modificada: verdadeiro na nota ' + page.basename + '.', PRISMA_LOCK_NOTICE);
+      const label = PRISMA_SWITCH_LABELS[field]?.[value];
+      if (label) {
+        this.controls.stateNotice?.hide();
+        this.controls.stateNotice = new ElementNotice('Prisma: ' + label, PRISMA_STATE_NOTICE);
+      } else new ElementNotice('Prisma: Interface modificada desativada. Para ativar de novo, use interface-modificada: verdadeiro na nota ' + page.basename + '.', PRISMA_LOCK_NOTICE);
     }).catch(error => { new ElementNotice(prismaMessage(error.message)); });
     return this.controlChange;
   }
@@ -6329,6 +6613,7 @@ module.exports = class Prisma extends Plugin {
   }
   linkedField(target) {
     const command = /^comando:\s*prisma:(.+)$/i.exec(target)?.[1].trim();
+    if (command?.startsWith(BARS_BUTTON)) return PRISMA_BUTTON_FIELDS.at(-1) + '-' + command.slice(BARS_BUTTON.length);
     if (command) return command === 'abrir-pagina-plugin' ? 'acao' : command === 'acessar' ? 'url-global' : command.startsWith('abrir-destino-') ? command.slice('abrir-destino-'.length) : null;
     let url;
     try { url = new URL(target); } catch (_) { return null; }
@@ -6336,14 +6621,16 @@ module.exports = class Prisma extends Plugin {
     const vault = url.searchParams.get('vault');
     if (vault && vault !== this.app.vault.getName()) return null;
     const name = [...url.searchParams.keys()].find(key => key !== 'action' && key !== 'vault') || 'acao';
-    return PRISMA_LINKS.get(name)?.field || name;
+    const button = PRISMA_BUTTON_LINK.exec(name);
+    return button ? PRISMA_BUTTON_FIELDS.at(-1) + '-' + button[1] : PRISMA_LINKS.get(name)?.field || name;
   }
   async refuseLinkCycle(file, field) {
     const visited = new Set();
     for (let next = field; next; ) {
       if (visited.has(next)) throw new Error('O campo ' + field + ' aponta para ele mesmo. Escolha outro destino.');
       visited.add(next);
-      const configured = /^[nu][1-6]$/.test(next) ? await this.searchField(file, next) : await this.prismaField(file, next);
+      const own = PRISMA_BUTTON_NUMBERS.find(number => prismaButtonFields(number).at(-1) === next);
+      const configured = own !== undefined ? this.findButton(own) : /^[nu][1-6]$/.test(next) ? await this.searchField(file, next) : await this.prismaField(file, next);
       if (!configured) return;
       let target;
       try { target = SearchPlugin.nativeTools.navigationTarget(configured.line, next).target; } catch (_) { return; }
@@ -6442,10 +6729,11 @@ module.exports = class Prisma extends Plugin {
   }
   async openPrismaLink(params) {
     const [name = 'acao'] = Object.keys(params).filter(key => key !== 'action' && key !== 'vault');
-    const destination = PRISMA_LINKS.get(name);
-    if (!destination && !['acao', 'url-global'].includes(name)) throw new Error('Link não reconhecido: obsidian://prisma?' + name);
+    const destination = PRISMA_LINKS.get(name), button = PRISMA_BUTTON_LINK.exec(name);
+    if (!destination && !button && !['acao', 'url-global'].includes(name)) throw new Error('Link não reconhecido: obsidian://prisma?' + name);
     await new Promise(resolve => this.app.workspace.onLayoutReady(resolve));
     await this.whenNotesIndexed();
+    if (button) return this.pressLinkedButton(Number(button[1]));
     if (name === 'acao') return this.openPrismaPage();
     if (name === 'url-global') return this.accessPrisma();
     return this.openPrismaDestination(destination);
@@ -6753,7 +7041,7 @@ module.exports = class Prisma extends Plugin {
     const root = this.app.setting?.modalEl || this.app.setting?.containerEl;
     if (!root?.querySelectorAll) return;
     const [home, favorite, ...others] = PRISMA_DESTINATION_COMMANDS.map(({ name }) => name);
-    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, PRISMA_CREATE_COMMAND, ...others];
+    const names = [PRISMA_OPEN_COMMAND, home, 'Inserir boas-vindas', 'Inserir o relógio transparente', 'Inserir a pesquisa nativa', COPY_TOGGLE, POSITION_TOGGLE, LOCK_TOGGLE, ...FOLDER_STEPS.map(step => step.label), favorite, PRISMA_ACCESS_COMMAND, PRISMA_CREATE_COMMAND, ...others, ...PRISMA_BUTTON_NUMBERS.map(number => PRISMA_BUTTON_COMMAND + number)];
     const ranks = new Map(names.map((name, index) => [this.manifest.name + ': ' + name, index]));
     const reorder = () => {
       const groups = new Map();
@@ -6935,8 +7223,13 @@ module.exports = class Prisma extends Plugin {
     const restoreButtons = replace(chrome, 'getNavbarButtons', original => (...args) => {
       if (!active) return original.apply(chrome, args);
       const available = this.nativeNavbarAvailability();
+      const buttons = new Map(this.buttons.map(({ number, name }) => [this.manifest.id + ':' + BARS_BUTTON + number, name]));
       const hidden = new Set(ids.filter((id, index) => !available[index]));
-      const restore = replace(commands, 'findCommand', find => function (id) { return hidden.has(id) ? undefined : find.call(this, id); });
+      const restore = replace(commands, 'findCommand', find => function (id) {
+        if (hidden.has(id)) return undefined;
+        const command = find.call(this, id), own = command && buttons.get(id);
+        return own ? { ...command, name: own } : command;
+      });
       try { return original.apply(chrome, args); } finally { restore(); }
     });
     const page = this.manifest.id + ':abrir-pagina-plugin';
@@ -6963,11 +7256,7 @@ module.exports = class Prisma extends Plugin {
       const header = original.apply(chrome, args);
       try { return syncing() ? this.placeSyncButton(chrome, header) : header; } catch (_) { return header; }
     }) : null;
-    const restoreDrawer = typeof chrome.getSidebarBarButtons === 'function' ? replace(chrome, 'getSidebarBarButtons', original => (...args) => {
-      const bar = original.apply(chrome, args);
-      return args[1] === 'right' && bar?.end?.id === 'right-sidebar:sync' && syncing() ? { ...bar, end: null } : bar;
-    }) : null;
-    this.register(() => { active = false; this.pressingPage = false; restoreButtons(); restoreMore?.(); restorePress?.(); restoreHeader?.(); restoreDrawer?.(); chrome.requestPost?.(); });
+    this.register(() => { active = false; this.pressingPage = false; restoreButtons(); restoreMore?.(); restorePress?.(); restoreHeader?.(); chrome.requestPost?.(); });
     this.refreshNativeNavbar();
   }
   usesSyncHeader() {
@@ -7035,12 +7324,17 @@ module.exports = class Prisma extends Plugin {
     this.controlData = await this.loadSavedData();
     if (this.prefersBeta()) return;
     this.savedControls = this.readSavedControls(this.controlData);
+    this.buttons = [];
+    this.indicators = this.readBarsStorage('indicators') !== 'falso';
+    this.appearance = this.readBarsStorage('appearance') !== 'falso';
     this.controlChange = Promise.resolve(); this.unsavedNotes = new WeakMap(); this.ignoredPages = [];
     this.prismaVersionLabel = this.manifest.id === 'prisma-beta' ? 'Prisma Beta ' + this.manifest.version.replace(/-beta$/, '') : 'Prisma ' + this.manifest.version;
     this.ribbonOrder = await this.loadRibbonOrder();
     if (this.prefersBeta()) return;
     if (!require('obsidian').Platform?.isMobile) { this.bars = new ElementBars(this); this.register(() => this.bars.unload()); }
     else this.mobileInterfaceOff = this.readBarsStorage('state') === 'falso';
+    this.syncText = new SyncText(this.app);
+    this.register(() => this.clearSwitches());
     this.searchPane = new SearchPane(this);
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
@@ -7115,6 +7409,7 @@ module.exports = class Prisma extends Plugin {
       this.navigationReady = true;
       this.refreshPrismaPage();
       this.searchPane.start();
+      if (this.appearance) this.startAppearance();
       if (this.bars) this.bars.start(); else this.initializeRibbon();
       this.mobileReady = true; this.initializeNativeNavbar(); this.initializeHotkeyOrder();
       this.updateNavigation();
