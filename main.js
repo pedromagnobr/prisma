@@ -4333,8 +4333,8 @@ const BARS_VIEWS = [['explorer', 'folder-closed', 'Explorador de arquivos'], ['b
 const BARS_STEPS = ['retroceder', 'prosseguir'];
 const BARS_TAB = 'tab:';
 const BARS_DRAG = 5;
-const BARS_HIDDEN = ['file-explorer', 'bookmarks', 'search'];
-const BARS_ORDER = 'sequence';
+const BARS_HIDDEN = { left: ['file-explorer', 'bookmarks', 'search'], right: ['search'] };
+const BARS_ORDER = { left: 'sequence', right: 'right-sequence' };
 const BARS_LOCKED_COMMANDS = ['workspace:close', 'workspace:move-to-new-window'];
 const SEARCH_VIEW = 'search';
 const SEARCH_COMMAND = 'global-search:open';
@@ -5284,6 +5284,14 @@ class SearchPane {
     leaf.view.containerEl?.querySelector('input[type="search"], .search-input-container input')?.focus();
     return true;
   }
+  reset() {
+    for (const leaf of this.leaves(this.app.workspace.rightSplit)) {
+      const { state } = leaf.getViewState();
+      if (!state?.query) continue;
+      if (typeof leaf.view.setQuery === 'function') leaf.view.setQuery('');
+      else leaf.setViewState({ type: SEARCH_VIEW, state: { ...state, query: '' } });
+    }
+  }
   move(leaf, slot, index = -1) {
     const { parent } = slot, { workspace } = this.app;
     if (typeof leaf.parent?.removeChild !== 'function' || typeof parent?.insertChild !== 'function') { slot.detach(); return; }
@@ -5315,105 +5323,15 @@ class SearchPane {
     for (const leaf of this.leaves(rightSplit)) this.move(leaf, workspace.getLeftLeaf(false), placed.index);
   }
 }
-class ElementBars {
-  constructor(plugin) {
-    this.plugin = plugin; this.app = plugin.app;
-    this.active = plugin.readBarsStorage('state') !== 'falso';
+class BarStrip {
+  constructor(bars, side, view, core) {
+    this.bars = bars; this.app = bars.app; this.side = side; this.view = view; this.core = core;
     this.moved = new Set();
-    this.openMenu = event => {
-      const item = event.target === this.ribbonHost && plugin.dailyRibbon();
-      if (item?.hidden) { this.dailyItem = item; this.dailyButton = item.buttonEl; item.buttonEl = null; }
-    };
-    this.closeMenu = () => { if (this.dailyItem) this.dailyItem.buttonEl = this.dailyButton; this.dailyItem = this.dailyButton = null; };
-    this.watchEdits();
   }
-  start() {
-    this.ready = true;
-    if (this.active) this.show();
-    this.plugin.initializeRibbon();
-    const { plugin, app: { workspace, internalPlugins } } = this;
-    plugin.registerEvent(workspace.on('layout-change', () => this.arrange()));
-    for (const event of ['resize', 'active-leaf-change']) plugin.registerEvent(workspace.on(event, () => this.syncViews()));
-    const changed = internalPlugins?.on?.('change', () => this.arrange());
-    if (changed) plugin.registerEvent(changed);
-    this.guardCommands();
-  }
-  setActive(active) {
-    if (active === this.active) return;
-    this.plugin.writeBarsStorage('state', active ? null : 'falso');
-    if (!this.ready) { this.active = active; return; }
-    this.plugin.rememberRibbon?.(); this.plugin.rememberRibbon = null;
-    if (active) { this.active = true; this.show(); }
-    else { this.hide(); this.active = false; }
-    this.plugin.initializeRibbon();
-    this.plugin.updateNavigation();
-  }
-  nativeItems() {
-    const { plugin } = this, items = this.app.workspace.leftRibbon?.items || [];
-    return [...[plugin.pageRibbon, plugin.backRibbon, plugin.advanceRibbon].map(button => items.find(item => item.buttonEl === button)), plugin.dailyRibbon()].filter(Boolean);
-  }
-  show() {
-    const { plugin } = this;
-    if (!plugin.readBarsStorage('previous')) plugin.writeBarsStorage('previous', Object.fromEntries(this.nativeItems().map(item => [item.id, !!item.hidden])));
-    this.viewRibbons = BARS_VIEWS.map(([action, icon, label]) => plugin.addRibbonIcon(icon, label, () => this.open(action)));
-    this.buttons = new Map([
-      ['prisma', this.button('pyramid', () => plugin.runPrismaPage(true))],
-      ['nota-diaria', this.button('calendar-days', () => this.open('daily'), 'Nota Diária')],
-      ...FOLDER_STEPS.map((step, index) => {
-        const button = this.button(step.icon, () => { clickFolderStep(button, index); return plugin.openFolderStep(index, button.ownerDocument); }, step.label);
-        setFolderNavigationState(button, index, false);
-        return [BARS_STEPS[index], button];
-      }),
-      ['marcadores', this.button('bookmark', () => this.openBookmarks(), 'Marcadores')],
-      ['procurar', this.button('search', () => this.open('search'), 'Procurar')]
-    ]);
-    this.ribbonHost = this.app.workspace.leftRibbon?.containerEl;
-    this.ribbonHost?.addEventListener('contextmenu', this.openMenu, true);
-    this.ribbonHost?.addEventListener('contextmenu', this.closeMenu);
-    this.syncPage();
-    this.arrange();
-    plugin.updateNavigation();
-  }
-  restoreNative(items) {
-    const previous = this.plugin.readBarsStorage('previous') || {};
-    for (const item of items) item.hidden = !!this.plugin.ribbonHidden(previous, item);
-    this.app.workspace.leftRibbon?.onChange?.(true);
-  }
-  hide() {
-    if (!this.active) return;
-    this.restoreNative(this.nativeItems());
-    this.plugin.writeBarsStorage('previous', null);
-    this.clear();
-    const ribbon = this.app.workspace.leftRibbon;
-    for (const button of this.viewRibbons || []) {
-      const item = ribbon?.items?.find(item => item.buttonEl === button);
-      if (item) ribbon.removeRibbonAction?.(item.id);
-      button.remove();
-    }
-    this.viewRibbons = null;
-  }
-  unload() {
-    this.plugin.rememberRibbon = null;
-    if (!this.active || !this.buttons) return;
-    const daily = this.plugin.dailyRibbon();
-    if (daily) this.restoreNative([daily]);
-    this.clear();
-    this.active = false;
-  }
-  clear() {
-    this.stopDrag?.();
-    for (const button of this.buttons?.values() || []) button.remove();
-    this.buttons = null;
-    for (const header of this.moved) header.style.order = '';
-    this.moved.clear();
-    this.ribbonHost?.removeEventListener('contextmenu', this.openMenu, true);
-    this.ribbonHost?.removeEventListener('contextmenu', this.closeMenu);
-    this.ribbonHost = null;
-    this.leaveHost();
-  }
-  async open(action) {
-    try { await SearchPlugin.nativeTools.openAction(this.app, action); }
-    catch (error) { new ElementNotice(prismaMessage(error.message)); }
+  get split() { return this.app.workspace[this.side + 'Split']; }
+  newLeaf() {
+    const { workspace } = this.app;
+    return this.side === 'left' ? workspace.getLeftLeaf(false) : workspace.getRightLeaf(false);
   }
   button(icon, run, label = '') {
     const button = createDiv({ cls: 'clickable-icon prisma-bar-action' });
@@ -5428,52 +5346,30 @@ class ElementBars {
     button.setAttribute('aria-label', label);
     elementTooltip?.(button, label, { placement: 'bottom' });
   }
-  syncPage() {
-    const button = this.buttons?.get('prisma');
-    if (!button) return;
-    this.label(button, 'Prisma');
-    this.plugin.paintPageButton(button);
-  }
   group() {
-    const group = this.app.workspace.leftSplit?.children?.[0];
+    const group = this.split?.children?.[0];
     return group?.tabHeaderContainerEl && Array.isArray(group.children) ? group : null;
   }
   leaveHost() {
-    this.host?.classList.remove('prisma-bars');
+    this.host?.classList.remove('prisma-bars', 'prisma-bars-' + this.side);
     this.releaseHost?.(); this.releaseHost = null;
     this.host = null;
   }
-  get locked() { return !!this.active && !!this.plugin.controls?.locked; }
-  get search() { return this.plugin.searchPane; }
-  async openBookmarks() {
-    const { workspace } = this.app;
-    try {
-      let [leaf] = this.search.leaves(workspace.leftSplit, 'bookmarks');
-      if (!leaf) {
-        leaf = workspace.getLeftLeaf(false);
-        await leaf.setViewState({ type: 'bookmarks' });
-      }
-      await workspace.revealLeaf(leaf);
-      workspace.setActiveLeaf(leaf, { focus: true });
-    } catch (error) { new ElementNotice(prismaMessage(error.message)); }
-  }
-  syncViews() {
-    if (!this.buttons) return;
-    const { search } = this, { leftSplit } = this.app.workspace;
-    const views = [['marcadores', 'bookmarks', () => search.leaves(leftSplit, 'bookmarks').some(leaf => search.shows(leaf, leftSplit))], ['procurar', 'global-search', () => search.visible]];
-    for (const [name, id, visible] of views) {
-      const button = this.buttons.get(name);
-      button.style.display = search.enabled(id) ? '' : 'none';
-      button.classList.toggle('is-active', visible());
-    }
+  clear() {
+    this.stopDrag?.();
+    for (const button of this.buttons?.values() || []) button.remove();
+    this.buttons = null;
+    for (const header of this.moved) header.style.order = '';
+    this.moved.clear();
+    this.leaveHost();
   }
   keepGroup() {
     const { workspace } = this.app;
-    if (!workspace.layoutReady || workspace.leftSplit?.children?.length !== 0 || !this.search.enabled('bookmarks')) return;
-    workspace.getLeftLeaf(false)?.setViewState({ type: 'bookmarks' });
+    if (!workspace.layoutReady || this.split?.children?.length !== 0 || !this.bars.search.enabled(this.core)) return;
+    this.newLeaf()?.setViewState({ type: this.view });
   }
   sequence(tabs) {
-    const names = [...this.buttons.keys()], saved = this.plugin.readBarsStorage(BARS_ORDER);
+    const names = [...this.buttons.keys()], saved = this.bars.plugin.readBarsStorage(BARS_ORDER[this.side]);
     const order = Array.isArray(saved) ? saved.filter(name => typeof name === 'string') : [];
     names.forEach((name, index) => { if (!order.includes(name)) order.splice(index ? order.indexOf(names[index - 1]) + 1 : 0, 0, name); });
     const waiting = [...tabs], shown = [];
@@ -5490,7 +5386,7 @@ class ElementBars {
   }
   tabName(header) { return BARS_TAB + header.getAttribute('data-type'); }
   arrange() {
-    if (!this.active || !this.buttons) return;
+    if (!this.buttons) return;
     this.keepGroup();
     const group = this.group();
     if (!group) return;
@@ -5500,11 +5396,11 @@ class ElementBars {
       this.host = host;
       this.watchTabs(host);
     }
-    host.classList.add('prisma-bars');
-    this.syncViews();
-    const tabs = group.children.map(leaf => leaf.tabHeaderEl).filter(header => header && !BARS_HIDDEN.includes(header.getAttribute('data-type')));
+    host.classList.add('prisma-bars', 'prisma-bars-' + this.side);
+    this.bars.syncViews();
+    const tabs = group.children.map(leaf => leaf.tabHeaderEl).filter(header => header && !BARS_HIDDEN[this.side].includes(header.getAttribute('data-type')));
     for (const button of this.buttons.values()) if (button.parentElement !== host) host.append(button);
-    for (const header of this.moved) if (!tabs.includes(header)) { header.style.order = ''; this.moved.delete(header); }
+    for (const header of this.moved) if (!tabs.includes(header)) { if (!this.bars.holds(header)) header.style.order = ''; this.moved.delete(header); }
     for (const header of tabs) this.moved.add(header);
     this.shown = this.sequence(tabs);
     this.paint(this.shown);
@@ -5522,18 +5418,18 @@ class ElementBars {
     return others;
   }
   save(shown) {
-    const names = shown.map(([name]) => name), saved = this.plugin.readBarsStorage(BARS_ORDER);
+    const names = shown.map(([name]) => name), saved = this.bars.plugin.readBarsStorage(BARS_ORDER[this.side]);
     const previous = [...Array.isArray(saved) ? saved : [], ...this.buttons.keys()];
     previous.forEach((name, index) => { if (!names.includes(name)) names.splice(names.indexOf(previous[index - 1]) + 1, 0, name); });
-    this.plugin.writeBarsStorage(BARS_ORDER, names);
+    this.bars.plugin.writeBarsStorage(BARS_ORDER[this.side], names);
     this.arrange();
   }
   watchTabs(host) {
     const tabOf = event => event.target.closest?.('.workspace-tab-header');
-    const refuse = event => { if (this.locked && tabOf(event)) { event.preventDefault(); event.stopPropagation(); } };
+    const refuse = event => { if (this.bars.locked && tabOf(event)) { event.preventDefault(); event.stopPropagation(); } };
     const close = event => { if (event.type === 'auxclick' || event.target.closest?.('.workspace-tab-header-inner-close-button')) refuse(event); };
     const drop = event => {
-      const tab = this.draggedTab;
+      const tab = this.bars.draggedTab;
       if (!tab) return;
       const x = event.clientX;
       host.win.setTimeout(() => {
@@ -5546,35 +5442,9 @@ class ElementBars {
     for (const [name, listener] of Object.entries(events)) host.addEventListener(name, listener, true);
     this.releaseHost = () => { for (const [name, listener] of Object.entries(events)) host.removeEventListener(name, listener, true); };
   }
-  watchEdits() {
-    const { workspace } = this.app;
-    const start = event => { this.draggedTab = event.target.closest?.('.workspace-tab-header') || null; };
-    const end = () => { this.draggedTab = null; };
-    const over = event => {
-      if (!this.draggedTab || !this.locked) return;
-      if (![workspace.leftSplit?.containerEl, workspace.leftSidebarToggleButtonEl].some(element => element?.contains(event.target))) return;
-      event.stopImmediatePropagation();
-      this.app.dragManager?.hideOverlay?.();
-    };
-    const events = { dragstart: start, dragend: end, dragover: over, dragenter: over, drop: over };
-    for (const [name, listener] of Object.entries(events)) window.addEventListener(name, listener, true);
-    this.plugin.register(() => { for (const [name, listener] of Object.entries(events)) window.removeEventListener(name, listener, true); });
-  }
-  guardCommands() {
-    for (const id of BARS_LOCKED_COMMANDS) {
-      const command = this.app.commands?.commands?.[id], original = command?.checkCallback;
-      if (typeof original !== 'function') continue;
-      const guarded = checking => {
-        const { workspace } = this.app, group = this.locked && this.group();
-        return group && workspace.activeLeaf?.parent === group ? true : original.call(command, checking);
-      };
-      command.checkCallback = guarded;
-      this.plugin.register(() => { if (command.checkCallback === guarded) command.checkCallback = original; });
-    }
-  }
   drag(event, button) {
     this.dropped = null;
-    if (event.button !== 0 || this.locked) return;
+    if (event.button !== 0 || this.bars.locked) return;
     const { win } = button, start = event.clientX;
     let shown = null;
     const move = event => {
@@ -5602,6 +5472,276 @@ class ElementBars {
     win.addEventListener('pointerup', up);
     win.addEventListener('pointercancel', cancel);
     win.addEventListener('keydown', key, true);
+  }
+}
+class SyncButtons {
+  constructor(bars) {
+    this.bars = bars; this.app = bars.app;
+    this.entries = new Map();
+  }
+  get sync() { return this.app.internalPlugins?.getEnabledPluginById?.('sync'); }
+  get connected() {
+    try { return !!this.sync?.getRemoteVaultId?.() && !!this.sync.statusIconEl && typeof this.sync.addStatusIconMenuItems === 'function'; } catch (_) { return false; }
+  }
+  watch(status) {
+    if (this.status === status) return;
+    this.observer?.disconnect();
+    this.observer = null;
+    this.status = status;
+    const Observer = status?.ownerDocument.defaultView?.MutationObserver;
+    if (!Observer) return;
+    this.observer = new Observer(() => this.update());
+    this.observer.observe(status, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-label'] });
+  }
+  update() {
+    const { workspace, internalPlugins } = this.app;
+    this.watch(this.sync && internalPlugins.getPluginById?.('sync')?.statusBarEl);
+    const main = workspace.rightSidebarToggleButtonEl, hosts = new Set();
+    if (this.connected && main) {
+      hosts.add(main);
+      for (const { containerEl } of workspace.floatingSplit?.children || []) {
+        const header = containerEl?.querySelector('.workspace-tabs.mod-top-right-space > .workspace-tab-header-container');
+        if (header) hosts.add(header);
+      }
+    }
+    for (const host of [...this.entries.keys()]) if (!hosts.has(host)) this.remove(host);
+    for (const host of hosts) {
+      if (!this.entries.has(host)) this.add(host, host === main);
+      this.paint(this.entries.get(host).button);
+    }
+  }
+  add(host, main) {
+    const button = createDiv({ cls: 'clickable-icon prisma-sync-button', attr: { role: 'button', tabindex: '0' } });
+    const open = event => { event.preventDefault(); event.stopPropagation(); this.open(event, button); };
+    button.addEventListener('click', open);
+    button.addEventListener('contextmenu', open);
+    button.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') open(event); });
+    if (!main) {
+      const element = createDiv('sidebar-toggle-button prisma-sync-window');
+      element.append(button);
+      host.append(element);
+      this.entries.set(host, { button, remove: () => element.remove() });
+      return;
+    }
+    const attributes = ['role', 'tabindex', 'aria-label'].map(name => [name, host.getAttribute(name)]);
+    for (const [name] of attributes) host.removeAttribute(name);
+    host.classList.add('prisma-sync-host');
+    host.append(button);
+    this.entries.set(host, { button, remove: () => {
+      button.remove();
+      host.classList.remove('prisma-sync-host');
+      for (const [name, value] of attributes) if (value !== null) host.setAttribute(name, value);
+    } });
+  }
+  remove(host) {
+    this.entries.get(host).remove();
+    this.entries.delete(host);
+  }
+  paint(button) {
+    const { statusIconEl } = this.sync, icon = statusIconEl.querySelector('svg');
+    const label = this.status?.getAttribute('aria-label') || 'Sync';
+    if (icon && button.firstElementChild?.outerHTML !== icon.outerHTML) button.replaceChildren(button.ownerDocument.importNode(icon, true));
+    for (const state of ['mod-success', 'mod-working', 'mod-error']) button.classList.toggle(state, statusIconEl.classList.contains(state));
+    if (button.getAttribute('aria-label') !== label) elementTooltip(button, label, { placement: 'bottom' });
+  }
+  open(event, button) {
+    if (!this.connected || button.classList.contains('has-active-menu')) return;
+    const { Menu } = require('obsidian'), menu = new Menu();
+    this.sync.addStatusIconMenuItems(menu);
+    menu.setParentElement?.(button);
+    const { left, bottom } = button.getBoundingClientRect();
+    menu.showAtPosition(event.type === 'keydown' ? { x: left, y: bottom } : { x: event.clientX, y: event.clientY }, button.ownerDocument);
+  }
+  clear() {
+    this.watch(null);
+    for (const host of [...this.entries.keys()]) this.remove(host);
+  }
+}
+class ElementBars {
+  constructor(plugin) {
+    this.plugin = plugin; this.app = plugin.app;
+    this.active = plugin.readBarsStorage('state') !== 'falso';
+    this.left = new BarStrip(this, 'left', 'bookmarks', 'bookmarks');
+    this.right = new BarStrip(this, 'right', SEARCH_VIEW, 'global-search');
+    this.syncButtons = new SyncButtons(this);
+    this.openMenu = event => {
+      const item = event.target === this.ribbonHost && plugin.dailyRibbon();
+      if (item?.hidden) { this.dailyItem = item; this.dailyButton = item.buttonEl; item.buttonEl = null; }
+    };
+    this.closeMenu = () => { if (this.dailyItem) this.dailyItem.buttonEl = this.dailyButton; this.dailyItem = this.dailyButton = null; };
+    this.watchEdits();
+  }
+  start() {
+    this.ready = true;
+    if (this.active) this.show();
+    this.plugin.initializeRibbon();
+    const { plugin, app: { workspace, internalPlugins } } = this;
+    plugin.registerEvent(workspace.on('layout-change', () => this.arrange()));
+    for (const event of ['resize', 'active-leaf-change']) plugin.registerEvent(workspace.on(event, () => this.syncViews()));
+    plugin.registerEvent(workspace.on('window-frame-change', () => this.updateSync()));
+    const changed = internalPlugins?.on?.('change', () => this.arrange());
+    if (changed) plugin.registerEvent(changed);
+    this.guardCommands();
+  }
+  setActive(active) {
+    if (active === this.active) return;
+    this.plugin.writeBarsStorage('state', active ? null : 'falso');
+    if (!this.ready) { this.active = active; return; }
+    this.plugin.rememberRibbon?.(); this.plugin.rememberRibbon = null;
+    if (active) { this.active = true; this.show(); }
+    else { this.hide(); this.active = false; }
+    this.plugin.initializeRibbon();
+    this.plugin.updateNavigation();
+  }
+  nativeItems() {
+    const { plugin } = this, items = this.app.workspace.leftRibbon?.items || [];
+    return [...[plugin.pageRibbon, plugin.backRibbon, plugin.advanceRibbon].map(button => items.find(item => item.buttonEl === button)), plugin.dailyRibbon()].filter(Boolean);
+  }
+  show() {
+    const { plugin } = this;
+    if (!plugin.readBarsStorage('previous')) plugin.writeBarsStorage('previous', Object.fromEntries(this.nativeItems().map(item => [item.id, !!item.hidden])));
+    this.viewRibbons = BARS_VIEWS.map(([action, icon, label]) => plugin.addRibbonIcon(icon, label, () => this.open(action)));
+    const { left, right } = this;
+    left.buttons = new Map([
+      ['prisma', left.button('pyramid', () => plugin.runPrismaPage(true))],
+      ['nota-diaria', left.button('calendar-days', () => this.open('daily'), 'Nota Diária')],
+      ...FOLDER_STEPS.map((step, index) => {
+        const button = left.button(step.icon, () => { clickFolderStep(button, index); return plugin.openFolderStep(index, button.ownerDocument); }, step.label);
+        setFolderNavigationState(button, index, false);
+        return [BARS_STEPS[index], button];
+      }),
+      ['marcadores', left.button('bookmark', () => this.openBookmarks(), 'Marcadores')],
+      ['procurar', left.button('search', () => this.open('search'), 'Procurar')]
+    ]);
+    right.buttons = new Map([
+      ['procurar', right.button('search', () => this.open('search'), 'Procurar')],
+      ['fechar', right.button('x', () => this.closeRight(), 'Fechar')]
+    ]);
+    this.ribbonHost = this.app.workspace.leftRibbon?.containerEl;
+    this.ribbonHost?.addEventListener('contextmenu', this.openMenu, true);
+    this.ribbonHost?.addEventListener('contextmenu', this.closeMenu);
+    right.buttons.get('procurar').addEventListener('contextmenu', event => this.closeOption(event, () => this.collapseRight()));
+    right.buttons.get('fechar').addEventListener('contextmenu', event => this.closeOption(event, () => this.closeRight()));
+    this.syncPage();
+    this.arrange();
+    plugin.updateNavigation();
+  }
+  restoreNative(items) {
+    const previous = this.plugin.readBarsStorage('previous') || {};
+    for (const item of items) item.hidden = !!this.plugin.ribbonHidden(previous, item);
+    this.app.workspace.leftRibbon?.onChange?.(true);
+  }
+  hide() {
+    if (!this.active) return;
+    this.restoreNative(this.nativeItems());
+    this.plugin.writeBarsStorage('previous', null);
+    this.clear();
+    const ribbon = this.app.workspace.leftRibbon;
+    for (const button of this.viewRibbons || []) {
+      const item = ribbon?.items?.find(item => item.buttonEl === button);
+      if (item) ribbon.removeRibbonAction?.(item.id);
+      button.remove();
+    }
+    this.viewRibbons = null;
+  }
+  unload() {
+    this.plugin.rememberRibbon = null;
+    if (!this.active || !this.left.buttons) return;
+    const daily = this.plugin.dailyRibbon();
+    if (daily) this.restoreNative([daily]);
+    this.clear();
+    this.active = false;
+  }
+  clear() {
+    this.left.clear();
+    this.right.clear();
+    this.syncButtons.clear();
+    this.ribbonHost?.removeEventListener('contextmenu', this.openMenu, true);
+    this.ribbonHost?.removeEventListener('contextmenu', this.closeMenu);
+    this.ribbonHost = null;
+  }
+  async open(action) {
+    try { await SearchPlugin.nativeTools.openAction(this.app, action); }
+    catch (error) { new ElementNotice(prismaMessage(error.message)); }
+  }
+  syncPage() {
+    const button = this.left.buttons?.get('prisma');
+    if (!button) return;
+    this.left.label(button, 'Prisma');
+    this.plugin.paintPageButton(button);
+  }
+  get locked() { return !!this.active && !!this.plugin.controls?.locked; }
+  get search() { return this.plugin.searchPane; }
+  async openBookmarks() {
+    const { workspace } = this.app;
+    try {
+      let [leaf] = this.search.leaves(workspace.leftSplit, 'bookmarks');
+      if (!leaf) {
+        leaf = workspace.getLeftLeaf(false);
+        await leaf.setViewState({ type: 'bookmarks' });
+      }
+      await workspace.revealLeaf(leaf);
+      workspace.setActiveLeaf(leaf, { focus: true });
+    } catch (error) { new ElementNotice(prismaMessage(error.message)); }
+  }
+  syncViews() {
+    if (!this.left.buttons) return;
+    const { left, right, search } = this, { leftSplit } = this.app.workspace;
+    const views = [[left, 'marcadores', 'bookmarks', () => search.leaves(leftSplit, 'bookmarks').some(leaf => search.shows(leaf, leftSplit))], ...[left, right].map(strip => [strip, 'procurar', 'global-search', () => search.visible])];
+    for (const [strip, name, id, visible] of views) {
+      const button = strip.buttons.get(name);
+      button.style.display = search.enabled(id) ? '' : 'none';
+      button.classList.toggle('is-active', visible());
+    }
+  }
+  arrange() {
+    if (!this.active || !this.left.buttons) return;
+    this.left.arrange();
+    this.right.arrange();
+    this.updateSync();
+  }
+  holds(header) { return [this.left, this.right].some(({ host }) => host?.contains(header)); }
+  updateSync() { if (this.active && this.left.buttons) this.syncButtons.update(); }
+  collapseRight() { this.app.workspace.rightSplit.collapse(); }
+  closeRight() {
+    this.collapseRight();
+    this.search.reset();
+  }
+  closeOption(event, run) {
+    const { Menu } = require('obsidian');
+    event.preventDefault();
+    Menu.forEvent(event).addItem(item => item.setTitle('Fechar').setIcon('x').onClick(run));
+  }
+  watchEdits() {
+    const { workspace } = this.app;
+    const start = event => { this.draggedTab = event.target.closest?.('.workspace-tab-header') || null; };
+    const end = () => { this.draggedTab = null; };
+    const over = event => {
+      if (!this.draggedTab || !this.locked) return;
+      if (![workspace.leftSplit?.containerEl, workspace.leftSidebarToggleButtonEl, workspace.rightSplit?.containerEl, workspace.rightSidebarToggleButtonEl].some(element => element?.contains(event.target))) return;
+      event.stopImmediatePropagation();
+      this.app.dragManager?.hideOverlay?.();
+    };
+    const events = { dragstart: start, dragend: end, dragover: over, dragenter: over, drop: over };
+    for (const [name, listener] of Object.entries(events)) window.addEventListener(name, listener, true);
+    this.plugin.register(() => { for (const [name, listener] of Object.entries(events)) window.removeEventListener(name, listener, true); });
+  }
+  guardCommands() {
+    for (const id of BARS_LOCKED_COMMANDS) {
+      const command = this.app.commands?.commands?.[id], original = command?.checkCallback;
+      if (typeof original !== 'function') continue;
+      const guarded = checking => {
+        const { workspace: { activeLeaf, rightSplit } } = this.app;
+        if (this.left.buttons && activeLeaf && this.search.leaves(rightSplit).includes(activeLeaf)) {
+          if (!checking && id === 'workspace:close') rightSplit.collapse();
+          return true;
+        }
+        const groups = this.locked ? [this.left.group(), this.right.group()] : [];
+        return activeLeaf && groups.includes(activeLeaf.parent) ? true : original.call(command, checking);
+      };
+      command.checkCallback = guarded;
+      this.plugin.register(() => { if (command.checkCallback === guarded) command.checkCallback = original; });
+    }
   }
 }
 module.exports = class Prisma extends Plugin {
@@ -6330,23 +6470,30 @@ module.exports = class Prisma extends Plugin {
     order.splice(order.indexOf(target), 0, page);
     return order;
   }
-  lowerCreateRibbon(saved, listed, daily) {
-    const flag = !this.bars ? 'create-mobile' : this.bars.active ? 'create-on' : 'create-off';
+  arrangeRibbon(saved, items, listed) {
+    const flag = !this.bars ? 'sequence-mobile' : this.bars.active ? 'sequence-on' : 'sequence-off';
     if (this.readBarsStorage(flag)) return saved;
     this.writeBarsStorage(flag, true);
     if (!saved) return saved;
-    const [home, favorite, access] = this.optionalRibbons, create = this.createRibbon, search = this.search?.insertRibbon;
-    const inserts = [this.welcome?.insertRibbon, this.clock?.insertRibbon], lock = this.controls?.lockRibbon;
-    const controls = [this.controls?.copyRibbon, this.controls?.positionRibbon, lock], steps = [this.backRibbon, this.advanceRibbon];
-    const previous = !this.bars ? [this.pageRibbon, home, favorite, access, ...inserts, search, create, ...controls, ...steps]
-      : this.bars.active ? [home, favorite, access, this.pageRibbon, search, create, ...inserts, ...controls, ...(this.bars.viewRibbons || []), ...steps]
-        : [home, favorite, access, daily?.buttonEl, ...inserts, this.pageRibbon, search, create, ...controls, ...steps];
+    let hidden;
+    try { hidden = this.app.loadLocalStorage?.(this.ribbonHiddenKey()); } catch (_) {}
+    const spare = [this.pageRibbon, this.backRibbon, this.advanceRibbon, ...(this.bars?.viewRibbons || [])];
+    const unseen = new Set(items.filter(item => spare.includes(item.buttonEl) && this.ribbonHidden(hidden, item)).map(item => item.id));
     const id = button => button && listed.find(item => item.buttonEl === button)?.id;
-    const ids = previous.map(id).filter(id => saved.includes(id)), moved = id(create), target = id(lock);
-    if (!saved.includes(moved) || !saved.includes(target) || saved.filter(id => ids.includes(id)).some((id, index) => id !== ids[index])) return saved;
-    const order = saved.filter(id => id !== moved);
-    order.splice(order.indexOf(target) + 1, 0, moved);
-    return order;
+    const shown = items.map(item => item.id).filter(id => saved.includes(id) && !unseen.has(id));
+    const move = (order, moved, target, after) => {
+      const rest = order.filter(id => !moved.includes(id)), index = rest.indexOf(target);
+      if (index < 0) return order;
+      rest.splice(index + after, 0, ...moved.filter(id => order.includes(id)));
+      return rest;
+    };
+    const create = [id(this.createRibbon)], search = id(this.search?.insertRibbon);
+    const inserts = [id(this.welcome?.insertRibbon), id(this.clock?.insertRibbon)];
+    const former = this.bars?.active ? move(shown, inserts, search, 1) : shown;
+    const current = saved.filter(id => shown.includes(id)), same = order => order.every((id, index) => id === current[index]);
+    if (![shown, former, move(former, create, search, 1)].some(same)) return saved;
+    const slots = [...shown];
+    return saved.filter(id => !unseen.has(id)).map(id => shown.includes(id) ? slots.shift() : id);
   }
   initializeRibbon() {
     const ribbon = this.app.workspace.leftRibbon;
@@ -6357,7 +6504,7 @@ module.exports = class Prisma extends Plugin {
     const desktop = this.bars && !this.bars.active;
     const former = [this.pageRibbon, home, favorite, access, ...inserts, search, create, ...controls, this.backRibbon, this.advanceRibbon];
     const buttons = (this.bars?.active
-      ? [home, favorite, access, this.pageRibbon, search, ...inserts, ...controls, create, ...(this.bars.viewRibbons || []), this.backRibbon, this.advanceRibbon]
+      ? [home, favorite, access, ...inserts, this.pageRibbon, search, ...controls, create, ...(this.bars.viewRibbons || []), this.backRibbon, this.advanceRibbon]
       : desktop ? [home, favorite, access, ...inserts, this.pageRibbon, search, ...controls, create, this.backRibbon, this.advanceRibbon]
         : [this.pageRibbon, home, favorite, access, ...inserts, search, ...controls, create, this.backRibbon, this.advanceRibbon]).filter(Boolean);
     const items = buttons.map(button => ribbon.items.find(item => item.buttonEl === button)).filter(Boolean);
@@ -6376,7 +6523,7 @@ module.exports = class Prisma extends Plugin {
       this.writeBarsStorage('default', true);
     }
     if (this.bars) saved = this.raisePageRibbon(saved, ribbon.items, daily);
-    saved = this.lowerCreateRibbon(saved, ribbon.items, daily);
+    saved = this.arrangeRibbon(saved, items, ribbon.items);
     let ordered = this.readRibbonItems(ribbon).filter(item => !items.includes(item));
     if (!saved) {
       ordered = [...items, ...ordered];
