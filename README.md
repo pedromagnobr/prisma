@@ -271,11 +271,11 @@ O ícone do Prisma fica embaixo, à direita: apagado sem uma nota marcada e na c
 | --- | --- |
 | Trancar ou Destrancar | O mesmo que o botão com o cadeado |
 | Configurar | Abre a nota Prisma, ou a cria, mesmo com ela trancada e com o campo `acao` |
-| Copiadores | Passa para a próxima opção dos [copiadores](#copiadores) |
-| Posicionamento | Passa para a próxima opção do [posicionamento](#posicionamento) |
+| Copiadores | O mesmo que o botão da barra lateral, com o mesmo nome e ícone, como **Exibindo copiadores**. Veja [Copiadores](#copiadores) |
+| Posicionamento | O mesmo que o botão da barra lateral, com o mesmo nome e ícone, como **Posicionamento ao início da nota**. Veja [Posicionamento](#posicionamento) |
 | Desativar interface modificada | Grava `interface-modificada: falso` na nota Prisma, sem abri-la. Sem a nota, ela é criada na raiz do cofre, já com essa opção |
 
-Trancar, Copiadores e Posicionamento mostram um aviso curto com a nova opção. Ao desativar a interface, o ícone some junto, e um aviso explica como ligar de novo.
+Trancar e Destrancar mostram um aviso curto com o novo estado. Ao desativar a interface, o ícone some junto, e um aviso explica como ligar de novo.
 
 Com a barra lateral esquerda recolhida, o Obsidian esconde também a barra superior. Os atalhos e os comandos continuam funcionando.
 

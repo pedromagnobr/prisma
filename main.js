@@ -5620,8 +5620,8 @@ class StatusMenu {
     const state = controls.locked ? 'verdadeiro' : 'falso';
     add('status', LOCK_ACTIONS[state], controls.locked ? LOCK_ICONS.falso : LOCK_ICONS.verdadeiro, () => plugin.changePrismaControl(PRISMA_LOCK_FIELD, true));
     add('info', 'Configurar', 'settings', () => plugin.openPrismaPage(true).catch(error => new ElementNotice(prismaMessage(error.message))));
-    add('global', 'Copiadores', controls.copyIcon(), () => plugin.changePrismaControl(PRISMA_COPY_FIELD, true));
-    add('global', 'Posicionamento', controls.positionIcon(), () => plugin.changePrismaControl(PRISMA_POSITION_FIELD, true));
+    add('global', controls.copyLabel(), controls.copyIcon(), () => plugin.changePrismaControl(PRISMA_COPY_FIELD));
+    add('global', controls.positionLabel(), controls.positionIcon(), () => plugin.changePrismaControl(PRISMA_POSITION_FIELD));
     add('global', 'Desativar interface modificada', 'panels-top-left', () => plugin.disablePrismaInterface());
   }
 }
