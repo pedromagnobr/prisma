@@ -134,7 +134,7 @@ Ele aceita somente estes campos, todos opcionais. Um campo que não é dele gera
 - `copiar`: `0` oculta os copiadores, `1` exibe ao passar o mouse e `2` mantém sempre visíveis. `10` e `20` são iguais a `1` e `2`, mas fazem as [notas novas](#propriedades-nas-notas-novas) receberem a propriedade como número. O padrão é `1`. Veja [Copiadores](#copiadores).
 - `posicionar`: o número da posição em que as notas abrem. O padrão é `0`. Veja [Posicionamento](#posicionamento).
 - `colagem-corretiva`: `verdadeiro` ou `falso`. Com `falso`, desliga a [colagem corretiva](#colagem-corretiva). O padrão é `verdadeiro`.
-- `interface-modificada`: `verdadeiro` ou `falso`. Com `verdadeiro`, vale a organização do Prisma para as [barras no computador](#barras-no-computador) e para as [barras no celular](#barras-e-gesto-no-celular). Com `falso`, elas voltam a como eram. O padrão é `verdadeiro`.
+- `interface-modificada`: `verdadeiro` ou `falso`. Com `verdadeiro`, vale a organização do Prisma para as [barras no computador](#barras-no-computador) e para as [barras no celular](#barras-e-gesto-no-celular). Com `falso`, o Obsidian volta a como era, e só os botões Prisma e Trancar ficam visíveis. O padrão é `verdadeiro`.
 - `pagina-inicial`, `favorito` e `url-global`: os [destinos dos atalhos](#campos-url-global-pagina-inicial-e-favorito).
 - `acao`: o que o comando **Prisma: Ação** e, com a nota [trancada](#trancar), o botão Prisma fazem. Sem o campo, vale `configurar`. Veja [Campo `acao`](#campo-acao).
 
@@ -202,7 +202,9 @@ Para os atalhos, vale o elemento Prisma da nota marcada. Se `pagina-inicial` ou 
 
 Em `pagina-inicial`, um nome de nota sem pasta, como `[[Sumário]]`, abre a nota que está na raiz do cofre. Se ela só existir em uma pasta, abre essa. Se não existir em lugar nenhum, é criada na raiz. Vale também para o botão Página inicial da Pesquisa nativa.
 
-Com `nenhum` ou vazio, o campo é ignorado. O campo `url-global` só aceita link externo com protocolo, como `https://`.
+Com `nenhum` ou vazio, o campo é ignorado. Os três campos aceitam endereços com protocolo, puros ou com nome: `https://pedromx.com`, `obsidian://new`, `spotify:`, `mailto:`, `tel:` ou `[Ligar](tel:+5511999999999)`. O campo `url-global` só aceita esses endereços; os outros dois também aceitam notas. Endereços `javascript:` e `data:` são recusados.
+
+Um campo pode usar um [link dos atalhos](#links-para-os-atalhos), como `obsidian://prisma?favorito`. Se ele acabar apontando para o próprio campo, o Prisma avisa em vez de abrir.
 
 ### Campo `acao`
 
@@ -215,7 +217,7 @@ Define o que acontece no comando **Prisma: Ação**, no link `obsidian://prisma`
 | `nota-diaria` | Abre a nota diária, ou a cria se ela não existir |
 | `nenhum` | Nada |
 | Link interno, como `[[Minha nota]]` | Abre a nota |
-| Link externo, como `https://pedromx.com` | Abre o endereço |
+| Endereço com protocolo, como `https://pedromx.com`, `obsidian://new` ou `spotify:` | Abre o endereço |
 
 ### Links para os atalhos
 
@@ -249,23 +251,25 @@ O explorador de arquivos não aparece na barra superior. Para abri-lo com um cli
 
 Com a barra lateral esquerda recolhida, o Obsidian esconde também a barra superior. Os atalhos e os comandos continuam funcionando.
 
-Para voltar às barras de antes, use `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). A sua ordem anterior dos botões volta, e a da barra lateral nova fica guardada para quando você ligar de novo. No tablet, muda somente a [barra de edição](#barras-e-gesto-no-celular).
+Para voltar às barras de antes, use `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). As barras voltam a como eram, e o Prisma deixa visíveis só dois botões na barra lateral: Prisma e Trancar. A organização da barra lateral nova fica guardada para quando você ligar de novo.
 
 ### Botões da barra lateral
 
 Esta seção vale para o celular, o tablet e o computador com `interface-modificada: falso`.
 
+Com `interface-modificada: falso`, só Prisma e Trancar ficam visíveis. Os outros botões do Prisma ficam ocultos, disponíveis no menu. Isso vale no computador, no celular e no tablet.
+
 Na primeira vez, os botões do Prisma entram no topo da barra lateral. Depois disso, vale a ordem que você definir. Atualizar o plugin não muda os botões que você arrumou.
 
-- **No computador:** Página inicial, Favorito, Acessar a URL global, a nota de hoje do Obsidian, Inserir boas-vindas, Inserir o relógio transparente, Prisma, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
+- **No computador:** Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Prisma, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
 - **No celular e no tablet:** Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
 
-Três desses botões são opcionais: Página inicial, Favorito e Acessar a URL global. No celular e no tablet, eles vêm ocultos. Eles usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir ou ocultar:
+No celular e no tablet com `interface-modificada: verdadeiro`, Página inicial, Favorito e Acessar a URL global vêm ocultos, e os outros, visíveis. Esses três usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir ou ocultar:
 
 - No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
 - No celular, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
 
-A escolha de exibir ou ocultar esses três botões também é mantida ao atualizar o plugin. A ordem e a exibição dos botões são guardadas em cada aparelho.
+A escolha de exibir ou ocultar cada botão também é mantida ao atualizar o plugin, separada para o campo ligado e desligado. A ordem e a exibição dos botões são guardadas em cada aparelho.
 
 ### Barras e gesto no celular
 
@@ -273,11 +277,11 @@ A partir do Obsidian 1.16 para celular, com a interface nativa ligada, as barras
 
 - **Barra de navegação:** Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar em todos os arquivos. Os botões que não cabem na largura da tela ficam no menu **•••**.
 - **Barra de edição**, acima do teclado: Comandos, Inserir boas-vindas, Inserir o relógio transparente e Inserir a pesquisa nativa. Depois seguem os botões que você já tinha, na mesma ordem. Vale também no tablet.
-- **Puxar para baixo:** **Prisma: Abrir a página inicial**. Este padrão entra uma vez em cada aparelho, com `interface-modificada` ligada ou desligada, e a ação que você já tiver escolhido é mantida. Para mudar, abra as configurações do Obsidian e vá em **Interface**.
+- **Puxar para baixo:** **Prisma: Abrir a página inicial**. Este padrão entra uma vez em cada aparelho, com `interface-modificada` ligada, e a ação que você já tiver escolhido é mantida. Para mudar, abra as configurações do Obsidian e vá em **Interface**.
 
 Em versões anteriores do Obsidian, a barra de navegação não aceita comandos, e na barra de edição o primeiro botão é a Paleta de comandos.
 
-As duas barras são organizadas uma vez em cada aparelho, quando `interface-modificada` está em `verdadeiro`, que é o padrão, mesmo sem a nota Prisma. Depois, vale o que você mudar nelas em **Interface**, nas configurações do Obsidian. Com `interface-modificada: falso`, voltam as barras que você tinha antes. Ao ligar de novo, a organização do Prisma é aplicada outra vez.
+As duas barras são organizadas uma vez em cada aparelho, quando `interface-modificada` está em `verdadeiro`, que é o padrão, mesmo sem a nota Prisma. Depois, vale o que você mudar nelas em **Interface**, nas configurações do Obsidian. Com `interface-modificada: falso`, voltam as barras que você tinha antes, sem os botões que o Prisma acrescentou, e puxar para baixo volta à ação do Obsidian. Ao ligar de novo, a organização do Prisma é aplicada outra vez.
 
 Na barra de navegação, o botão Prisma abre a nota Prisma, ou a cria se ela não existir. Com a nota [trancada](#trancar), ele faz o que está no campo [`acao`](#campo-acao).
 

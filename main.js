@@ -583,8 +583,10 @@ function navigationTarget(source, field) {
   if (/^\/\//.test(target)) target = 'https:' + target;
   const scheme = target.match(/^([a-z][a-z\d+.-]*):/i)?.[1].toLowerCase();
   if (field === 'favorito' && ['javascript', 'data', 'vbscript'].includes(scheme)) throw new Error('Use uma nota, link ou comando do Obsidian no Favorito.');
-  if (field === 'url-global' && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('O campo url-global: aceita somente link externo com protocolo, como https://.');
-  if (field !== 'favorito' && scheme && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('Use um link interno ou um endereço http, https, mailto ou obsidian em ' + field + ':.');
+  const linkField = ['url-global', 'acao', 'pagina-inicial'].includes(field), unusable = scheme && (scheme.length === 1 || ['javascript', 'data', 'vbscript', 'comando'].includes(scheme) || /^[^:]+:(?:\s|$)/.test(target));
+  if (field === 'url-global' && (!scheme || unusable)) throw new Error('O campo url-global: aceita somente link externo com protocolo, como https:// ou obsidian://.');
+  if (linkField && unusable) throw new Error('Use um link interno ou um endereço com protocolo, como https:// ou obsidian://, em ' + field + ':.');
+  if (!linkField && field !== 'favorito' && scheme && !['http', 'https', 'mailto', 'obsidian'].includes(scheme)) throw new Error('Use um link interno ou um endereço http, https, mailto ou obsidian em ' + field + ':.');
   if (/^u[1-6]$/.test(field) && !scheme) throw new Error('O campo ' + field + ': aceita somente link externo com protocolo, como https://.');
   if (/^n[1-6]$/.test(field) && scheme) throw new Error('O campo ' + field + ': aceita somente link interno.');
   return { kind: scheme ? 'external' : 'internal', target };
@@ -1111,6 +1113,11 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
       const titleMatch = terms.length && matchesText(section.title);
       const filterContext = types.length && terms.length ? searchUnits(section.blocks).filter(unit => !/^ {0,3}(`{3,}|~{3,})/.test(unit)).map(unit => unit.replace(/!?\[\[[^\]\n]+\]\]|!?\[[^\]\n]+\](?:\([^\n)]*\)|\[[^\]\n]*\])|!?\(\([^\n]*?\)\)|(?:https?:\/\/|mailto:)[^\s<>]+|(?:^|[\s(])#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*/gu, ' ')).join('\n') : '';
       const contextMatch = titleMatch || (types.length && terms.length && (monthMatch || matchesText(section.title + '\n' + filterContext)));
+      if (titleType && (!terms.length || contextMatch || searchUnits(section.blocks).some(unit => matchesText(section.title + '\n' + unit)))) {
+        results.push({ markdown: section.fullMarkdown, title: section.title, headingMarkdown: section.headingMarkdown, level: section.level, line: section.line, endLine: section.endLine, rank: matchesText(section.title) ? normalize(plainText(section.title)).trim() === phrase ? 0 : 1 : 2 });
+        coveredUntil = section.endLine;
+        continue;
+      }
       const excerpts = [];
       for (const block of section.blocks) {
         const rows = block.markdown.split('\n');
@@ -1186,8 +1193,8 @@ function addResultArrows(article, body, owner, compact, filtered = false) {
   const buttons = [];
   const refresh = () => {
     const maximum = Math.max(0, body.scrollHeight - body.clientHeight);
-    const available = body.clientHeight > 0 && maximum > 1;
-    const disabled = [!available || body.scrollTop <= .5, !available || body.scrollTop >= maximum - .5];
+    const available = !filtered && body.clientHeight > 0 && maximum > 2;
+    const disabled = [!available || body.scrollTop <= 1, !available || body.scrollTop >= maximum - 1.5];
     buttons.forEach((button, index) => { if (button.disabled !== disabled[index]) button.disabled = disabled[index]; });
   };
   for (const [icon, label, direction] of [['chevron-up', 'Rolar para cima', -1], ['chevron-down', 'Rolar para baixo', 1]]) {
@@ -1209,6 +1216,12 @@ function addResultArrows(article, body, owner, compact, filtered = false) {
   owner.registerDomEvent(body, 'load', refresh, true);
   owner.registerDomEvent(controls, 'pointerover', refresh);
   owner.registerDomEvent(body.ownerDocument.defaultView, 'resize', refresh, { passive: true });
+  if (!filtered) {
+    const observer = new (body.ownerDocument.defaultView || window).ResizeObserver(refresh);
+    observer.observe(body);
+    for (const child of body.children) observer.observe(child);
+    owner.register(() => observer.disconnect());
+  }
   resultArrowUpdates.set(article, refresh);
   refresh(); return refresh;
 }
@@ -3312,7 +3325,7 @@ function folderNeighbours(file) {
   for (let step = position + 1; !neighbours[1] && step < folders.length; step++) neighbours[1] = folderNotes(folders[step])[0] || null;
   return neighbours;
 }
-module.exports.nativeTools = { sectionCopyMode, openAction, accessLabel, validateAccess, opensPrismaNote, pageAction, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, installLock, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
+module.exports.nativeTools = { navigationTarget, sectionCopyMode, openAction, accessLabel, validateAccess, opensPrismaNote, pageAction, configuredSearchLinks, navigateSibling, fitWelcomeLabels, fitsSearchText, welcomePhrase, welcomeSearchLabel, welcomePositionLine, welcomePositionPoint, welcomePositionApplied, noteScroller, dailyNoteDate, folderNeighbours, confirmIcon, searchOnlyHeading, copySourceMetadata, icons: Object.fromEntries(SEARCH_OPTIONS.filter(option => option.icon).map(option => [option.name, [option.icon]])), editorManagedText, sectionCopyButton, installEditorCopiers, installLock, displayedHeading, parseNote, firstFocusTarget, nativeCopyEditors };
 
 return module.exports;
 })();
@@ -5813,7 +5826,10 @@ module.exports = class Prisma extends Plugin {
       if (field && !ProfileSettings.alternativeText(field.value)) return;
       const action = field && SearchPlugin.nativeTools.pageAction(field.value);
       if (action) return SearchPlugin.nativeTools.openAction(this.app, action, field.line, field.path);
-      if (field && !SearchPlugin.nativeTools.opensPrismaNote(field.value)) return SearchPlugin.nativeTools.openAction(this.app, 'acao', field.line, field.path);
+      if (field && !SearchPlugin.nativeTools.opensPrismaNote(field.value)) {
+        await this.refuseLinkCycle(file, 'acao');
+        return SearchPlugin.nativeTools.openAction(this.app, 'acao', field.line, field.path);
+      }
     } else {
       this.prismaPageCreation ||= this.preparePrismaPage().finally(() => { this.prismaPageCreation = null; });
       ({ file } = await this.prismaPageCreation);
@@ -5821,21 +5837,53 @@ module.exports = class Prisma extends Plugin {
     const active = workspace.getActiveFile?.();
     if (active?.path !== file.path) return workspace.openLinkText(file.path, active?.path || '', false);
   }
+  async searchField(file, field) {
+    const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
+    for (const block of ProfileSettings.blocks(await this.app.vault.cachedRead(file), 'pesquisa-nativa')) {
+      const line = block.source.match(fieldLine)?.[0];
+      if (!line) continue;
+      return ProfileSettings.alternativeText(ProfileSettings.fields(line, [field])[field]) ? { line, path: file.path } : null;
+    }
+    return null;
+  }
+  linkedField(target) {
+    const command = /^comando:\s*prisma:(.+)$/i.exec(target)?.[1].trim();
+    if (command) return command === 'abrir-pagina-plugin' ? 'acao' : command === 'acessar' ? 'url-global' : command.startsWith('abrir-destino-') ? command.slice('abrir-destino-'.length) : null;
+    let url;
+    try { url = new URL(target); } catch (_) { return null; }
+    if (url.protocol !== 'obsidian:' || url.hostname !== 'prisma') return null;
+    const vault = url.searchParams.get('vault');
+    if (vault && vault !== this.app.vault.getName()) return null;
+    const name = [...url.searchParams.keys()].find(key => key !== 'action' && key !== 'vault') || 'acao';
+    return PRISMA_LINKS.get(name)?.field || name;
+  }
+  async refuseLinkCycle(file, field) {
+    const visited = new Set();
+    for (let next = field; next; ) {
+      if (visited.has(next)) throw new Error('O campo ' + field + ' aponta para ele mesmo. Escolha outro destino.');
+      visited.add(next);
+      const configured = /^[nu][1-6]$/.test(next) ? await this.searchField(file, next) : await this.prismaField(file, next);
+      if (!configured) return;
+      let target;
+      try { target = SearchPlugin.nativeTools.navigationTarget(configured.line, next).target; } catch (_) { return; }
+      next = this.linkedField(target);
+    }
+  }
   async openPrismaDestination({ field, action }) {
     const file = this.refreshPrismaPage();
     if (!file) throw new Error('Marque uma nota com a caixa de seleção prisma.');
     if (PRISMA_FIELDS.includes(field)) {
       const configured = await this.prismaField(file, field);
-      if (configured) return SearchPlugin.nativeTools.openAction(this.app, action, configured.line, configured.path);
+      if (configured) {
+        await this.refuseLinkCycle(file, field);
+        return SearchPlugin.nativeTools.openAction(this.app, action, configured.line, configured.path);
+      }
       throw new Error('Configure ' + field + ' no elemento Prisma ou na Pesquisa nativa da nota marcada.');
     }
-    const fieldLine = new RegExp('^[\\t ]*' + field + '[\\t ]*:[^\\r\\n]*', 'im');
-    for (const block of ProfileSettings.blocks(await this.app.vault.cachedRead(file), 'pesquisa-nativa')) {
-      const line = block.source.match(fieldLine)?.[0];
-      if (!line) continue;
-      const value = ProfileSettings.alternativeText(ProfileSettings.fields(line, [field])[field]);
-      if (value) return SearchPlugin.nativeTools.openAction(this.app, action, line, file.path);
-      break;
+    const configured = await this.searchField(file, field);
+    if (configured) {
+      await this.refuseLinkCycle(file, field);
+      return SearchPlugin.nativeTools.openAction(this.app, action, configured.line, configured.path);
     }
     throw new Error('Configure ' + field + ' na Pesquisa Nativa da nota marcada.');
   }
@@ -5855,7 +5903,10 @@ module.exports = class Prisma extends Plugin {
       const { vault, workspace } = this.app;
       const source = await vault.cachedRead(file);
       const field = await this.prismaField(file, 'url-global');
-      if (field) return SearchPlugin.nativeTools.openAction(this.app, 'url-global', field.line, field.path);
+      if (field) {
+        await this.refuseLinkCycle(file, 'url-global');
+        return SearchPlugin.nativeTools.openAction(this.app, 'url-global', field.line, field.path);
+      }
       const owner = new ElementComponent();
       const root = window.document.createElement('div');
       let link;
@@ -5922,6 +5973,13 @@ module.exports = class Prisma extends Plugin {
     if (this.manifest.id !== 'prisma') return false;
     const manager = this.app.plugins, beta = manager?.getPlugin?.('prisma-beta');
     return !!(beta && beta._loaded !== false || manager?.enabledPlugins?.has?.('prisma-beta'));
+  }
+  interfaceActive() {
+    return this.bars ? this.bars.active : !this.mobileInterfaceOff;
+  }
+  ribbonHiddenKey(active = this.interfaceActive()) {
+    const mobile = !!require('obsidian').Platform?.isMobile;
+    return this.manifest.id + (mobile ? ':mobile-ribbon-' : active ? ':bars-ribbon-' : ':ribbon-') + (active ? 'hidden' : 'off-hidden');
   }
   ribbonStorageKey(name = 'order') {
     return this.manifest.id + (require('obsidian').Platform?.isMobile ? ':mobile-ribbon-' : this.bars?.active ? ':bars-ribbon-' : ':ribbon-') + name;
@@ -6056,9 +6114,9 @@ module.exports = class Prisma extends Plugin {
     let saved;
     try { saved = this.app.loadLocalStorage?.(this.ribbonStorageKey()); } catch (_) {}
     if (!Array.isArray(saved)) saved = this.bars?.active ? null : this.ribbonOrder;
-    const recorded = saved, daily = desktop && this.dailyRibbon();
+    const daily = desktop && this.dailyRibbon();
     saved = this.matchRibbonOrder(saved, ribbon.items);
-    const renamed = daily && saved?.includes(daily.id) && !recorded.includes(daily.id);
+    if (daily) saved = this.releaseDailyRibbon(ribbon, items, saved, daily);
     if (desktop) {
       if (saved && !this.readBarsStorage('default')) {
         const ids = former.map(button => items.find(item => item.buttonEl === button)?.id).filter(id => saved.includes(id));
@@ -6070,9 +6128,7 @@ module.exports = class Prisma extends Plugin {
     saved = this.lowerCreateRibbon(saved, ribbon.items, daily);
     let ordered = this.readRibbonItems(ribbon).filter(item => !items.includes(item));
     if (!saved) {
-      const standard = [...items];
-      if (daily) standard.splice(items.findIndex(item => item.buttonEl === access) + 1, 0, daily);
-      ordered = [...standard, ...ordered.filter(item => item !== daily)];
+      ordered = [...items, ...ordered];
     }
     else {
       const place = (item, order, minimum = 0) => {
@@ -6085,15 +6141,13 @@ module.exports = class Prisma extends Plugin {
         ordered.splice(target, 0, item);
         return target + 1;
       };
-      const listed = renamed ? [...items, daily] : items;
-      if (renamed) ordered = ordered.filter(item => item !== daily);
       let minimum = 0;
-      for (const item of listed.filter(item => saved.includes(item.id)).sort((a, b) => saved.indexOf(a.id) - saved.indexOf(b.id))) minimum = place(item, saved, minimum);
+      for (const item of items.filter(item => saved.includes(item.id)).sort((a, b) => saved.indexOf(a.id) - saved.indexOf(b.id))) minimum = place(item, saved, minimum);
       const standard = items.map(item => item.id);
       for (const item of items) if (!saved.includes(item.id)) place(item, standard);
     }
     this.applyRibbonItems(ribbon, ordered);
-    this.applyRibbonVisibility(ribbon, items, desktop && !saved);
+    this.applyRibbonVisibility(ribbon, items);
     this.watchRibbon(ribbon, items);
   }
   addOptionalRibbon(icon, title, callback) {
@@ -6102,24 +6156,40 @@ module.exports = class Prisma extends Plugin {
     if (item) item.hidden = true;
     return button;
   }
-  rememberedRibbons() {
-    if (!this.bars?.active) return this.ribbonItems.filter(item => this.optionalRibbons.includes(item.buttonEl));
-    const moved = [this.pageRibbon, this.backRibbon, this.advanceRibbon, ...(this.bars.viewRibbons || []), ...this.optionalRibbons];
-    return [...this.ribbonItems.filter(item => moved.includes(item.buttonEl)), this.dailyRibbon()].filter(Boolean);
+  releaseDailyRibbon(ribbon, items, saved, daily) {
+    if (this.readBarsStorage('daily-free')) return saved;
+    this.writeBarsStorage('daily-free', true);
+    const own = id => items.some(item => item.id === id), index = saved ? saved.indexOf(daily.id) : -1;
+    if (index < 1 || !own(saved[index - 1]) || !own(saved[index + 1])) return saved;
+    const ordered = this.readRibbonItems(ribbon).filter(item => item !== daily);
+    const last = ordered.findLastIndex(item => /^(?:switcher|graph|canvas):/.test(item.id));
+    if (last >= 0) {
+      ordered.splice(last + 1, 0, daily);
+      this.applyRibbonItems(ribbon, ordered);
+    }
+    return saved.filter(id => id !== daily.id);
   }
-  applyRibbonVisibility(ribbon, items, standard) {
-    let saved;
+  movedRibbons() {
+    return this.bars ? [this.pageRibbon, this.backRibbon, this.advanceRibbon, ...(this.bars.viewRibbons || []), ...this.optionalRibbons] : this.optionalRibbons;
+  }
+  rememberedRibbons() {
+    return this.bars?.active ? [...this.ribbonItems, this.dailyRibbon()].filter(Boolean) : this.ribbonItems;
+  }
+  applyRibbonVisibility(ribbon, items) {
+    const active = this.interfaceActive(), read = key => { try { return this.app.loadLocalStorage?.(key); } catch (_) {} };
     this.ribbonItems = items;
-    try { saved = this.app.loadLocalStorage?.(this.ribbonStorageKey('hidden')); } catch (_) {}
-    const bars = this.bars?.active, remembered = this.rememberedRibbons();
-    if (standard && remembered.every(item => this.ribbonHidden(saved, item) !== false)) saved = Object.fromEntries(remembered.map(item => [item.id, false]));
-    const views = bars && this.bars.viewRibbons?.map(button => remembered.find(item => item.buttonEl === button)?.id);
+    const saved = read(this.ribbonHiddenKey()), remembered = this.rememberedRibbons(), moved = this.movedRibbons();
+    if (!active && !saved) {
+      const kept = Object.fromEntries(items.filter(item => !moved.includes(item.buttonEl)).map(item => [item.id, !!item.hidden]));
+      try { this.app.saveLocalStorage?.(this.ribbonHiddenKey(true), { ...kept, ...read(this.ribbonHiddenKey(true)) }); } catch (_) {}
+    }
+    const views = active && this.bars?.viewRibbons?.map(button => remembered.find(item => item.buttonEl === button)?.id);
     if (views && saved && !(views[1] in saved)) delete saved[views[0]];
     for (const item of remembered) {
       const hidden = this.ribbonHidden(saved, item);
       if (typeof hidden === 'boolean') item.hidden = hidden;
-      else if (bars) item.hidden = !this.optionalRibbons.includes(item.buttonEl);
-      else if (this.bars) item.hidden = true;
+      else if (!active) item.hidden = ![this.pageRibbon, this.controls?.lockRibbon].includes(item.buttonEl);
+      else if (this.bars && (moved.includes(item.buttonEl) || !items.includes(item))) item.hidden = !this.optionalRibbons.includes(item.buttonEl);
     }
     if (typeof ribbon.onChange === 'function') ribbon.onChange(true);
     else for (const item of remembered) item.buttonEl.style.display = item.hidden ? 'none' : '';
@@ -6135,7 +6205,7 @@ module.exports = class Prisma extends Plugin {
       listed = list(ribbon.items); shown = list(visible);
       const hidden = Object.fromEntries(this.rememberedRibbons().map(item => [item.id, !!item.hidden]));
       const hiddenText = JSON.stringify(hidden);
-      if (hiddenText !== storedHidden) try { this.app.saveLocalStorage?.(this.ribbonStorageKey('hidden'), hidden); storedHidden = hiddenText; } catch (_) {}
+      if (hiddenText !== storedHidden) try { this.app.saveLocalStorage?.(this.ribbonHiddenKey(), hidden); storedHidden = hiddenText; } catch (_) {}
       const order = (current ? ribbon.items : visible).filter(item => item.buttonEl).map(item => item.id);
       const text = JSON.stringify(order);
       if (text === stored) return;
@@ -6289,6 +6359,7 @@ module.exports = class Prisma extends Plugin {
     const { app } = this, { vault } = app, platform = require('obsidian').Platform;
     if (!this.mobileReady || !platform?.isMobile || typeof vault.getConfig !== 'function' || typeof vault.setConfig !== 'function') return;
     const layouts = [{ key: app.mobileToolbar?.barEl ? 'mobileToolbarButtons' : 'mobileToolbarCommands', name: 'toolbar', arrange: current => this.arrangeToolbar(current) }];
+    if (active) { this.initializeMobileToolbar(); this.initializeMobileDefaults(); }
     if (platform.isPhone) layouts.push({ key: 'mobileNavbarCommands', name: 'phone', arrange: () => this.phoneBarCommands() });
     for (const { key, name, arrange } of layouts) {
       const current = vault.getConfig(key), previous = this.readBarsStorage(name), placed = name + '-placed';
@@ -6309,15 +6380,47 @@ module.exports = class Prisma extends Plugin {
       if (name === 'toolbar') app.mobileToolbar?.update?.();
       else app.nativeChrome?.requestPost?.();
     }
+    if (!active) { this.clearMobileToolbar(); this.clearMobileDefaults(); }
+    this.setMobileRibbon(active);
+  }
+  setMobileRibbon(active) {
+    if (active === this.interfaceActive()) return;
+    this.rememberRibbon?.(); this.rememberRibbon = null;
+    this.writeBarsStorage('state', active ? null : 'falso');
+    this.mobileInterfaceOff = !active;
+    this.initializeRibbon();
+  }
+  mobileDefaults() {
+    return { mobilePullAction: this.manifest.id + ':abrir-destino-' + PRISMA_DESTINATION_COMMANDS[0].field };
+  }
+  clearMobileDefaults() {
+    const { app } = this, { vault } = app;
+    if (!require('obsidian').Platform?.isPhone || !vault.config) return;
+    for (const [key, value] of Object.entries(this.mobileDefaults())) {
+      const storageKey = this.manifest.id + ':default-' + key;
+      try {
+        if (!app.loadLocalStorage(storageKey)) continue;
+        if (vault.config[key] === value) vault.setConfig(key, undefined);
+        app.saveLocalStorage(storageKey, null);
+      } catch (_) {}
+    }
+  }
+  clearMobileToolbar() {
+    const { app } = this, { vault } = app;
+    if (app.loadLocalStorage?.(this.manifest.id + ':' + PRISMA_TOOLBAR_KEY) !== PRISMA_TOOLBAR_VERSION || this.readBarsStorage('commands')) return;
+    const full = vault.getConfig('mobileToolbarCommands');
+    if (!Array.isArray(full)) return;
+    const left = this.readBarsStorage('commands-own') ? full : full.filter(id => !this.toolbarCommands().includes(id));
+    this.writeBarsStorage('commands', { full, left });
+    if (left.length === full.length) return;
+    vault.setConfig('mobileToolbarCommands', left);
+    app.mobileToolbar?.update?.();
   }
   initializeMobileDefaults() {
     if (!require('obsidian').Platform?.isPhone) return;
-    const vault = this.app.vault, prefix = this.manifest.id + ':';
+    const vault = this.app.vault;
     if (!vault.config || typeof vault.getConfig !== 'function' || typeof vault.setConfig !== 'function') return;
-    const defaults = {
-      mobilePullAction: prefix + 'abrir-destino-' + PRISMA_DESTINATION_COMMANDS[0].field
-    };
-    for (const [key, value] of Object.entries(defaults)) {
+    for (const [key, value] of Object.entries(this.mobileDefaults())) {
       const storageKey = this.manifest.id + ':default-' + key;
       try {
         if (vault.getConfig(key) === undefined || this.app.loadLocalStorage(storageKey)) continue;
@@ -6376,19 +6479,32 @@ module.exports = class Prisma extends Plugin {
     this.nativeNavbarState = state;
     chrome.requestPost();
   }
+  toolbarCommands() {
+    return ['abrir-pagina-plugin', 'inserir-boas-vindas', 'inserir-relogio', 'inserir-pesquisa-nativa', 'alternar-copiador', 'alternar-posicionamento', 'voltar-nota', 'avancar-nota'].map(id => this.manifest.id + ':' + id);
+  }
   initializeMobileToolbar() {
     if (!require('obsidian').Platform?.isMobile) return;
     const vault = this.app.vault;
     if (typeof vault.getConfig !== 'function' || typeof vault.setConfig !== 'function') return;
+    const removed = this.readBarsStorage('commands');
+    if (removed) {
+      const now = vault.getConfig('mobileToolbarCommands');
+      this.writeBarsStorage('commands', null);
+      if (Array.isArray(now) && removed.full.length !== removed.left.length) {
+        const added = removed.full.filter(id => !removed.left.includes(id) && !now.includes(id));
+        vault.setConfig('mobileToolbarCommands', now.join() === removed.left.join() ? removed.full : [...now, ...added]);
+        this.app.mobileToolbar?.update?.();
+      }
+      return;
+    }
     const storageKey = this.manifest.id + ':' + PRISMA_TOOLBAR_KEY;
     if (this.app.loadLocalStorage?.(storageKey) === PRISMA_TOOLBAR_VERSION) return;
     if (this.controlData[PRISMA_TOOLBAR_KEY] === PRISMA_TOOLBAR_VERSION) { this.app.saveLocalStorage?.(storageKey, PRISMA_TOOLBAR_VERSION); return; }
     const current = vault.getConfig('mobileToolbarCommands');
     if (!Array.isArray(current)) return;
-    const prefix = this.manifest.id + ':';
-    const commands = ['abrir-pagina-plugin', 'inserir-boas-vindas', 'inserir-relogio', 'inserir-pesquisa-nativa', 'alternar-copiador', 'alternar-posicionamento', 'voltar-nota', 'avancar-nota'];
-    const placed = commands.some(command => current.includes(prefix + command));
-    const ordered = placed ? current : [...current, ...commands.map(id => prefix + id)];
+    const commands = this.toolbarCommands(), placed = commands.some(command => current.includes(command));
+    if (placed) this.writeBarsStorage('commands-own', true);
+    const ordered = placed ? current : [...current, ...commands];
     try {
       if (current.length !== ordered.length || current.some((id, index) => id !== ordered[index])) {
         vault.setConfig('mobileToolbarCommands', ordered);
@@ -6407,6 +6523,7 @@ module.exports = class Prisma extends Plugin {
     this.ribbonOrder = await this.loadRibbonOrder();
     if (this.prefersBeta()) return;
     if (!require('obsidian').Platform?.isMobile) { this.bars = new ElementBars(this); this.register(() => this.bars.unload()); }
+    else this.mobileInterfaceOff = this.readBarsStorage('state') === 'falso';
     this.navigationLeaves = new WeakMap();
     this.navigationAvailabilityByDocument = new WeakMap();
     this.addCommand({ id: 'abrir-pagina-plugin', name: PRISMA_OPEN_COMMAND, icon: 'pyramid', callback: () => this.runPrismaPage() });
@@ -6480,7 +6597,7 @@ module.exports = class Prisma extends Plugin {
       this.navigationReady = true;
       this.refreshPrismaPage();
       if (this.bars) this.bars.start(); else this.initializeRibbon();
-      this.initializeMobileToolbar(); this.initializeMobileDefaults(); this.mobileReady = true; this.initializeNativeNavbar(); this.initializeHotkeyOrder();
+      this.mobileReady = true; this.initializeNativeNavbar(); this.initializeHotkeyOrder();
       this.updateNavigation();
       this.startPrismaConfig();
     });
