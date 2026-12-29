@@ -65,10 +65,10 @@ icone: heart
 O Prisma também tem nomes próprios, que têm prioridade quando coincidem com um nome do Obsidian. São aceitos os nomes dos botões com ícone da Pesquisa nativa:
 
 ```text
-pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracoes, explorador-de-arquivos, procurar, marcadores, prisma, criar, voltar, avancar, retroceder, prosseguir, url-global, n1 a n6, u1 a u6
+pagina-inicial, favorito, nota-diaria, tags, link-interno, link-externo, anexos, troca-rapida, barra-lateral, configuracoes, explorador-de-arquivos, procurar, marcadores, prisma, criar, voltar, avancar, retroceder, prosseguir, url-global, n1 a n6, u1 a u6, b1 a b6
 ```
 
-Também estão disponíveis `leitura`, `edicao`, `nota`, `url`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol`, `lua` e `h1` a `h6`. `h1` a `h6` usam os ícones de cabeçalho do Obsidian, `nota` e `n1` a `n6` usam a folha de papel, `url` e `u1` a `u6` usam o globo, `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos como ícone em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
+Também estão disponíveis `leitura`, `edicao`, `nota`, `url`, `cofre`, `relogio`, `limpar`, `cafe`, `cha`, `sol`, `lua` e `h1` a `h6`. `h1` a `h6` usam os ícones de cabeçalho do Obsidian, `nota` e `n1` a `n6` usam a folha de papel, `url` e `u1` a `u6` usam o globo, `b1` a `b6` usam o ícone do [botão](README.md#seus-botões) 1 a 6 do elemento Prisma, ou um cursor quando o botão não existe, `nota-diaria` usa o calendário e `relogio` usa o relógio. Os nomes `data` e `hora` não são aceitos como ícone em Boas-vindas. Os ícones são decorativos: não executam as ações da Pesquisa nativa. Café, chá, sol e lua usam desenhos próprios de contorno; os demais usam os ícones do aplicativo. Todos seguem a cor de destaque do tema. O nome `prisma` usa o ícone nativo `pyramid` do Obsidian, com o mesmo tamanho, contorno e cor de destaque dos demais ícones.
 
 ```text
 icone: prisma
