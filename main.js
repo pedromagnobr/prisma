@@ -5850,7 +5850,7 @@ class StatusMenu {
   get label() { return this.plugin.prismaPage ? 'Prisma: Configurado' : 'Prisma: Não configurado'; }
   paint() {
     if (!this.element) return;
-    this.plugin.paintPageButton(this.element, true);
+    this.plugin.paintPageButton(this.element, true, true);
     if (this.element.getAttribute('aria-label') !== this.label) elementTooltip(this.element, this.label, { placement: 'top' });
   }
   place(status, connected) {
@@ -6136,7 +6136,6 @@ class PhoneBar extends OwnRibbons {
     this.items = new Map();
     this.syncButtons = new PhoneSync(this);
   }
-  owns(button) { return [...(this.viewRibbons || []), ...(this.ownRibbons?.values() || [])].includes(button); }
   static supported() {
     const { Platform } = require('obsidian');
     return !!Platform?.isAndroidApp && Platform.isPhone;
@@ -6152,8 +6151,11 @@ class PhoneBar extends OwnRibbons {
     if (plugin.interfaceActive()) this.show();
   }
   show() {
+    const { plugin } = this, daily = plugin.dailyRibbon();
     this.active = true;
-    this.viewRibbons = BARS_VIEWS.slice(0, 3).map(([action, icon, label]) => this.plugin.addRibbonIcon(icon, label, () => this.open(action)));
+    if (daily && !plugin.readBarsStorage('phone-daily')) plugin.writeBarsStorage('phone-daily', { hidden: !!daily.hidden });
+    if (!this.app.loadLocalStorage?.(plugin.ribbonStorageKey())) plugin.freeDailyRibbon();
+    this.viewRibbons = BARS_VIEWS.map(([action, icon, label]) => plugin.addRibbonIcon(icon, label, () => this.open(action)));
     this.syncOwnRibbons();
     this.update();
   }
@@ -6163,7 +6165,12 @@ class PhoneBar extends OwnRibbons {
     this.update();
     for (const button of [...this.viewRibbons, ...(this.ownRibbons?.values() || [])]) this.dropRibbon(button);
     this.viewRibbons = this.ownRibbons = null;
-    this.plugin.freeDailyRibbon();
+    this.restoreDaily();
+    this.plugin.writeBarsStorage('phone-daily', null);
+  }
+  restoreDaily() {
+    const daily = this.plugin.dailyRibbon();
+    if (daily) daily.hidden = !!this.plugin.readBarsStorage('phone-daily')?.hidden;
   }
   unload() {
     if (!this.active) return;
@@ -6171,7 +6178,7 @@ class PhoneBar extends OwnRibbons {
     this.active = false;
     this.update();
     for (const button of [...this.viewRibbons, ...(this.ownRibbons?.values() || [])]) this.dropRibbon(button);
-    this.plugin.freeDailyRibbon();
+    this.restoreDaily();
   }
   dropRibbon(button) {
     const { items } = this.app.workspace.leftRibbon, index = items.findIndex(item => item.buttonEl === button);
@@ -6254,8 +6261,8 @@ module.exports = class Prisma extends Plugin {
     this.refreshPrismaConfig();
     return page;
   }
-  paintPageButton(button, own = !this.bars?.active) {
-    button.classList.toggle('prisma-page-note', own && !!this.prismaPage);
+  paintPageButton(button, own = !this.bars?.active, lit = own && !this.interfaceActive()) {
+    button.classList.toggle('prisma-page-note', lit && !!this.prismaPage);
     button.classList.toggle('prisma-page-conflict', own && !!this.ignoredPages?.length);
   }
   syncPrismaConflict() {
@@ -6980,11 +6987,12 @@ module.exports = class Prisma extends Plugin {
     return this.bars ? this.bars.active : !this.mobileInterfaceOff;
   }
   ribbonHiddenKey(active = this.interfaceActive()) {
+    if (this.phoneBar && active) return this.manifest.id + ':phone-menu-hidden';
     const mobile = !!require('obsidian').Platform?.isMobile;
     return this.manifest.id + (mobile ? ':mobile-ribbon-' : active ? ':bars-ribbon-' : ':ribbon-') + (active ? 'hidden' : 'off-hidden');
   }
   ribbonStorageKey(name = 'order') {
-    return this.manifest.id + (this.phoneBar?.active ? ':phone-ribbon-' : require('obsidian').Platform?.isMobile ? ':mobile-ribbon-' : this.bars?.active ? ':bars-ribbon-' : ':ribbon-') + name;
+    return this.manifest.id + (this.phoneBar?.active ? ':phone-menu-' : require('obsidian').Platform?.isMobile ? ':mobile-ribbon-' : this.bars?.active ? ':bars-ribbon-' : ':ribbon-') + name;
   }
   async loadRibbonOrder() {
     const mobile = !!require('obsidian').Platform?.isMobile;
@@ -7061,7 +7069,7 @@ module.exports = class Prisma extends Plugin {
     return PRISMA_BUTTON_NUMBERS.map(number => this.manifest.id + ':' + BARS_BUTTON + number);
   }
   spareRibbons() {
-    const [explorer, bookmarks, search, daily = this.phoneBar?.active && this.dailyRibbon()?.buttonEl] = this.ribbonOwner?.viewRibbons || [];
+    const [explorer, bookmarks, search, daily] = this.ribbonOwner?.viewRibbons || [];
     return { before: [this.pageRibbon, daily, this.backRibbon, this.advanceRibbon, bookmarks, search], after: [explorer] };
   }
   keepButtonPlaces(previous, order) {
@@ -7100,12 +7108,12 @@ module.exports = class Prisma extends Plugin {
     return Object.entries(saved || {}).find(([id]) => id.startsWith('daily-notes:'))?.[1];
   }
   raisePageRibbon(saved, listed, daily) {
-    const flag = this.phoneBar ? 'phone-order' : this.bars.active ? 'spare-order' : 'page-off';
+    const flag = this.bars.active ? 'spare-order' : 'page-off';
     if (this.readBarsStorage(flag)) return saved;
     this.writeBarsStorage(flag, true);
     if (!saved) return saved;
     const id = button => button && listed.find(item => item.buttonEl === button)?.id;
-    if (this.ribbonOwner.active) {
+    if (this.bars.active) {
       const { before, after } = this.spareRibbons(), moved = [...before.map(id), ...this.buttonPlaces(), ...after.map(id)].filter(Boolean);
       const order = saved.filter(id => !moved.includes(id));
       const last = order.findLastIndex(id => this.standardRibbons.some(button => id === listed.find(item => item.buttonEl === button)?.id));
@@ -7165,7 +7173,7 @@ module.exports = class Prisma extends Plugin {
     this.standardRibbons = buttons;
     let saved;
     try { saved = this.app.loadLocalStorage?.(this.ribbonStorageKey()); } catch (_) {}
-    if (!Array.isArray(saved)) saved = this.bars?.active ? null : this.ribbonOrder;
+    if (!Array.isArray(saved)) saved = this.ribbonOwner?.active ? null : this.ribbonOrder;
     const daily = desktop && this.dailyRibbon();
     saved = this.matchRibbonOrder(saved, ribbon.items);
     if (daily) saved = this.releaseDailyRibbon(ribbon, items, saved, daily);
@@ -7176,7 +7184,7 @@ module.exports = class Prisma extends Plugin {
       }
       this.writeBarsStorage('default', true);
     }
-    if (this.bars || this.phoneBar?.active) saved = this.raisePageRibbon(saved, ribbon.items, daily);
+    if (this.bars) saved = this.raisePageRibbon(saved, ribbon.items, daily);
     saved = this.arrangeRibbon(saved, items, ribbon.items);
     let ordered = this.readRibbonItems(ribbon).filter(item => !items.includes(item));
     if (!saved) {
@@ -7224,15 +7232,19 @@ module.exports = class Prisma extends Plugin {
     return saved.filter(id => id !== daily.id);
   }
   movedRibbons() {
-    return this.bars ? [this.pageRibbon, this.backRibbon, this.advanceRibbon, ...(this.bars.viewRibbons || []), ...(this.bars.ownRibbons?.values() || []), ...this.optionalRibbons] : this.optionalRibbons;
+    return this.ribbonOwner ? [this.pageRibbon, this.backRibbon, this.advanceRibbon, ...(this.ribbonOwner.viewRibbons || []), ...(this.ribbonOwner.ownRibbons?.values() || []), ...this.optionalRibbons] : this.optionalRibbons;
   }
   rememberedRibbons() {
-    return this.bars?.active ? [...this.ribbonItems, this.dailyRibbon()].filter(Boolean) : this.ribbonItems;
+    return this.ribbonOwner?.active ? [...this.ribbonItems, this.dailyRibbon()].filter(Boolean) : this.ribbonItems;
+  }
+  formerPhoneMarks(items, former) {
+    return former && Object.fromEntries(items.map(({ id }) => [id, !!former[id]]));
   }
   applyRibbonVisibility(ribbon, items) {
     const active = this.interfaceActive(), read = key => { try { return this.app.loadLocalStorage?.(key); } catch (_) {} };
     this.ribbonItems = items;
-    const saved = read(this.ribbonHiddenKey()), remembered = this.rememberedRibbons(), moved = this.movedRibbons();
+    const remembered = this.rememberedRibbons(), moved = this.movedRibbons();
+    const saved = read(this.ribbonHiddenKey()) || active && this.phoneBar && this.formerPhoneMarks(items.filter(item => !moved.includes(item.buttonEl)), read(this.manifest.id + ':mobile-ribbon-hidden'));
     if (!active && !saved) {
       const kept = Object.fromEntries(items.filter(item => !moved.includes(item.buttonEl)).map(item => [item.id, !!item.hidden]));
       try { this.app.saveLocalStorage?.(this.ribbonHiddenKey(true), { ...kept, ...read(this.ribbonHiddenKey(true)) }); } catch (_) {}
@@ -7243,8 +7255,7 @@ module.exports = class Prisma extends Plugin {
       const hidden = this.ribbonHidden(saved, item);
       if (typeof hidden === 'boolean') item.hidden = hidden;
       else if (!active) item.hidden = ![this.pageRibbon, this.controls?.lockRibbon].includes(item.buttonEl);
-      else if (this.phoneBar?.owns(item.buttonEl)) item.hidden = true;
-      else if (this.bars && (moved.includes(item.buttonEl) || !items.includes(item))) item.hidden = !this.optionalRibbons.includes(item.buttonEl);
+      else if (this.ribbonOwner && (moved.includes(item.buttonEl) || !items.includes(item))) item.hidden = !this.optionalRibbons.includes(item.buttonEl);
     }
     if (typeof ribbon.onChange === 'function') ribbon.onChange(true);
     else for (const item of remembered) item.buttonEl.style.display = item.hidden ? 'none' : '';
@@ -7450,6 +7461,7 @@ module.exports = class Prisma extends Plugin {
     this.mobileInterfaceOff = !active;
     if (active) this.phoneBar?.show(); else this.phoneBar?.hide();
     this.initializeRibbon();
+    this.syncPrismaConflict();
     this.app.nativeChrome?.requestPost?.();
   }
   mobileDefaults() {

@@ -103,7 +103,7 @@ acao: https://community.obsidian.md/plugins/prisma
 
 Em `criado` e `modificado` entram o dia e a hora da criação. Com esse padrão, toda nota nova recebe a tag `rascunho` e as outras quatro propriedades. Para não adicionar nada, use `propriedades: nenhum`.
 
-Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. No computador, com `interface-modificada` ligada, o botão fica na cor normal, e a cor de destaque aparece no [Prisma da barra de status](#prisma-na-barra-de-status).
+Com uma nota marcada, o botão mostra somente **Prisma**, na cor de destaque. Com `interface-modificada` ligada, o botão fica na cor normal, e, no computador, a cor de destaque aparece no [Prisma da barra de status](#prisma-na-barra-de-status).
 
 Toda a configuração do Prisma fica nessa nota: não há página de configurações nem `data.json`. O que você editar nela vale na hora. Sem uma nota marcada, valem os padrões, e os indicadores, a aparência modificada e a interface modificada ficam desligados: eles só aparecem quando a nota Prisma existe.
 
@@ -280,7 +280,8 @@ O Prisma mostra um ícone ao lado dos links, na edição ao vivo, no modo leitur
 
 | Link | Ícone |
 | --- | --- |
-| Interno, como `[[Minha nota]]`, e endereços `obsidian://` | Link |
+| Interno, como `[[Minha nota]]` | Link interno |
+| Endereço do próprio Obsidian, `obsidian://` | Link |
 | Outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:` | Link na horizontal |
 | Link que abre um perfil da [Pesquisa nativa](README-pesquisa-nativa.md) | Lupa |
 | Site, com `http` ou `https` | O do próprio Obsidian |
@@ -359,7 +360,7 @@ Na primeira vez, os botões do Prisma entram no topo da barra lateral. Depois di
 - **No computador:** Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Prisma, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
 - **No celular e no tablet**, menos no [celular Android](#android-sem-a-interface-nativa): Prisma, Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar, Criar nova nota, Retroceder e Prosseguir.
 
-No celular e no tablet com `interface-modificada: verdadeiro`, Página inicial, Favorito e Acessar a URL global vêm ocultos, e os outros, visíveis. Esses três usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir ou ocultar:
+No celular e no tablet com `interface-modificada: verdadeiro`, Página inicial, Favorito e Acessar a URL global vêm ocultos, e os outros, visíveis, menos no celular Android. Esses três usam a nota marcada, como os comandos correspondentes. O botão Acessar a URL global mostra o nome do link quando o campo `url-global` tem um: com `url-global: [Índice](https://p.pedromx.com/indice)`, ele se chama **Índice**. Só com o endereço, ou sem o campo, continua **Acessar a URL global**. Para exibir ou ocultar:
 
 - No computador, clique com o botão direito em um espaço vazio da barra lateral e marque os botões que quiser.
 - No celular, com a interface nativa desligada, abra as configurações do Obsidian, vá em **Interface** e edite os itens do menu da barra lateral.
@@ -380,7 +381,7 @@ A partir do Obsidian 1.16 para celular, com a interface nativa ligada, as barras
 Com a interface nativa do Obsidian desligada em um celular Android e `interface-modificada: verdadeiro`, o Prisma arruma as barras que o próprio Obsidian desenha:
 
 - **Barra de baixo:** os mesmos botões da barra de navegação com a interface nativa: Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar. Depois vêm Criar nova nota e o botão do menu. Retroceder e Prosseguir somem quando não há para onde ir. Se você mudou a barra de navegação com a interface nativa ligada, vale a sua escolha, com Criar nova nota no fim.
-- **Menu:** segue a ordem do [menu vertical do computador](#barras-no-computador). Depois de Criar nova nota, vêm Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores, Procurar, [seus botões](#seus-botões) e Explorador de arquivos. Marcadores, Procurar, seus botões e Explorador de arquivos vêm ocultos. A ordem é aplicada uma vez; depois, vale a sua.
+- **Menu dos três traços:** igual ao [menu vertical do computador](#barras-no-computador), com os mesmos itens, na mesma ordem e com a mesma marcação: começa por Página inicial, Favorito e Acessar a URL global. Depois de Criar nova nota, vêm ocultos Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores, Procurar, [seus botões](#seus-botões) e Explorador de arquivos. Isso é aplicado uma vez; depois, vale a sua escolha.
 - **Cabeçalho:** com o Sync conectado, o botão dele fica à esquerda dos três pontinhos, no lugar do botão do modo leitura, que continua dentro dos três pontinhos. Sem o Sync, o botão do modo leitura fica.
 
 Com `interface-modificada: falso`, as barras voltam a ser as do Obsidian.
