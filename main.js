@@ -1041,7 +1041,8 @@ function categories(markdown, references = new Map(), resolveLink = null) {
     else if (file?.extension === 'md') found.add('internal');
   }
   const classify = (target, embed) => {
-    if (embed || attachment(target)) found.add('attachment');
+    if (!embed && /^obsidian:/i.test(target)) found.add('internal');
+    else if (embed || attachment(target)) found.add('attachment');
     else if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) found.add('external');
     else { const file = linkedFile(target); if (file?.extension) found.add(file.extension !== 'md' ? 'attachment' : 'internal'); }
   };
@@ -1050,7 +1051,8 @@ function categories(markdown, references = new Map(), resolveLink = null) {
     const target = references.get(normalize(match[3] || match[2]));
     if (target) classify(target, !!match[1]);
   }
-  if (/(?:https?:\/\/|mailto:)[^\s<>]+/i.test(text)) found.add('external');
+  for (const match of text.matchAll(/<([a-z][a-z\d+.-]+):[^\s<>]+>/gi)) found.add(match[1].toLowerCase() === 'obsidian' ? 'internal' : 'external');
+  if (/(?:https?:\/\/|mailto:)[^\s<>]+/i.test(text.replace(/obsidian:\/\/[^\s<>]*/gi, ''))) found.add('external');
   if (/(?:^|[\s(])#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*/u.test(text)) found.add('tag');
   return found;
 }
