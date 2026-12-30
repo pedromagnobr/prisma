@@ -287,7 +287,7 @@ O Prisma mostra um ícone ao lado dos links, na edição ao vivo, no modo leitur
 | Link que abre um perfil da [Pesquisa nativa](README-pesquisa-nativa.md) | Lupa |
 | Site, com `http` ou `https` | Link na horizontal |
 
-Os links também mostram o ícone nas propriedades e nas Bases.
+Os links também mostram o ícone nas propriedades e nas Bases. No celular e no tablet, a partir do Obsidian 1.16, o menu do botão de link da barra de edição usa os mesmos ícones em **Adicionar link interno** e **Adicionar link externo**.
 
 O ícone de link quebrado volta ao de link interno assim que o destino é criado, e reaparece se ele for apagado ou renomeado sem atualizar o link. Um link para um título ou bloco que não existe, em uma nota que existe, continua com o ícone de link interno.
 
@@ -375,7 +375,7 @@ A escolha de exibir ou ocultar cada botão também é mantida ao atualizar o plu
 A partir do Obsidian 1.16 para celular, com a interface nativa ligada, as barras aceitam comandos. O Prisma define:
 
 - **Barra de navegação:** Prisma, Nota diária, Retroceder, Prosseguir, Marcadores e Procurar em todos os arquivos. Os botões que não cabem na largura da tela ficam no menu **•••**. Procurar abre a pesquisa na barra lateral direita.
-- **Barra de edição**, acima do teclado: Comandos, Inserir boas-vindas, Inserir o relógio transparente e Inserir a pesquisa nativa. Depois seguem os botões que você já tinha, na mesma ordem. Vale também no tablet.
+- **Barra de edição**, acima do teclado: Comandos, Desfazer, Refazer, Inserir boas-vindas, Inserir o relógio transparente e Inserir a pesquisa nativa. Depois seguem os botões que você já tinha, na mesma ordem. Vale também no tablet.
 - **Puxar para baixo:** **Prisma: Abrir a página inicial**. Este padrão entra uma vez em cada aparelho, com `interface-modificada` ligada, e a ação que você já tiver escolhido é mantida. Para mudar, abra as configurações do Obsidian e vá em **Interface**.
 - **Obsidian Sync no cabeçalho**, só em celulares Android: com o Sync conectado, o botão dele, com o estado da sincronização, fica no lugar do botão da barra lateral direita, antes dos três pontinhos. O botão do Sync na parte de baixo da barra lateral direita continua lá, como no Obsidian. Para abrir a barra direita, deslize o dedo da direita para a esquerda. Sem o Sync, o cabeçalho não muda.
 

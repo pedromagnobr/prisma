@@ -1,5 +1,8 @@
 const { Plugin, addIcon, getIcon: stepIcon } = require('obsidian');
 addIcon('prisma-url-global', '<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.6A8 8 0 1 0 18.4 16M21 3 12 12M15 3h6v6"/></g>');
+addIcon('prisma-link-interno', '<g transform="scale(4.1667)" fill="none" stroke="currentColor" style="stroke-width: var(--icon-stroke, 2)" stroke-linecap="round" stroke-linejoin="round"><path d="M13.1404 10C13.6728 10.3955 14.1134 10.9001 14.4322 11.4796C14.7511 12.0591 14.9407 12.6999 14.9882 13.3586C15.0357 14.0172 14.94 14.6783 14.7076 15.297C14.4751 15.9157 14.1115 16.4775 13.6412 16.9443L10.8588 19.7073C9.98423 20.5462 8.81284 21.0103 7.59697 20.9998C6.38109 20.9893 5.21801 20.505 4.35822 19.6512C3.49844 18.7974 3.01074 17.6424 3.00018 16.435C2.98961 15.2276 3.45702 14.0644 4.30173 13.1959L5.88768 11.6117M10.8596 14C10.3272 13.6045 9.88658 13.0999 9.56776 12.5204C9.24894 11.9409 9.05935 11.3001 9.01185 10.6414C8.96435 9.98279 9.06004 9.32171 9.29245 8.70302C9.52486 8.08433 9.88853 7.52251 10.3588 7.05567L13.1412 4.29268C14.0158 3.45384 15.1872 2.98968 16.403 3.00017C17.6189 3.01067 18.782 3.49497 19.6418 4.34877C20.5016 5.20257 20.9893 6.35756 20.9998 7.56498C21.0104 8.77239 20.543 9.93562 19.6983 10.8041L18.1123 12.379"/></g>');
+addIcon('prisma-link-externo', '<g transform="scale(4.1667)" fill="none" stroke="currentColor" style="stroke-width: var(--icon-stroke, 2)" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/></g>');
+const LINK_MENU_ICONS = { 'lucide-link': 'prisma-link-interno', 'lucide-external-link': 'prisma-link-externo' };
 const FOLDER_STEPS = [
   { label: 'Retroceder', icon: 'arrow-left', clicked: 'circle-arrow-left', ended: 'arrow-left-to-line' },
   { label: 'Prosseguir', icon: 'arrow-right', clicked: 'circle-arrow-right', ended: 'arrow-right-to-line' }
@@ -7537,10 +7540,42 @@ module.exports = class Prisma extends Plugin {
   phoneBarCommands() {
     return [this.manifest.id + ':' + 'abrir-pagina-plugin', 'daily-notes', this.manifest.id + ':' + 'voltar-nota', this.manifest.id + ':' + 'avancar-nota', 'bookmarks:open', 'global-search:open'];
   }
-  arrangeToolbar(current) {
+  toolbarLead(...history) {
     const list = this.app.mobileToolbar?.barEl ? 'editor:toolbar-commands' : 'command-palette:open';
-    const first = [list, ...['inserir-boas-vindas', 'inserir-relogio', 'inserir-pesquisa-nativa'].map(id => this.manifest.id + ':' + id)];
+    return [list, ...history, ...['inserir-boas-vindas', 'inserir-relogio', 'inserir-pesquisa-nativa'].map(id => this.manifest.id + ':' + id)];
+  }
+  arrangeToolbar(current) {
+    const first = this.toolbarLead('editor:undo', 'editor:redo');
     return [...first, ...current.filter(id => !first.includes(id))];
+  }
+  upgradeToolbar(key) {
+    const { vault } = this.app, current = vault.getConfig(key), previous = this.readBarsStorage('toolbar'), [list, ...inserts] = this.toolbarLead();
+    this.writeBarsStorage('toolbar-placed', 2);
+    if (!Array.isArray(current)) return;
+    const lead = current[0] === list ? [list] : [];
+    if (inserts.some((id, index) => current[lead.length + index] !== id)) return;
+    const rest = current.slice(lead.length + inserts.length), kept = Array.isArray(previous) ? previous.filter(id => rest.includes(id)) : [];
+    if (kept.join() !== rest.filter(id => kept.includes(id)).join()) return;
+    const history = ['editor:undo', 'editor:redo'].filter(id => rest.includes(id));
+    if (!history.length) return;
+    vault.setConfig(key, [...lead, ...history, ...inserts, ...rest.filter(id => !history.includes(id))]);
+    this.app.mobileToolbar?.update?.();
+  }
+  initializeLinkMenu() {
+    const toolbar = this.app.mobileToolbar, original = toolbar?.showToolbarMenu;
+    if (typeof original !== 'function') return;
+    const own = Object.hasOwn(toolbar, 'showToolbarMenu');
+    let active = true;
+    const patched = (button, items, ...args) => {
+      const links = active && this.indicators && Array.isArray(items) && button === toolbar.bar?.builtins?.get('editor:insert-wikilink');
+      return original.call(toolbar, button, links ? items.map(item => ({ ...item, icon: LINK_MENU_ICONS[item.icon] || item.icon })) : items, ...args);
+    };
+    toolbar.showToolbarMenu = patched;
+    this.register(() => {
+      active = false;
+      if (toolbar.showToolbarMenu !== patched) return;
+      if (own) toolbar.showToolbarMenu = original; else delete toolbar.showToolbarMenu;
+    });
   }
   arrangeMobile(active) {
     const { app } = this, { vault } = app, platform = require('obsidian').Platform;
@@ -7552,9 +7587,11 @@ module.exports = class Prisma extends Plugin {
       const current = vault.getConfig(key), previous = this.readBarsStorage(name), placed = name + '-placed';
       if (!Array.isArray(current)) continue;
       if (active) {
-        if (this.readBarsStorage(placed)) continue;
+        const state = this.readBarsStorage(placed);
+        if (state === true && name === 'toolbar') this.upgradeToolbar(key);
+        if (state) continue;
         if (!Array.isArray(previous)) this.writeBarsStorage(name, current);
-        this.writeBarsStorage(placed, true);
+        this.writeBarsStorage(placed, name === 'toolbar' ? 2 : true);
       } else {
         this.writeBarsStorage(name, null);
         this.writeBarsStorage(placed, null);
@@ -7832,7 +7869,7 @@ module.exports = class Prisma extends Plugin {
       if (this.appearance) this.startAppearance();
       this.updateButtons(this.readBarsStorage('buttons') || []);
       if (this.bars) this.bars.start(); else { this.phoneBar?.start(); this.initializeRibbon(); }
-      this.mobileReady = true; this.initializeNativeNavbar(); this.initializeHotkeyOrder();
+      this.mobileReady = true; this.initializeNativeNavbar(); this.initializeLinkMenu(); this.initializeHotkeyOrder();
       this.updateNavigation();
       this.startPrismaConfig();
     });
