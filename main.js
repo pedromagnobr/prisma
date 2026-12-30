@@ -1422,21 +1422,41 @@ class SearchBox extends MarkdownRenderChild {
     this.refreshProfile();
     this.plugin.autofocus?.refresh();
   }
+  measureNote(scroller) {
+    if (scroller?.classList.contains('cm-scroller')) {
+      const editor = require('@codemirror/view').EditorView.findFromDOM(scroller);
+      if (editor) { editor.requestMeasure(); editor.lineBlockAtHeight(0); }
+      return;
+    }
+    const floating = !!scroller?.closest('.hover-popover'), seen = new Set();
+    const visit = component => {
+      if (!component || seen.has(component)) return;
+      seen.add(component);
+      if (component.renderer?.previewEl === scroller) component.renderer.measureAttachedSections?.();
+      if (!floating) return;
+      visit(component.hoverPopover); component._children?.forEach(visit);
+    };
+    this.app.workspace.iterateAllLeaves(leaf => { visit(leaf.view?.previewMode); if (floating) visit(leaf.view); });
+  }
   preserveSearchPosition(change) {
     const toolbar = this.input?.closest('.pn-search-tools');
     if (!toolbar?.isConnected) { change(); return; }
     const win = toolbar.ownerDocument.defaultView;
-    let scroller = toolbar.parentElement;
-    while (scroller && !/^(auto|scroll|overlay)$/.test(win.getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    scroller ||= toolbar.ownerDocument.scrollingElement;
+    const scrollers = [];
+    for (let node = toolbar.parentElement; node; node = node.parentElement) if (/^(auto|scroll|overlay)$/.test(win.getComputedStyle(node).overflowY)) scrollers.push(node);
+    if (!scrollers.length && toolbar.ownerDocument.scrollingElement) scrollers.push(toolbar.ownerDocument.scrollingElement);
     const before = toolbar.getBoundingClientRect();
-    const bounds = scroller?.getBoundingClientRect();
-    const visible = before.bottom > Math.max(0, bounds?.top || 0) && before.top < Math.min(win.innerHeight, bounds?.bottom ?? win.innerHeight);
+    const visible = before.bottom > 0 && before.top < win.innerHeight && scrollers.every(node => { const bounds = node.getBoundingClientRect(); return before.bottom > bounds.top && before.top < bounds.bottom; });
     change();
-    if (visible && scroller && toolbar.isConnected) {
+    const hold = () => {
+      if (!visible || !toolbar.isConnected) return;
       const delta = toolbar.getBoundingClientRect().top - before.top;
-      if (Math.abs(delta) > .5) scroller.scrollTop += delta;
-    }
+      const scroller = scrollers.find(node => node.scrollHeight > node.clientHeight + 1) || scrollers[0];
+      if (scroller && Math.abs(delta) > .5) scroller.scrollTop += delta;
+    };
+    if (toolbar.getBoundingClientRect().top < before.top) hold();
+    scrollers.forEach(node => this.measureNote(node));
+    hold();
   }
   syncResultPlacement() {
     const root = this.copyRoot, toolbar = root.querySelector(':scope > .pn-search-tools');
