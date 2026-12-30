@@ -306,9 +306,9 @@ Os indicadores, a aparência modificada e a interface modificada são independen
 
 Com `interface-modificada: verdadeiro`, como na nota criada pelo Prisma, ele organiza no computador as duas barras à esquerda e a barra direita:
 
-- **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores e Procurar. As abas de outros plugins vêm depois.
+- **Barra superior**, na linha das abas da barra lateral esquerda: Prisma, Nota Diária, Retroceder, Prosseguir, Marcadores e Procurar, com o Fechar à direita dele enquanto a pesquisa estiver aberta. As abas de outros plugins vêm depois.
 - **Barra lateral**, na vertical: Página inicial, Favorito, Acessar a URL global, Inserir boas-vindas, Inserir o relógio transparente, Inserir a pesquisa nativa, copiadores, posicionamento, trancar e Criar nova nota. Os outros botões do Obsidian e dos plugins vêm depois.
-- **Barra direita**, na linha das abas da barra lateral direita: Procurar e Fechar, que limpa a pesquisa e recolhe a barra. As outras abas vêm depois.
+- **Barra direita**, na linha das abas da barra lateral direita: só as outras abas. A pesquisa abre nela, sem lupa nem X.
 - **Barra de status**, embaixo, à direita: o [Prisma](#prisma-na-barra-de-status), com um menu.
 
 A ordem da barra lateral entra uma vez, também para quem já usava o Prisma. Depois, vale a sua: arraste os botões para onde quiser. Ela fica guardada no Obsidian, em cada aparelho, fora da nota Prisma e sem `data.json`.
@@ -323,7 +323,7 @@ Com o Prisma [destrancado](#trancar), a barra superior é sua para arrumar: arra
 
 **Procurar** abre a pesquisa do Obsidian sempre na barra lateral direita, e o clique seguinte recolhe essa barra. O comando, o atalho e o clique em uma etiqueta também abrem a pesquisa na direita. Os Marcadores continuam na esquerda. No celular vale o mesmo para o botão Procurar da barra de navegação.
 
-**Procurar** e **Fechar**, na barra direita, nunca saem de lá nem vão para outra janela. Fechar limpa o texto da pesquisa e recolhe a barra; o segundo clique em Procurar só recolhe e mantém o texto. O clique com o botão direito em qualquer um dos dois mostra a opção **Fechar**: em Fechar, ela também limpa a pesquisa; em Procurar, só recolhe. Fechar a aba da pesquisa pelo atalho também só recolhe a barra. Com o Prisma [destrancado](#trancar), arraste os dois e as outras abas para mudar a ordem. Com o Prisma trancado, a barra direita também não muda, e os cliques continuam funcionando.
+**Fechar** é o X à direita da lupa, na barra superior. Ele só aparece enquanto a pesquisa está à vista na barra direita e some quando ela fecha ou quando você abre outra aba. Fechar limpa o texto da pesquisa e recolhe a barra direita; o segundo clique em Procurar só recolhe e mantém o texto. Fechar a aba da pesquisa pelo atalho também só recolhe a barra. A lupa e o X são um bloco só: arrastar um leva o outro. Com o Prisma [destrancado](#trancar), arraste as outras abas da barra direita para mudar a ordem. Com o Prisma trancado, a barra direita também não muda.
 
 **Obsidian Sync no canto superior direito.** Com o Sync conectado, o botão dele, com o estado da sincronização, fica à esquerda da seta para baixo, e o botão que abre a barra direita sai. O ícone do Sync sai também da barra de status, onde fica o Prisma. O clique mostra o menu do Sync. Ele aparece também nas janelas separadas. Para abrir a barra direita, use Procurar ou o comando do Obsidian que alterna essa barra. Sem o Sync conectado, o botão original continua no lugar.
 
@@ -347,7 +347,7 @@ As três últimas opções gravam a escolha na nota Prisma. As de trancar, dos c
 
 Com a barra lateral esquerda recolhida, o Obsidian esconde também a barra superior. Os atalhos e os comandos continuam funcionando.
 
-Para voltar às barras de antes, use **Desativar a interface modificada** no menu do Prisma da barra de status ou escreva `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). As barras voltam a como eram, a pesquisa do Obsidian volta para a barra esquerda, se foi o Prisma que a mudou de lado, o botão da barra direita reaparece, Procurar e Fechar saem dela, o ícone do Prisma sai da barra de status, o do Sync volta a ela, e o Prisma deixa visíveis só dois botões na barra lateral: Prisma e Trancar. A organização da barra lateral nova fica guardada para quando você ligar de novo.
+Para voltar às barras de antes, use **Desativar a interface modificada** no menu do Prisma da barra de status ou escreva `interface-modificada: falso` no elemento Prisma da [nota Prisma](#nota-prisma). As barras voltam a como eram, a pesquisa do Obsidian volta para a barra esquerda, se foi o Prisma que a mudou de lado, o botão da barra direita reaparece, a aba da pesquisa volta a ter a lupa, o ícone do Prisma sai da barra de status, o do Sync volta a ela, e o Prisma deixa visíveis só dois botões na barra lateral: Prisma e Trancar. A organização da barra lateral nova fica guardada para quando você ligar de novo.
 
 ### Botões da barra lateral
 
