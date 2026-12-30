@@ -514,7 +514,7 @@ body .prisma-page-conflict, body .prisma-page-conflict .menu-item-icon { color: 
 .prisma-bars > .prisma-bar-steps { display: flex; gap: 3px; }
 .prisma-bar-steps:not(:has(> :not(.prisma-navigation-unavailable), > .prisma-navigation-clicked)) { display: none; }
 .prisma-bars .prisma-bar-action, .prisma-bars > .prisma-bar-steps { flex: 0 0 auto; -webkit-app-region: no-drag; touch-action: none; }
-.prisma-bars > .prisma-bar-action.is-active { color: var(--icon-color-focused); background-color: var(--background-modifier-hover); }
+.prisma-bars .prisma-bar-action.is-active { color: var(--icon-color-focused); background-color: var(--background-modifier-hover); }
 .prisma-bar-steps > .prisma-navigation-unavailable:not(.prisma-navigation-clicked) { display: none; }
 .prisma-bars > .prisma-bar-dragging { opacity: 0.5; }
 .prisma-sync-host { pointer-events: none; }

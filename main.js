@@ -6010,6 +6010,7 @@ class ElementBars extends OwnRibbons {
     const { plugin, app: { workspace, internalPlugins } } = this;
     plugin.registerEvent(workspace.on('layout-change', () => this.arrange()));
     plugin.registerEvent(workspace.on('window-frame-change', () => this.updateSync()));
+    plugin.registerEvent(workspace.on('resize', () => this.syncSearchClose()));
     const changed = internalPlugins?.on?.('change', () => this.arrange());
     if (changed) plugin.registerEvent(changed);
     this.guardCommands();
@@ -6039,22 +6040,20 @@ class ElementBars extends OwnRibbons {
       setFolderNavigationState(button, index, false);
       steps.append(button);
     }
+    const searchGroup = createDiv('prisma-bar-steps');
+    this.searchClose = left.button('x', () => this.closeRight(), 'Fechar');
+    searchGroup.append(left.button('search', () => this.open('search'), 'Procurar', true), this.searchClose);
     left.buttons = new Map([
       ['prisma', left.button('pyramid', () => plugin.runPrismaPage(true))],
       ['nota-diaria', left.button('calendar-days', () => this.open('daily'), 'Nota Diária')],
       [BARS_STEPS[0], steps],
       ['marcadores', left.button('bookmark', () => this.openBookmarks(), 'Marcadores', true)],
-      ['procurar', left.button('search', () => this.open('search'), 'Procurar', true)]
+      ['procurar', searchGroup]
     ]);
-    right.buttons = new Map([
-      ['procurar', right.button('search', () => this.open('search'), 'Procurar', true)],
-      ['fechar', right.button('x', () => this.closeRight(), 'Fechar')]
-    ]);
+    right.buttons = new Map();
     this.ribbonHost = this.app.workspace.leftRibbon?.containerEl;
     this.ribbonHost?.addEventListener('contextmenu', this.openMenu, true);
     this.ribbonHost?.addEventListener('contextmenu', this.closeMenu);
-    right.buttons.get('procurar').addEventListener('contextmenu', event => this.closeOption(event, () => this.collapseRight()));
-    right.buttons.get('fechar').addEventListener('contextmenu', event => this.closeOption(event, () => this.closeRight()));
     this.statusMenu.show();
     this.syncPage();
     this.syncOwnRibbons();
@@ -6113,8 +6112,12 @@ class ElementBars extends OwnRibbons {
   }
   syncViews() {
     if (!this.left.buttons) return;
-    const views = [[this.left, 'marcadores', 'bookmarks'], [this.left, 'procurar', 'global-search'], [this.right, 'procurar', 'global-search']];
+    const views = [[this.left, 'marcadores', 'bookmarks'], [this.left, 'procurar', 'global-search']];
     for (const [strip, name, id] of views) strip.buttons.get(name).style.display = this.search.enabled(id) ? '' : 'none';
+    this.syncSearchClose();
+  }
+  syncSearchClose() {
+    if (this.active && this.left.buttons) this.searchClose.style.display = this.search.visible ? '' : 'none';
   }
   arrange() {
     if (!this.active || !this.left.buttons) return;
@@ -6128,11 +6131,6 @@ class ElementBars extends OwnRibbons {
   closeRight() {
     this.collapseRight();
     this.search.reset();
-  }
-  closeOption(event, run) {
-    const { Menu } = require('obsidian');
-    event.preventDefault();
-    Menu.forEvent(event).addItem(item => item.setTitle('Fechar').setIcon('x').onClick(run));
   }
   watchEdits() {
     const { workspace } = this.app;
