@@ -3402,43 +3402,61 @@ function installUriLinks(plugin) {
 }
 function installInternalLinks(plugin) {
   if (!editorLivePreviewField) return;
+  const { RangeSet } = require('@codemirror/state');
   const { Decoration, ViewPlugin, WidgetType } = require('@codemirror/view');
   const { syntaxTree } = require('@codemirror/language');
   class IndicatorWidget extends WidgetType {
-    eq() { return true; }
+    constructor(broken) { super(); this.broken = broken; }
+    eq(other) { return this.broken === other.broken; }
     toDOM(view) {
       const indicator = view.dom.ownerDocument.createElement('span');
-      indicator.className = 'prisma-link-indicator';
+      indicator.className = 'prisma-link-indicator' + (this.broken ? ' is-unresolved' : '');
       indicator.setAttribute('aria-hidden', 'true');
       return indicator;
     }
   }
-  const indicator = Decoration.widget({ widget: new IndicatorWidget() });
+  const found = Decoration.widget({ widget: new IndicatorWidget(false) }), missing = Decoration.widget({ widget: new IndicatorWidget(true) });
+  const { metadataCache, vault } = plugin.app, views = new Set();
+  const resolved = (link, sourcePath) => {
+    const path = link.replace(/\u00a0/g, ' ').split('#')[0].trim();
+    return !!metadataCache.getFirstLinkpathDest(path || sourcePath, sourcePath);
+  };
+  const address = target => {
+    const link = /^<([^>]*)>|^\S+/.exec(target), path = link?.[1] ?? link?.[0] ?? '';
+    try { return decodeURIComponent(path); } catch (_) { return path; }
+  };
   const tail = Decoration.mark({ class: 'prisma-link-tail', inclusive: true });
   const shown = state => !!plugin.controls?.plugin.indicators && !!state.field(editorLivePreviewField, false);
   const build = view => {
     const { state } = view;
     if (!shown(state)) return Decoration.none;
-    const ends = new Map(), tree = syntaxTree(state);
+    const ends = new Map(), tree = syntaxTree(state), sourcePath = state.field(editorInfoField, false)?.file?.path || '';
     for (const { from, to } of view.visibleRanges) {
-      let embedded = false, image = false, target = null, close = 0;
+      let embedded = false, image = false, target = null, close = 0, open = 0;
       tree.iterate({ from: state.doc.lineAt(from).from, to: state.doc.lineAt(to).to, enter: node => {
         const { name } = node;
         if (/comment|math|codeblock|inline-code|frontmatter|footref|barelink|footnote/.test(name)) return;
-        if (/formatting-link-start/.test(name)) embedded = /formatting-embed/.test(name);
-        else if (/formatting-link-end/.test(name)) { if (!embedded) ends.set(node.to, node.from); }
+        if (/formatting-link-start/.test(name)) { embedded = /formatting-embed/.test(name); open = node.to; }
+        else if (/formatting-link-end/.test(name)) { if (!embedded) ends.set(node.to, [node.from, resolved(state.sliceDoc(open, node.from).split(/\\?\|/)[0], sourcePath)]); }
         else if (/formatting-link-string/.test(name)) {
           if (state.sliceDoc(node.from, node.to) === '(') { target = null; return; }
-          if (target && !image && !/^<?(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) ends.set(node.to, close);
+          if (target && !image && !/^<?(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) ends.set(node.to, [close, resolved(address(target), sourcePath)]);
           target = null;
         } else if (/formatting-link(?:_|$)|formatting-image/.test(name)) { image = /image/.test(name); close = node.from; }
         else if (/string_url/.test(name)) target = (target || '') + state.sliceDoc(node.from, node.to).trim();
       } });
     }
-    return Decoration.set([...ends].flatMap(([end, start]) => [tail.range(start, end), indicator.range(end)]), true);
+    return Decoration.set([...ends].flatMap(([end, [start, exists]]) => [tail.range(start, end), (exists ? found : missing).range(end)]), true);
   };
   plugin.registerEditorExtension(ViewPlugin.fromClass(class {
-    constructor(view) { this.shown = shown(view.state); this.decorations = build(view); }
+    constructor(view) { this.view = view; this.shown = shown(view.state); this.decorations = build(view); views.add(this); }
+    destroy() { views.delete(this); }
+    refresh() {
+      const decorations = build(this.view);
+      if (RangeSet.eq([this.decorations], [decorations])) return;
+      this.decorations = decorations;
+      this.view.dispatch({});
+    }
     update(update) {
       const active = shown(update.state);
       if (!update.docChanged && !update.viewportChanged && this.shown === active && syntaxTree(update.startState) === syntaxTree(update.state)) return;
@@ -3446,6 +3464,23 @@ function installInternalLinks(plugin) {
       this.decorations = build(update.view);
     }
   }, { decorations: value => value.decorations }));
+  let timer = 0;
+  const mark = (root, sourcePath, foreign) => {
+    for (const link of root.querySelectorAll('.internal-link[data-href]:not(.pn-button, .pn-search-link)')) {
+      const target = address('<' + link.getAttribute('data-href') + '>');
+      if (foreign && /^[.#]/.test(target) && link.closest(foreign)) continue;
+      link.classList.toggle('is-unresolved', !resolved(target, sourcePath));
+    }
+  };
+  plugin.registerMarkdownPostProcessor((element, context) => mark(element, context.sourcePath || ''));
+  const update = () => {
+    for (const view of [...views]) view.refresh();
+    plugin.app.workspace.iterateAllLeaves(({ view }) => { if (view?.containerEl) mark(view.containerEl, view.file?.path || '', '.markdown-embed, .bases-view'); });
+  };
+  const refresh = () => { window.clearTimeout(timer); timer = window.setTimeout(update, 50); };
+  plugin.registerEvent(metadataCache.on('resolved', refresh));
+  for (const event of ['create', 'delete', 'rename']) plugin.registerEvent(vault.on(event, refresh));
+  plugin.register(() => window.clearTimeout(timer));
 }
 const OriginalSearchPlugin = module.exports;
 module.exports = class extends OriginalSearchPlugin {

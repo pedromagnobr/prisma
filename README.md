@@ -281,12 +281,15 @@ O Prisma mostra um ícone ao lado dos links, na edição ao vivo, no modo leitur
 | Link | Ícone |
 | --- | --- |
 | Interno, como `[[Minha nota]]` | Link interno |
+| Interno quebrado, quando a nota ou o arquivo de destino não existe | Link partido |
 | Endereço do próprio Obsidian, `obsidian://` | Quadrado com seta entrando |
 | Outros endereços de aplicativos, como `mailto:`, `tel:` ou `spotify:` | Quadrado com seta saindo |
 | Link que abre um perfil da [Pesquisa nativa](README-pesquisa-nativa.md) | Lupa |
 | Site, com `http` ou `https` | Link na horizontal |
 
 Os links também mostram o ícone nas propriedades e nas Bases.
+
+O ícone de link quebrado volta ao de link interno assim que o destino é criado, e reaparece se ele for apagado ou renomeado sem atualizar o link. Um link para um título ou bloco que não existe, em uma nota que existe, continua com o ícone de link interno.
 
 Para ocultar os ícones do Prisma, use **Desativar os indicadores** no [menu da barra de status](#prisma-na-barra-de-status) ou escreva `indicadores: falso` no elemento Prisma da [nota Prisma](#nota-prisma). Com eles ocultos, volta a seta de link externo do próprio Obsidian, nos sites e nos endereços de aplicativos.
 
