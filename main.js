@@ -1218,6 +1218,28 @@ function searchNote(source, query, mode, selected, resolveLink = null) {
 }
 
 const resultArrowUpdates = new WeakMap();
+function resultMinimumHeight(body) {
+  const win = body.ownerDocument.defaultView || window, base = 12 * parseFloat(win.getComputedStyle(body).fontSize);
+  if (!body.clientHeight || !(base > 0) || body.scrollHeight <= base + 2) return '12em';
+  const top = body.getBoundingClientRect().top - body.scrollTop, walker = body.ownerDocument.createTreeWalker(body, 4);
+  let lines = 0, bottom = -Infinity, height = 0;
+  for (let node; (node = walker.nextNode());) {
+    const parent = node.parentElement;
+    if (!node.data.trim() || !parent || parent.closest('h1, h2, h3, h4, h5, h6, button, svg, script, style, [hidden], [aria-hidden="true"], .pn-sr-only')) continue;
+    const range = body.ownerDocument.createRange(); range.selectNodeContents(node);
+    const space = parseFloat(win.getComputedStyle(parent).lineHeight) || 0;
+    for (const line of range.getClientRects()) {
+      if (!line.width || !line.height) continue;
+      if (line.top + line.height / 2 > bottom) {
+        if (lines === 3) return `max(12em, min(${Math.ceil(height)}px, 75vh))`;
+        lines++;
+      }
+      bottom = Math.max(bottom, line.bottom);
+      height = Math.max(height, line.bottom - top + Math.max(0, space - line.height) / 2);
+    }
+  }
+  return `max(12em, min(${body.scrollHeight}px, 75vh))`;
+}
 function addResultArrows(article, body, owner, compact, filtered = false) {
   body.style.maxHeight = filtered ? 'none' : compact ? '12em' : 'min(36em, 75vh)';
   body.style.overflow = filtered ? 'visible' : 'hidden';
@@ -1229,6 +1251,14 @@ function addResultArrows(article, body, owner, compact, filtered = false) {
     const available = !filtered && body.clientHeight > 0 && maximum > 2;
     const disabled = [!available || body.scrollTop <= 1, !available || body.scrollTop >= maximum - 1.5];
     buttons.forEach((button, index) => { if (button.disabled !== disabled[index]) button.disabled = disabled[index]; });
+  };
+  let applied = '12em';
+  const update = () => {
+    if (!filtered && compact) {
+      const height = resultMinimumHeight(body);
+      if (height !== applied) { applied = height; body.style.maxHeight = height; }
+    }
+    refresh();
   };
   for (const [icon, label, direction] of [['chevron-up', 'Rolar para cima', -1], ['chevron-down', 'Rolar para baixo', 1]]) {
     const button = body.ownerDocument.createElement('button'); button.type = 'button'; button.className = 'pn-result-arrow';
@@ -1247,17 +1277,17 @@ function addResultArrows(article, body, owner, compact, filtered = false) {
   for (const type of ['pointerdown', 'mousedown']) owner.registerDomEvent(controls, type, event => event.preventDefault());
   article.appendChild(controls);
   owner.registerDomEvent(body, 'scroll', refresh, { passive: true });
-  owner.registerDomEvent(body, 'load', refresh, true);
+  owner.registerDomEvent(body, 'load', update, true);
   owner.registerDomEvent(controls, 'pointerover', refresh);
-  owner.registerDomEvent(body.ownerDocument.defaultView, 'resize', refresh, { passive: true });
+  owner.registerDomEvent(body.ownerDocument.defaultView, 'resize', update, { passive: true });
   if (!filtered) {
-    const observer = new (body.ownerDocument.defaultView || window).ResizeObserver(refresh);
+    const observer = new (body.ownerDocument.defaultView || window).ResizeObserver(update);
     observer.observe(body);
     for (const child of body.children) observer.observe(child);
     owner.register(() => observer.disconnect());
   }
-  resultArrowUpdates.set(article, refresh);
-  refresh(); return refresh;
+  resultArrowUpdates.set(article, update);
+  update(); return update;
 }
 
 function hasNoteContent(source) {
@@ -2814,6 +2844,14 @@ function referenceHint(link, path) {
   try { setTooltip(link, text); }
   catch (_) { link.setAttribute('aria-label', text); link.removeAttribute('data-tooltip-position'); }
 }
+function previewReference(plugin, link, path, sourcePath, owner) {
+  owner.registerDomEvent(link, 'pointerover', event => event.stopPropagation());
+  owner.registerDomEvent(link, 'mouseover', event => {
+    event.stopPropagation();
+    const editing = link.closest('.markdown-rendered, .markdown-preview-view, .internal-embed, .cm-embed-block, .markdown-source-view')?.matches('.markdown-source-view');
+    plugin.app.workspace.trigger('hover-link', { event, source: editing ? 'editor' : 'preview', hoverParent: owner, targetEl: link, linktext: path(), sourcePath });
+  });
+}
 function referenceAnchor(plugin, doc, target, sourcePath, owner) {
   const { note, profileName } = referenceTarget(target);
   if (!profileName && note !== '.aqui') return referenceError(doc);
@@ -2831,6 +2869,7 @@ function referenceAnchor(plugin, doc, target, sourcePath, owner) {
     plugin.navigation.open(target, sourcePath, !!(event.ctrlKey || event.metaKey || event.button === 1)).catch(error => new Notice(prismaMessage(error.message)));
   };
   owner.registerDomEvent(link, 'click', open); owner.registerDomEvent(link, 'auxclick', event => { if (event.button === 1) open(event); });
+  previewReference(plugin, link, () => owner.targetPath || file?.path || note || sourcePath, sourcePath, owner);
   referenceHint(link, file?.path || note || sourcePath);
   return link;
 }
@@ -2887,7 +2926,7 @@ function welcomeNoteLink(plugin, doc, target, sourcePath, owner) {
   const destination = file?.path || note || sourcePath;
   const link = doc.createElement('a'); link.className = 'pn-search-link internal-link'; link.textContent = referenceTitle(target, file);
   link.setAttribute('href', destination); link.setAttribute('data-href', destination);
-  for (const type of ['pointerover', 'mouseover']) owner.registerDomEvent(link, type, event => event.stopPropagation());
+  previewReference(plugin, link, () => destination, sourcePath, owner);
   const open = event => {
     if (event.button !== undefined && ![0, 1].includes(event.button)) return;
     event.preventDefault(); event.stopPropagation();

@@ -124,6 +124,8 @@ A forma sem exclamação abre a nota e focaliza uma pesquisa já existente. Ela 
 
 Sem nome personalizado, `((Sumário#perfil))` mostra **Pesquisar em Sumário**, usando o nome da nota sem a pasta, e `!((Sumário#perfil))` mostra o campo `texto` do perfil. Com `|texto`, os dois mostram exatamente **texto**, sem prefixo.
 
+O link com o binóculo mostra a prévia da nota de destino, nas mesmas regras dos links internos do Obsidian: no texto em edição, posicione o mouse segurando `Ctrl` (`Cmd` no Mac); em incorporações, no Boas-vindas, nos resultados da pesquisa e na leitura, basta posicionar o mouse. É preciso que o plugin nativo de prévia de página (Page preview) esteja ativo.
+
 Ao digitar `((` ou `!((`, o menu nativo sugere notas. Depois de `#`, sugere somente os perfis das caixas `pesquisa-nativa` daquela nota, identificados como **Perfil**. Em `!((`, depois de `##`, sugere os elementos, identificados como **Filtro** ou **Atalho**. Títulos e conteúdo não aparecem nessa lista. As sugestões preservam um nome personalizado já escrito após o cursor. Depois de `|`, a lista continua aberta usando a renderização nativa de **Exibir texto** do Obsidian. Ela mostra o nome digitado, permite confirmá-lo com Enter e oferece aliases da nota quando disponíveis. Tab confirma e seleciona o texto para edição. A nota e o perfil escolhidos são preservados.
 
 Use o caminho completo quando houver notas de mesmo nome, como `!((Pasta/Minha nota))`. Links e incorporações válidos são classificados como **Links internos** no filtro. O perfil após `#` faz parte do destino e não é classificado como etiqueta. Exemplos dentro de blocos de código não são incorporados.
@@ -255,7 +257,7 @@ Cada trecho é exibido uma única vez. Prévias completas não repetem suas subs
 
 Links para notas ainda não criadas usam o estilo de link não resolvido do tema. Notas existentes, mas vazias ou contendo somente propriedades e comentários, recebem a mesma aparência mais clara. Ao criar ou preencher a nota, o estilo é atualizado. Essa verificação é armazenada em cache para evitar releituras desnecessárias.
 
-Quando há vários resultados, prévias longas têm altura limitada; um resultado único aparece maior. Use as setas de subir e descer, ao lado dos controles de edição e expansão, para percorrer o conteúdo. Prévias de filtros de links, etiquetas e anexos, e as de seções curtas, aparecem inteiras, sem essa rolagem. A seção com o link, a etiqueta ou o anexo no título segue a altura dos filtros h1–h6. A seta de subir fica apagada no começo do conteúdo, e a de descer some quando não há mais para onde descer.
+Quando há vários resultados, prévias longas têm altura limitada; um resultado único aparece maior. Mesmo limitada, a prévia mostra ao menos três linhas de conteúdo, sem contar os subtítulos, até 75% da altura da janela. Use as setas de subir e descer, ao lado dos controles de edição e expansão, para percorrer o conteúdo. Prévias de filtros de links, etiquetas e anexos, e as de seções curtas, aparecem inteiras, sem essa rolagem. A seção com o link, a etiqueta ou o anexo no título segue a altura dos filtros h1–h6. A seta de subir fica apagada no começo do conteúdo, e a de descer some quando não há mais para onde descer.
 
 Citações expandidas, como `![[Nota]]` e `![[Nota#Título]]`, preservam a moldura, identificação, controles e acesso à origem do Obsidian. As dicas ao passar o mouse ficam ocultas em toda a pesquisa e nos seus resultados. Os controles próprios da caixa continuam sem dicas ao passar o mouse.
 
